@@ -21,9 +21,9 @@ and verified in the Creator Dashboard.
 
 ## 2. Ownership
 
-- [ ] Set `OWNER_USER_ID` in `src/shared/OwnerConfig.luau` to Stille's
-      verified numeric Roblox UserId (Creator Dashboard → account page).
-      Never use username/display-name as identity.
+- [x] `OWNER_USER_ID` in `src/shared/OwnerConfig.luau` is set to Stille's
+      verified numeric Roblox UserId. Never use username/display-name
+      as identity.
 - [ ] Confirm the experience creator is Stilledev (the fallback
       `game.CreatorId` path in OwnerConfig/OwnerAuth depends on it).
 - [ ] Optionally add trusted admins to `ADMIN_USER_IDS` in

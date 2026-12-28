@@ -8,7 +8,7 @@
 	ServerScriptService/Modules/OwnerAuth.luau, which is the authority.
 
 	Ownership resolution order:
-	  1. OWNER_USER_ID below (Stille's verified Roblox UserId, once set).
+	  1. OWNER_USER_ID below (Stille's verified Roblox UserId).
 	  2. game.CreatorId when the experience is owned by a User account
 	     (correct automatically when published under Stille's account).
 
@@ -22,12 +22,9 @@ local RunService = game:GetService("RunService")
 
 local OwnerConfig = {}
 
--- Stille's verified Roblox UserId.
--- TODO(Stille): set to your verified Roblox UserId (Creator Dashboard or
--- https://www.roblox.com/users/<id>/profile). Leave nil only while the
--- experience is published under your own user account, where the CreatorId
--- fallback below already resolves correctly. Never guess an ID.
-OwnerConfig.OWNER_USER_ID = nil
+-- Stille's verified Roblox UserId (owner account).
+-- https://www.roblox.com/users/8955443726/profile
+OwnerConfig.OWNER_USER_ID = 8955443726
 
 OwnerConfig.BRAND = {
 	Studio = "Stilledev",

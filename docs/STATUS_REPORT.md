@@ -11,7 +11,7 @@ value pending · 🔴 blocked on owner-side action (dashboard/Studio)
 
 | Area | Rating | Notes |
 | --- | --- | --- |
-| **Ownership & Branding** | 🟡 | Former owner `2915984049` fully removed from authority paths; FYO branding → Stilledev throughout. One value outstanding: set `OWNER_USER_ID` in `src/shared/OwnerConfig.luau` to Stille's verified UserId (falls back to experience CreatorId until then). |
+| **Ownership & Branding** | 🟢 | Former owner `2915984049` fully removed from authority paths; FYO branding → Stilledev throughout. `OWNER_USER_ID` is set to Stille's verified UserId in `src/shared/OwnerConfig.luau` (CreatorId fallback retained as a safety net). |
 | **Admin Permissions** | 🟡 | Server-only `OwnerAuth` (numeric UserId; Studio trusted; explicit admin list, empty by default). All admin remotes gate through it. Verify owner-only visibility with a test alt in Studio. |
 | **Security** | 🟡 | Audit found **no backdoors/obfuscation/webhooks/exposed keys**. 17 issues fixed (SECURITY.md) incl. critical load-overwrite bug, client-trusted throw meter, receipt double-grants. Open: recreate monetisation IDs; implement remaining product grant kinds; DimensionCrossing unimplemented (now deny-by-default); asset-ownership + provenance verification. |
 | **GitHub Infrastructure** | 🟢 | CI green on the migration PR: Rojo build + Luau parse gate + gitleaks secret scan (no auto-publish). Selene runs non-blocking until legacy warnings are burned down. Note: repo is currently **public** — consider making it private. |
