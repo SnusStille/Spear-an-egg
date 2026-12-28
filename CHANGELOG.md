@@ -55,6 +55,13 @@ security, persistence, and infrastructure only.
   lockable/unlockable without ownership checks (now server-verified).
 - DimensionCrossing issued a hardcoded ticket to any caller (now
   denied by default; feature not yet implemented server-side).
+- Remaining former-owner branding in admin-event dialogue, disco admin
+  panel hints, and the update log replaced with Stille; internal
+  identifiers renamed (`giantFyo`→`giantAvatar`, `fyoDraw`→`heroDraw`,
+  `fyoLeap`→`heroLeap`, `fyo` cue→`hero`, `fyoClone`→`heroClone`,
+  GreatswordAura palette `Fyo`→`Stille`). One Studio model is still
+  named `Fyo` (RealmStory cast, looked up in `StoryPlay.luau`) —
+  rename it in Studio and update that one string afterwards.
 
 ### Known limitations / TODO (see SECURITY.md + PUBLISHING.md)
 
