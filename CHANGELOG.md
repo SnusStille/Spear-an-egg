@@ -58,7 +58,8 @@ security, persistence, and infrastructure only.
 
 ### Known limitations / TODO (see SECURITY.md + PUBLISHING.md)
 
-- `OWNER_USER_ID` must be set to Stille's verified UserId before launch.
+- `OWNER_USER_ID` is set to Stille's verified UserId (2026-12-28); the
+  monetisation-ID recreation below remains outstanding.
 - All GamePass/Product IDs are the previous universe's; recreate under
   Stilledev and update configs. Several product grant kinds are not yet
   implemented (purchases stay pending safely until wired).

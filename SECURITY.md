@@ -25,7 +25,7 @@ exposed keys. URLs in code are `roblox.com/asset` / asset-delivery only.
 
 | # | Issue | Fix |
 | --- | --- | --- |
-| 1 | Former owner's UserId (`2915984049`) granted admin/owner rights in 7 places (client-visible configs + server check) | Centralised: `OwnerConfig` (brand + UI) and server-only `OwnerAuth` (numeric UserId). Former grants removed everywhere; former-owner branding replaced with Stilledev. **Action for Stille: set `OWNER_USER_ID` to your verified UserId.** |
+| 1 | Former owner's UserId (`2915984049`) granted admin/owner rights in 7 places (client-visible configs + server check) | Centralised: `OwnerConfig` (brand + UI) and server-only `OwnerAuth` (numeric UserId). Former grants removed everywhere; former-owner branding replaced with Stilledev. `OWNER_USER_ID` set to Stille's verified UserId (2026-12-28). |
 | 2 | Failed DataStore load fell through with default data, then **saved defaults over real progress** | Load retries 4×; on failure the profile is marked *poisoned* and **never saved**; player is kicked with progress intact. Save also refuses unloaded profiles. Cross-server session locking added (see DATABASE.md). |
 | 3 | Client-supplied throw meter value trusted → perfect throw on demand | Server recomputes the meter from its own `MeterStart` timestamp using the shared `ThrowMath` curve (±0.2 s jitter window). No server-timed meter ⇒ perfect impossible. |
 | 4 | Egg-pick token check bypassed when token omitted | Token is now mandatory and must match exactly. |
@@ -54,9 +54,9 @@ exposed keys. URLs in code are `roblox.com/asset` / asset-delivery only.
    them: cash/power packs, rift eggs, machine-level, training/luck
    potions, offline-income double, starter pack, gifted items. Unknown
    purchases currently stay safely *pending* (no silent loss, no grant).
-3. **Set `OWNER_USER_ID`** in `src/shared/OwnerConfig.luau` (verified
-   numeric UserId of Stille's Roblox account). Until set, it falls back
-   to the experience creator — correct only while Stille owns the place.
+3. ~~**Set `OWNER_USER_ID`**~~ — **done** (2026-12-28): set to Stille's
+   verified UserId in `src/shared/OwnerConfig.luau`. The CreatorId
+   fallback remains as a safety net when the place is user-owned.
 4. **DimensionCrossing server side is not implemented** (ticket issue +
    Commit/teleport). Client exists; Request now denies by default. Decide:
    implement properly (signed, expiring, server-issued tickets) or remove
