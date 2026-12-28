@@ -1,0 +1,32 @@
+# Gitleaks configuration — Spear an Egg!
+# https://gitleaks.io
+#
+# The allowlist below covers ONLY patterns that are public by design in
+# this repository (verified by audit — see SECURITY.md):
+#
+# 1. Roblox asset identifiers are PUBLIC identifiers, not credentials:
+#    `rbxassetid://<id>` values and `roblox.com/asset/?id=<id>` URLs.
+#    Game config fields named e.g. `Secret`/`Token`/`Key` legitimately
+#    hold these asset URLs, which otherwise trip generic-api-key rules.
+# 2. The SHA-256 fingerprint of the original place file published in
+#    docs/RECOVERY.md — a checksum for verifying backups, not a secret.
+# 3. Pixel-art tables (MoneyIconArt / PowerBoltArt): long numeric and
+#    character data that is image data, not credentials.
+#
+# Everything else is scanned with the full default ruleset. If CI flags
+# a new pattern, verify it is truly public before allowlisting, and
+# document the reason here.
+
+title = "Spear an Egg! gitleaks config"
+
+[allowlist]
+description = "Public Roblox asset IDs, published place checksum, pixel-art data tables"
+regexes = [
+    '''rbxassetid://[0-9]+''',
+    '''https?://www\.roblox\.com/asset/\?id=[0-9]+''',
+    '''\b[0-9a-f]{64}\b''',
+]
+paths = [
+    '''MoneyIconArt\.luau$''',
+    '''PowerBoltArt\.luau$''',
+]

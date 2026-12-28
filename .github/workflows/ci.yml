@@ -1,0 +1,78 @@
+name: CI
+
+# Production safety: this workflow only BUILDS and CHECKS. It never
+# publishes to Roblox. Publishing stays a manual, owner-approved action
+# (see docs/PUBLISHING.md).
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Rojo build + Luau parse gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rojo 7.4.4
+        run: |
+          curl -sL "https://github.com/rojo-rbx/rojo/releases/download/v7.4.4/rojo-7.4.4-linux-x86_64.zip" -o rojo.zip
+          unzip -o rojo.zip
+          chmod +x rojo
+          sudo mv rojo /usr/local/bin/rojo
+          rojo --version
+
+      - name: Build place file from source
+        run: rojo build default.project.json --output SpearAnEgg.rbxlx
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SpearAnEgg-place
+          path: SpearAnEgg.rbxlx
+
+      - name: Install StyLua
+        run: npm install -g @johnnymorganz/stylua-bin@2.7.0
+
+      - name: Luau parse gate (every file in src/ must parse)
+        run: |
+          set +e
+          stylua --check src/ > stylua.log 2>&1
+          if grep -q "error parsing" stylua.log; then
+            echo "::error::Luau parse errors:"
+            grep "error parsing" -B 2 stylua.log | head -60
+            exit 1
+          fi
+          echo "All Luau files parse. Formatting diffs are not enforced yet (legacy codebase) — only parse errors fail CI."
+
+      # Selene surfaces lint debt in legacy code. Non-blocking until the
+      # warning backlog is burned down, then remove continue-on-error.
+      - name: Selene (non-blocking)
+        continue-on-error: true
+        uses: taiki-e/install-action@v2
+        with:
+          tool: selene
+
+      - name: Run Selene
+        if: always()
+        continue-on-error: true
+        run: selene src/ || true
+
+  secret-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    # pull-requests: write lets the gitleaks action comment findings on
+    # the PR (file/line/rule) instead of failing silently.
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

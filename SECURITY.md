@@ -1,0 +1,86 @@
+# Security — Spear an Egg!
+
+Stilledev production security posture. This document records the audit of
+the migrated codebase, what was fixed, and what remains open. **Do not put
+secrets, keys, or webhook URLs in this repo — ever.** Report suspected
+exploits to Stille privately (info@stilledev.se), not in public issues.
+
+## Audit method
+
+The original place (1.6M instances, 484 scripts) was parsed read-only with
+`scripts/parse_rbxl.py`. Every script was scanned for: backdoor patterns,
+obfuscated payloads, dynamic code loading, numeric-asset `require`,
+HTTP/webhook calls, exposed keys, and client-trusted economy logic. Every
+server remote handler (74 remotes) was reviewed for input validation.
+All attributes/tags (308 custom attribute keys, all game/VFX-related) and
+all string content were reviewed.
+
+**Clean:** no backdoors, no obfuscated scripts (the two large numeric
+tables, `MoneyIconArt`/`PowerBoltArt`, are legitimate pixel data), no
+`loadstring`/`getgenv`/writefile-style APIs, no numeric-asset requires, no
+`HttpService` requests, no webhooks, no Discord/pastebin/raw-git URLs, no
+exposed keys. URLs in code are `roblox.com/asset` / asset-delivery only.
+
+## Fixed during migration
+
+| # | Issue | Fix |
+| --- | --- | --- |
+| 1 | Former owner's UserId (`2915984049`) granted admin/owner rights in 7 places (client-visible configs + server check) | Centralised: `OwnerConfig` (brand + UI) and server-only `OwnerAuth` (numeric UserId). Former grants removed everywhere; former-owner branding replaced with Stilledev. **Action for Stille: set `OWNER_USER_ID` to your verified UserId.** |
+| 2 | Failed DataStore load fell through with default data, then **saved defaults over real progress** | Load retries 4×; on failure the profile is marked *poisoned* and **never saved**; player is kicked with progress intact. Save also refuses unloaded profiles. Cross-server session locking added (see DATABASE.md). |
+| 3 | Client-supplied throw meter value trusted → perfect throw on demand | Server recomputes the meter from its own `MeterStart` timestamp using the shared `ThrowMath` curve (±0.2 s jitter window). No server-timed meter ⇒ perfect impossible. |
+| 4 | Egg-pick token check bypassed when token omitted | Token is now mandatory and must match exactly. |
+| 5 | `ThrowStarted` broadcast full payload (all 7 rolled options + token) to **all** clients | Thrower receives the full payload; everyone else receives a public version with `Options`/`Token` stripped. |
+| 6 | Throw-spam: `HatchSkip`/`ThrowReturn` could complete the throw cycle instantly | Grants only honoured after the spear lands; a new throw cannot start until the previous flight time has elapsed (server-enforced). Legit play (skip after landing, re-throw after cinematic) is unaffected. |
+| 7 | `SellMany` paid out per *listed* uid — `[uid, uid]` double-paid | UID de-duplication (also applied to hotbar). |
+| 8 | `SetHotbar` string form stored unchecked client input | Sanitised: only owned, de-duplicated uids accepted. |
+| 9 | Paid pass-gated settings (`AutoTrain`, `AutoSkip`) toggleable by anyone via `SetSetting`; passes were never verified in production at all | DataService syncs real pass ownership at join; setting changes and the auto-train loop require verified ownership (Studio exempt for testing). |
+| 10 | `ProcessReceipt`: no idempotency (Roblox redelivery = double grant); unknown products silently consumed | PurchaseId de-duplication persisted before granting; grant saved immediately; unknown products now return `NotProcessedYet` (purchase stays pending, money not lost). TrainBubble + AutoTrain grants wired. |
+| 11 | `TrainingBubble buyPaid` granted the paid ×50 multiplier for free | Requires a `TrainBubbleCredit` stocked only by `ProcessReceipt` after a real purchase. |
+| 12 | Giant-egg damage: no membership check, no rate limit, client-chosen kind (`"perfect"` = fixed max damage) | Membership required, 5 hits/s cap per player, kind whitelisted to the legit client set (`hit/rush/f/r/a/s`). |
+| 13 | Achievement titles equippable without earning them | Equip requires the achievement's server state to be `claimed`. |
+| 14 | DimensionCrossing `Request` issued hardcoded `studio-ticket` to any caller | Denied by default (admins get `unavailable` — the feature isn't implemented server-side yet). |
+| 15 | Feedback spam surface: unbounded in-memory list | Category truncated to 32 chars; inbox bounded to 200 entries. |
+| 16 | Weak admin fallbacks (`UserId == game.CreatorId`) in stub handlers | All admin checks delegate to `OwnerAuth.IsAdmin`. |
+| 17 | No autosave — server crash rolled everyone back to join-time state | Autosave every 180 s (+ save retries, session heartbeat/release). |
+
+## Open items (must-fix before public launch)
+
+1. **Recreate all monetisation IDs under Stilledev.** Every GamePassId and
+   ProductId in `ProductCatalog.luau` / `VipConfig.luau` belongs to the
+   previous owner's universe. Under a Stilledev-owned experience they will
+   not resolve. Create new passes/products, paste the new IDs, and follow
+   docs/PUBLISHING.md. Until then, do not put products on sale.
+2. **Implement remaining `ProcessReceipt` grant kinds** before selling
+   them: cash/power packs, rift eggs, machine-level, training/luck
+   potions, offline-income double, starter pack, gifted items. Unknown
+   purchases currently stay safely *pending* (no silent loss, no grant).
+3. **Set `OWNER_USER_ID`** in `src/shared/OwnerConfig.luau` (verified
+   numeric UserId of Stille's Roblox account). Until set, it falls back
+   to the experience creator — correct only while Stille owns the place.
+4. **DimensionCrossing server side is not implemented** (ticket issue +
+   Commit/teleport). Client exists; Request now denies by default. Decide:
+   implement properly (signed, expiring, server-issued tickets) or remove
+   the client. Its config also references the former public places
+   `10775920583` / `10792220563` — replace before any use.
+5. **Verify asset ownership.** Animation/audio/model asset IDs in the
+   place were uploaded under the previous account. Under a new owner they
+   must be re-uploaded/transferred or they will fail to load. Test every
+   animation, sound, and mesh in the Stilledev universe.
+6. **Provenance.** Three `(CU) README` marker scripts attribute parts of
+   the build to "@fhl" via a Discord "uncopylocker" community (kept in
+   `src/_reference/`, unsynced). Rights cannot be verified from the
+   artifacts — see LICENSES.md. Confirm your rights to the codebase
+   before commercial public release.
+7. **Test Rojo sync in Studio.** `rojo build` is verified green in CI,
+   but the first interactive `rojo serve` sync into a real place must
+   still happen in a *copy* of the place (docs/RECOVERY.md).
+
+## Standing rules
+
+- Server decides all rewards. Remotes treat every argument as hostile.
+- New currency/pet/purchase grants must be idempotent and server-side.
+- Pass/product features must check ownership server-side (join-sync +
+  `PromptGamePassPurchaseFinished` / `ProcessReceipt`), never trust the
+  client's purchase UI.
+- Secrets live outside git (Studio/Creator Dashboard or a secrets
+  manager). CI runs gitleaks on every push.

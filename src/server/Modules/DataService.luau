@@ -1,0 +1,997 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local DataStoreService = game:GetService("DataStoreService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local NumberFormat = require(Shared:WaitForChild("NumberFormat"))
+local EconomyConfig = require(Shared:WaitForChild("EconomyConfig"))
+local PetConfig = require(Shared:WaitForChild("PetConfig"))
+local MutationConfig = require(Shared:WaitForChild("MutationConfig"))
+local SpearCatalog = require(Shared:WaitForChild("SpearCatalog"))
+local PlotConfig = require(Shared:WaitForChild("PlotConfig"))
+local ZoneConfig = require(Shared:WaitForChild("ZoneConfig"))
+local IndexConfig = require(Shared:WaitForChild("IndexConfig"))
+local DailyRewardConfig = require(Shared:WaitForChild("DailyRewardConfig"))
+local ProductCatalog = require(Shared:WaitForChild("ProductCatalog"))
+local VipConfig = require(Shared:WaitForChild("VipConfig"))
+
+-- =====================================================================
+-- Persistence configuration (Stilledev production hardening)
+-- =====================================================================
+-- Schema: profile tables carry `_schema`. Bump SCHEMA_VERSION when the
+-- shape changes and teach migrateProfile() below to upgrade old saves.
+local SCHEMA_VERSION = 2
+local LOAD_MAX_ATTEMPTS = 4
+local SAVE_MAX_ATTEMPTS = 3
+local AUTOSAVE_INTERVAL_SECONDS = 180
+local SESSION_HEARTBEAT_SECONDS = 45
+-- Session locking: one live server "owns" a profile at a time. Locks are
+-- timestamped and expire after SESSION_STALE_SECONDS without heartbeat
+-- (covers crashed servers). Set to false only if lock behaviour must be
+-- bypassed in an emergency — this re-opens cross-server dupe windows.
+local SESSION_LOCK_ENABLED = true
+local SESSION_STALE_SECONDS = 90
+local SESSION_ACQUIRE_TIMEOUT_SECONDS = 45
+
+local DataService = {}
+DataService.Profiles = {}
+-- Per-player persistence metadata (kept OUT of the saved profile table):
+-- { loadedOK = bool, poisoned = bool } — poisoned profiles (failed load /
+-- failed session lock) must NEVER be saved over real data.
+DataService.Meta = {}
+DataService.IsStudio = RunService:IsStudio()
+-- NOTE: DataStores are per-experience. This experience launches fresh under
+-- the Stilledev account, so the store was renamed from the legacy
+-- "SpearAndHatch_v1" (previous owner's universe) to "SpearAnEgg_v1".
+DataService.Store = if not DataService.IsStudio then DataStoreService:GetDataStore("SpearAnEgg_v1") else nil
+DataService.SessionStore = if not DataService.IsStudio then DataStoreService:GetDataStore("SpearAnEgg_sessions") else nil
+local SERVER_JOB_ID = if game.JobId ~= "" then game.JobId else HttpService:GenerateGUID(false)
+DataService.Callbacks = {
+	OnMoneyChanged = {},
+	OnPowerChanged = {},
+	OnWorldUnlocked = {},
+	OnPetAdded = {},
+	OnStatsChanged = {},
+}
+
+local function defaultAchState()
+	local goals = {
+		Throws100 = 100,
+		Throws10K = 10000,
+		Throws100K = 100000,
+		Hatch10 = 10,
+		Hatch1K = 1000,
+		Hatch10K = 10000,
+		World5 = 5,
+		World15 = 12,
+		MaxTrainer = 18,
+		FullIndex = 96,
+		AllSpears = 25,
+		FirstMythic = 1,
+		FirstSecret = 1,
+		FirstCosmic = 1,
+		CelestialSpear = 1,
+		GiantEgg1 = 1,
+		GiantEgg10 = 10,
+		GiantEgg100 = 100,
+		Play1 = 1,
+		Play25 = 25,
+		Play50 = 50,
+		Play100 = 100,
+		Play250 = 250,
+		VIP = 1,
+		Champion = 1,
+	}
+	local a = {}
+	for k, g in pairs(goals) do
+		a[k] = { p = if k == "AllSpears" then 1 else 0, s = "locked", g = g }
+	end
+	return { a = a, eq = "", seen = true }
+end
+
+local function createDefaultData()
+	return {
+		Money = 0,
+		Power = 0,
+		Level = 1,
+		XP = 0,
+		PlotLevel = 1,
+		MachineLevel = 0,
+		BackpackCap = PlotConfig.BackpackCapacity or 50,
+		EquippedSpearId = SpearCatalog.Economy.StarterSpearId or "Master_Spear",
+		OwnedSpears = { [SpearCatalog.Economy.StarterSpearId or "Master_Spear"] = true },
+		UnlockedWorlds = { Meadow = true },
+		Pets = {},
+		PlacedPets = {},
+		DiscoveredPets = {},
+		MutationIndex = {},
+		IndexClaims = {},
+		IndexPetClaims = {},
+		Hotbar = "",
+		TutorialStep = 1,
+		LuckCharges = 0,
+		VoidPaid = 0,
+		SpinTickets = 0,
+		SpinFreeAt = 0,
+		DailyClaimed = 0,
+		DailyNextAt = 0,
+		DailyAutoSeen = -1,
+		HunterTokens = 0,
+		GiantEggsBroken = 0,
+		GiantEggGoldIn = 10,
+		TotalThrows = 0,
+		TotalHatches = 0,
+		BestLuck = 1,
+		PlaytimeSeconds = 0,
+		LastLeaveAt = 0,
+		TotalRobuxSpent = 0,
+		Boosts = { Luck = 0, Money = 0, Power = 0 },
+		UpdateLogSeen = 0,
+		UpdateLogCodes = "|",
+		CommunityChestClaimed = false,
+		AchState = defaultAchState(),
+		EquippedTitle = "",
+		HunterGuild = nil,
+		Quests = nil,
+		Settings = {
+			AutoTrainOn = false,
+			AutoSkipOn = false,
+			AutoSkipKeepRare = true,
+			SpearAutoEquipped = true,
+			ShowMyPets = true,
+			ShowOtherPets = true,
+			FullCreatureSize = true,
+			CreatureGifts = true,
+			MusicVolume = 1,
+			SfxVolume = 1,
+			PerformanceMode = false,
+			QHKeep_Divine = true,
+			QHKeep_Secret = true,
+			QHKeep_Titan = false,
+			QHKeep_Universe = false,
+		},
+		OwnedPasses = {},
+		PurchasedSpearsSeen = {},
+		-- MarketplaceService PurchaseIds already granted (ProcessReceipt
+		-- idempotency — Roblox may deliver the same receipt twice).
+		ProcessedPurchases = {},
+		-- Paid training-bubble credits (stocked ONLY by ProcessReceipt for
+		-- the TrainBubble product; consumed by TrainingService buyPaid).
+		TrainBubbleCredit = 0,
+		_schema = SCHEMA_VERSION,
+	}
+end
+
+local function ensureFolder(parent, name)
+	local f = parent:FindFirstChild(name)
+	if not f then
+		f = Instance.new("Folder")
+		f.Name = name
+		f.Parent = parent
+	end
+	return f
+end
+
+local function ensureStringValue(parent, name, value)
+	local sv = parent:FindFirstChild(name)
+	if not sv then
+		sv = Instance.new("StringValue")
+		sv.Name = name
+		sv.Parent = parent
+	end
+	sv.Value = tostring(value or "")
+	return sv
+end
+
+local function ensureBoolValue(parent, name, value)
+	local bv = parent:FindFirstChild(name)
+	if not bv then
+		bv = Instance.new("BoolValue")
+		bv.Name = name
+		bv.Parent = parent
+	end
+	bv.Value = value == true
+	return bv
+end
+
+function DataService.Get(player)
+	return DataService.Profiles[player]
+end
+
+function DataService.ComputeLuck(player)
+	local data = DataService.Profiles[player]
+	if not data then return 1 end
+	local spear = SpearCatalog.Get(data.EquippedSpearId)
+	local spearLuck = if spear and tonumber(spear.Luck) then spear.Luck else 1
+	local claimedWorlds = {}
+	for w, ok in pairs(data.IndexClaims) do
+		if ok then table.insert(claimedWorlds, w) end
+	end
+	local indexLuck = IndexConfig.LuckMultiplier(claimedWorlds)
+	local friendCount = tonumber(player:GetAttribute("FriendBoostCount")) or 0
+	local friendMult = 1 + math.min(friendCount, 5) * 0.1
+	local boostMult = if (tonumber(data.Boosts.Luck) or 0) > 0 then 2 else 1
+	local total = spearLuck * indexLuck * friendMult * boostMult
+	if data.OwnedPasses and data.OwnedPasses["2xLuck"] then
+		total *= 2
+	end
+	return total, indexLuck
+end
+
+function DataService.ComputeMoneyPerSecond(player)
+	local data = DataService.Profiles[player]
+	if not data then return 0 end
+	local total = 0
+	local plotMult = EconomyConfig.PlotIncomeMultiplier(data.PlotLevel)
+	for uid in pairs(data.PlacedPets) do
+		local pet = data.Pets[uid]
+		if pet then
+			local base = tonumber(pet.Income) or 0
+			total += base
+		end
+	end
+	total *= plotMult
+	if (tonumber(data.Boosts.Money) or 0) > 0 then
+		total *= 2
+	end
+	if data.OwnedPasses and data.OwnedPasses["2xMoney"] then
+		total *= 2
+	end
+	return total
+end
+
+function DataService.ComputeTrainMult(player)
+	local data = DataService.Profiles[player]
+	if not data then return 1 end
+	local mult = 1
+	if (tonumber(data.Boosts.Power) or 0) > 0 then
+		mult *= 2
+	end
+	if data.OwnedPasses and data.OwnedPasses["VIP"] then
+		mult *= 1.25
+	end
+	if data.OwnedPasses and data.OwnedPasses["2xPower"] then
+		mult *= 2
+	end
+	if data.OwnedPasses and data.OwnedPasses["2xTrainSpeed"] then
+		mult *= 2
+	end
+	return mult
+end
+
+function DataService.SyncLeaderstats(player)
+	local data = DataService.Profiles[player]
+	if not data then return end
+	local ls = player:FindFirstChild("leaderstats")
+	if not ls then return end
+	local mps = DataService.ComputeMoneyPerSecond(player)
+	ensureStringValue(ls, "Money", NumberFormat.Abbreviate(data.Money))
+	ensureStringValue(ls, "Throw Power", NumberFormat.Abbreviate(data.Power))
+	ensureStringValue(ls, "Money/s", NumberFormat.Abbreviate(mps))
+end
+
+function DataService.SyncAttributes(player)
+	local data = DataService.Profiles[player]
+	if not data then return end
+	local luck, indexLuck = DataService.ComputeLuck(player)
+	local mps = DataService.ComputeMoneyPerSecond(player)
+	local trainMult = DataService.ComputeTrainMult(player)
+	local xpNext = EconomyConfig.XPToNext(data.Level)
+	local unlockedList = {}
+	for _, z in ipairs(ZoneConfig.Zones) do
+		if data.UnlockedWorlds[z.Id] then
+			table.insert(unlockedList, z.Id)
+		end
+	end
+	local placedList = {}
+	for uid in pairs(data.PlacedPets) do
+		if data.Pets[uid] then
+			table.insert(placedList, uid)
+		end
+	end
+	local claimsList = {}
+	for w, v in pairs(data.IndexClaims) do
+		if v then table.insert(claimsList, w) end
+	end
+	local petClaimsList = {}
+	for pid, v in pairs(data.IndexPetClaims) do
+		if v then table.insert(petClaimsList, pid) end
+	end
+	local claimableCount = 0
+	for pid in pairs(data.DiscoveredPets) do
+		if not data.IndexPetClaims[pid] and IndexConfig.DiscoveryCashFor(pid) > 0 then
+			claimableCount += 1
+		end
+	end
+	for _, z in ipairs(ZoneConfig.Zones) do
+		if not data.IndexClaims[z.Id] and IndexConfig.IsClaimableWorld(z.Id) then
+			local worldPets = PetConfig.GetWorldPets(z.Id)
+			local allFound = #worldPets > 0
+			for _, wp in ipairs(worldPets) do
+				if not data.DiscoveredPets[wp.Id] then
+					allFound = false
+					break
+				end
+			end
+			if allFound then claimableCount += 1 end
+		end
+	end
+	local machineLvl = math.max(0, math.floor(tonumber(data.MachineLevel) or 0))
+	local perHit = if machineLvl >= 1 then EconomyConfig.MachineXP(machineLvl) else 1
+	local dailyClaimable = data.DailyClaimed < DailyRewardConfig.LastDay() and os.time() >= (tonumber(data.DailyNextAt) or 0)
+
+	player:SetAttribute("Money", data.Money)
+	player:SetAttribute("Power", data.Power)
+	player:SetAttribute("Level", data.Level)
+	player:SetAttribute("XP", data.XP)
+	player:SetAttribute("XPNext", xpNext)
+	player:SetAttribute("MoneyPerSecond", mps)
+	player:SetAttribute("Luck", luck)
+	player:SetAttribute("IndexLuckBonus", indexLuck)
+	player:SetAttribute("PlotLevel", data.PlotLevel)
+	player:SetAttribute("MachineLevel", machineLvl)
+	player:SetAttribute("TrainPerHit", perHit)
+	player:SetAttribute("TrainPowerMult", trainMult)
+	player:SetAttribute("BackpackCap", data.BackpackCap)
+	player:SetAttribute("EquippedSpearId", data.EquippedSpearId)
+	player:SetAttribute("UnlockedWorlds", table.concat(unlockedList, ","))
+	player:SetAttribute("PlacedPets", table.concat(placedList, ","))
+	player:SetAttribute("Hotbar", data.Hotbar or "")
+	player:SetAttribute("TutorialStep", data.TutorialStep)
+	player:SetAttribute("LuckCharges", data.LuckCharges)
+	player:SetAttribute("VoidPaid", data.VoidPaid)
+	player:SetAttribute("SpinTickets", data.SpinTickets)
+	player:SetAttribute("SpinFreeAt", data.SpinFreeAt)
+	player:SetAttribute("DailyClaimed", data.DailyClaimed)
+	player:SetAttribute("DailyNextAt", data.DailyNextAt)
+	player:SetAttribute("DailyAutoSeen", data.DailyAutoSeen)
+	player:SetAttribute("DailyClaimable", dailyClaimable)
+	player:SetAttribute("DailyClockOffset", 0)
+	player:SetAttribute("IndexClaims", table.concat(claimsList, ","))
+	player:SetAttribute("IndexPetClaims", table.concat(petClaimsList, ","))
+	player:SetAttribute("IndexClaimable", claimableCount)
+	player:SetAttribute("GiantEggsBroken", data.GiantEggsBroken)
+	player:SetAttribute("GiantEggGoldIn", data.GiantEggGoldIn)
+	player:SetAttribute("UpdateLogSeen", data.UpdateLogSeen)
+	player:SetAttribute("UpdateLogCodes", data.UpdateLogCodes)
+	player:SetAttribute("CommunityChestClaimed", data.CommunityChestClaimed == true)
+	player:SetAttribute("QuestsOn", true)
+	player:SetAttribute("HunterGuildOn", true)
+	player:SetAttribute("SpinPaidAllowed", true)
+	player:SetAttribute("PaidTradeAllowed", true)
+	player:SetAttribute("StarterPackEligible", true)
+	player:SetAttribute("DataSaving", if DataService.IsStudio then "studio" else "datastore")
+	player:SetAttribute("DataLoaded", true)
+	player:SetAttribute("RiftRefIncome", 4)
+	player:SetAttribute("RiftRefPet", "Meadow_1")
+	player:SetAttribute("BoostLuckLeft", math.max(0, math.floor(data.Boosts.Luck or 0)))
+	player:SetAttribute("BoostMoneyLeft", math.max(0, math.floor(data.Boosts.Money or 0)))
+	player:SetAttribute("BoostPowerLeft", math.max(0, math.floor(data.Boosts.Power or 0)))
+	player:SetAttribute("EquippedTitle", data.EquippedTitle or "")
+	local ok, encoded = pcall(HttpService.JSONEncode, HttpService, data.AchState or defaultAchState())
+	if ok then
+		player:SetAttribute("AchState", encoded)
+	end
+	for k, v in pairs(data.Settings or {}) do
+		player:SetAttribute(k, v)
+	end
+	DataService.SyncLeaderstats(player)
+end
+
+function DataService.CreatePetInstance(player, uid, pet)
+	local inv = ensureFolder(player, "PetInventory")
+	local existing = inv:FindFirstChild(uid)
+	if existing then existing:Destroy() end
+	local sv = Instance.new("StringValue")
+	sv.Name = uid
+	sv.Value = pet.PetId
+	sv:SetAttribute("Size", pet.Size or "Normal")
+	sv:SetAttribute("Visual", pet.Visual or "Normal")
+	sv:SetAttribute("Locked", pet.Locked == true)
+	sv:SetAttribute("Income", tonumber(pet.Income) or 0)
+	sv:SetAttribute("Bonus", tonumber(pet.Bonus) or 0)
+	sv:SetAttribute("T", tonumber(pet.T) or os.time())
+	sv:SetAttribute("Fresh", pet.Fresh == true)
+	sv.Parent = inv
+	return sv
+end
+
+function DataService.AddPet(player, petId, size, visual, opts)
+	local data = DataService.Profiles[player]
+	if not data then return nil end
+	local cfg = PetConfig.Get(petId)
+	if not cfg then return nil end
+	opts = opts or {}
+	local s = if MutationConfig.IsSize(size) then size else "Normal"
+	local v = if MutationConfig.IsVisual(visual) then visual else "Normal"
+	local uid = opts.Uid or HttpService:GenerateGUID(false)
+	local baseIncome = PetConfig.GetMoneyPerSecond(cfg) or 4
+	local income = MutationConfig.Apply(baseIncome, s, v)
+	local shouldLock = opts.Locked
+	if shouldLock == nil then
+		shouldLock = MutationConfig.ShouldAutoLock({ S = s, V = v })
+	end
+	local pet = {
+		Uid = uid,
+		PetId = petId,
+		Size = s,
+		Visual = v,
+		Income = income,
+		Locked = shouldLock == true,
+		T = os.time(),
+		Fresh = opts.Fresh == true,
+		Bonus = 0,
+	}
+	data.Pets[uid] = pet
+	DataService.CreatePetInstance(player, uid, pet)
+
+	local disc = ensureFolder(player, "DiscoveredPets")
+	local isNew = data.DiscoveredPets[petId] ~= true
+	if isNew then
+		data.DiscoveredPets[petId] = true
+		ensureBoolValue(disc, petId, true)
+	end
+	local mutFolder = ensureFolder(player, "MutationIndex")
+	local mutKey = petId .. "|" .. s .. "|" .. v
+	if not data.MutationIndex[mutKey] then
+		data.MutationIndex[mutKey] = true
+		ensureBoolValue(mutFolder, mutKey, true)
+	end
+
+	DataService.SyncAttributes(player)
+	for _, cb in ipairs(DataService.Callbacks.OnPetAdded) do
+		task.spawn(cb, player, pet, isNew)
+	end
+	return pet, isNew
+end
+
+function DataService.RemovePet(player, uid)
+	local data = DataService.Profiles[player]
+	if not data or not data.Pets[uid] then return false end
+	data.Pets[uid] = nil
+	data.PlacedPets[uid] = nil
+	local inv = player:FindFirstChild("PetInventory")
+	if inv then
+		local sv = inv:FindFirstChild(uid)
+		if sv then sv:Destroy() end
+	end
+	DataService.SyncAttributes(player)
+	return true
+end
+
+function DataService.AddMoney(player, amount)
+	local data = DataService.Profiles[player]
+	if not data then return 0 end
+	amount = tonumber(amount) or 0
+	if amount <= 0 or amount ~= amount then return data.Money end
+	data.Money = math.min(1e300, data.Money + amount)
+	player:SetAttribute("Money", data.Money)
+	DataService.SyncLeaderstats(player)
+	for _, cb in ipairs(DataService.Callbacks.OnMoneyChanged) do
+		task.spawn(cb, player, data.Money)
+	end
+	return data.Money
+end
+
+function DataService.SpendMoney(player, amount)
+	local data = DataService.Profiles[player]
+	if not data then return false end
+	amount = tonumber(amount) or 0
+	if amount < 0 or amount ~= amount then return false end
+	if data.Money < amount then return false end
+	data.Money = math.max(0, data.Money - amount)
+	player:SetAttribute("Money", data.Money)
+	DataService.SyncLeaderstats(player)
+	for _, cb in ipairs(DataService.Callbacks.OnMoneyChanged) do
+		task.spawn(cb, player, data.Money)
+	end
+	return true
+end
+
+function DataService.UnlockWorldCheck(player)
+	local data = DataService.Profiles[player]
+	if not data then return end
+	local changed = false
+	for _, zone in ipairs(ZoneConfig.Zones) do
+		if not data.UnlockedWorlds[zone.Id] and PetConfig.WorldHasRealPets(zone.Id) then
+			if data.Power >= EconomyConfig.WorldUnlockPower(zone.Id) then
+				data.UnlockedWorlds[zone.Id] = true
+				changed = true
+				for _, cb in ipairs(DataService.Callbacks.OnWorldUnlocked) do
+					task.spawn(cb, player, zone.Id)
+				end
+			end
+		end
+	end
+	if changed then
+		DataService.SyncAttributes(player)
+	end
+end
+
+function DataService.AddPower(player, amount)
+	local data = DataService.Profiles[player]
+	if not data then return 0 end
+	amount = tonumber(amount) or 0
+	if amount <= 0 or amount ~= amount then return data.Power end
+	data.Power = math.min(1e300, data.Power + amount)
+	player:SetAttribute("Power", data.Power)
+	DataService.UnlockWorldCheck(player)
+	DataService.SyncLeaderstats(player)
+	for _, cb in ipairs(DataService.Callbacks.OnPowerChanged) do
+		task.spawn(cb, player, data.Power)
+	end
+	return data.Power
+end
+
+function DataService.AddXP(player, amount)
+	local data = DataService.Profiles[player]
+	if not data then return end
+	amount = tonumber(amount) or 0
+	if amount <= 0 then return end
+	data.XP += amount
+	local leveled = false
+	while data.XP >= EconomyConfig.XPToNext(data.Level) do
+		data.XP -= EconomyConfig.XPToNext(data.Level)
+		data.Level += 1
+		leveled = true
+	end
+	player:SetAttribute("Level", data.Level)
+	player:SetAttribute("XP", data.XP)
+	player:SetAttribute("XPNext", EconomyConfig.XPToNext(data.Level))
+	return leveled
+end
+
+function DataService.HasSpear(player, spearId)
+	local data = DataService.Profiles[player]
+	return data ~= nil and data.OwnedSpears[spearId] == true
+end
+
+function DataService.GrantSpear(player, spearId)
+	local data = DataService.Profiles[player]
+	if not data then return false end
+	if not SpearCatalog.Get(spearId) then return false end
+	data.OwnedSpears[spearId] = true
+	local ownedFolder = ensureFolder(player, "OwnedSpears")
+	ensureBoolValue(ownedFolder, spearId, true)
+	DataService.SyncAttributes(player)
+	return true
+end
+
+function DataService.AddBoost(player, boostName, seconds)
+	local data = DataService.Profiles[player]
+	if not data then return end
+	if data.Boosts[boostName] == nil then return end
+	data.Boosts[boostName] = math.min(86400, (tonumber(data.Boosts[boostName]) or 0) + (tonumber(seconds) or 0))
+	DataService.SyncAttributes(player)
+end
+
+-- Upgrade an older saved profile in-place. Called on load with the schema
+-- version found in the save. Extend this when SCHEMA_VERSION changes.
+local function migrateProfile(data, fromVersion)
+	if type(data.AchState) ~= "table" or type(data.AchState.a) ~= "table" then
+		data.AchState = defaultAchState()
+	end
+	if fromVersion >= SCHEMA_VERSION then
+		return
+	end
+	-- v1 -> v2: ProcessedPurchases introduced (idempotent receipts); the
+	-- default merge already provides an empty set for older saves.
+	data.ProcessedPurchases = data.ProcessedPurchases or {}
+	data._schema = SCHEMA_VERSION
+end
+
+-- Acquire the cross-server session lock for a player. Returns true when this
+-- server owns the session. Retries until SESSION_ACQUIRE_TIMEOUT_SECONDS so
+-- a player hopping servers right after leaving waits for the previous
+-- server to save + release instead of loading stale data (dupe window).
+local function acquireSession(player)
+	if DataService.IsStudio or not DataService.SessionStore then
+		return true
+	end
+	if not SESSION_LOCK_ENABLED then
+		return true
+	end
+	local key = tostring(player.UserId)
+	local deadline = os.clock() + SESSION_ACQUIRE_TIMEOUT_SECONDS
+	while os.clock() < deadline do
+		local acquired = false
+		local ok = pcall(function()
+			DataService.SessionStore:UpdateAsync(key, function(current)
+				local now = os.time()
+				if
+					type(current) ~= "table"
+					or (tonumber(current.ts) or 0) < now - SESSION_STALE_SECONDS
+					or current.job == SERVER_JOB_ID
+				then
+					acquired = true
+					return { job = SERVER_JOB_ID, ts = now }
+				end
+				return nil -- locked by another live server; abort update
+			end)
+		end)
+		if acquired then
+			return true
+		end
+		task.wait(if ok then 2 else 1)
+	end
+	return false
+end
+
+local function releaseSession(player)
+	if DataService.IsStudio or not DataService.SessionStore then
+		return
+	end
+	if not SESSION_LOCK_ENABLED then
+		return
+	end
+	local key = tostring(player.UserId)
+	pcall(function()
+		DataService.SessionStore:UpdateAsync(key, function(current)
+			if type(current) == "table" and current.job == SERVER_JOB_ID then
+				return nil
+			end
+			return current
+		end)
+	end)
+end
+
+local function heartbeatSession(player)
+	if DataService.IsStudio or not DataService.SessionStore then
+		return
+	end
+	if not SESSION_LOCK_ENABLED then
+		return
+	end
+	local key = tostring(player.UserId)
+	pcall(function()
+		DataService.SessionStore:UpdateAsync(key, function(current)
+			if type(current) == "table" and current.job == SERVER_JOB_ID then
+				return { job = SERVER_JOB_ID, ts = os.time() }
+			end
+			return nil
+		end)
+	end)
+end
+
+-- Verify gamepass ownership server-side and mirror it into
+-- data.OwnedPasses. Previously passes were never verified in production
+-- (paying players received nothing) while pass-gated settings could be
+-- toggled freely. Pass IDs come from Shared/ProductCatalog + VipConfig;
+-- after the Stilledev migration those IDs must point at Stilledev's own
+-- passes (see docs/PUBLISHING.md). IDs <= 0 are skipped.
+local function syncPasses(player, data)
+	if DataService.IsStudio then
+		return
+	end
+	local passIds = ProductCatalog.PassIds or {}
+	local passMap = {
+		["2xMoney"] = passIds.x2Cash,
+		["2xPower"] = passIds.x2Power,
+		["2xLuck"] = passIds.x2Luck,
+		["AutoSkip"] = ProductCatalog.AutoSkipPassId,
+		["VIP"] = VipConfig.PassId,
+		["2xTrainSpeed"] = ProductCatalog.SpeedPassId,
+	}
+	if (tonumber(ProductCatalog.AutoTrainPassId) or 0) > 0 then
+		passMap["AutoTrain"] = ProductCatalog.AutoTrainPassId
+	end
+	for key, passId in pairs(passMap) do
+		if type(passId) == "number" and passId > 0 then
+			local ok, owns = pcall(function()
+				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, passId)
+			end)
+			if ok then
+				data.OwnedPasses[key] = owns == true
+			end
+		end
+	end
+end
+
+function DataService.Load(player)
+	local data = createDefaultData()
+	local meta = { loadedOK = DataService.IsStudio, poisoned = false }
+	DataService.Meta[player] = meta
+	if not DataService.IsStudio and DataService.Store then
+		if not acquireSession(player) then
+			-- Another server owns this profile (or the session store is
+			-- unreachable). Do NOT load or save anything: kick so the
+			-- player retries once the owning server releases the lock.
+			meta.poisoned = true
+			meta.loadedOK = false
+			DataService.Profiles[player] = data
+			warn("[DataService] Session locked by another server for", player.Name, "(UserId", player.UserId .. ")")
+			player:Kick("Your data is still saving from your last server. Please wait a moment and rejoin.")
+			return data
+		end
+
+		local saved, loadOK
+		for attempt = 1, LOAD_MAX_ATTEMPTS do
+			loadOK, saved = pcall(function()
+				return DataService.Store:GetAsync(tostring(player.UserId))
+			end)
+			if loadOK then
+				break
+			end
+			warn("[DataService] Load attempt", attempt, "failed for", player.Name)
+			task.wait(attempt * 0.5)
+		end
+
+		if not loadOK then
+			-- CRITICAL: never fall through with default data on a failed
+			-- load. Saving defaults would WIPE the player's real progress.
+			meta.poisoned = true
+			meta.loadedOK = false
+			DataService.Profiles[player] = data
+			warn("[DataService] Load failed for", player.Name, "- kicking without saving. Progress is safe.")
+			player:Kick("We couldn't load your data. Please rejoin - your progress is safe.")
+			return data
+		end
+
+		meta.loadedOK = true
+		if type(saved) == "table" then
+			local fromVersion = tonumber(saved._schema) or 1
+			local defaultSettings, defaultBoosts = data.Settings, data.Boosts
+			for k, v in pairs(saved) do
+				if data[k] ~= nil then
+					data[k] = v
+				end
+			end
+			-- Deep-merge nested preference tables so options added in
+			-- newer versions still appear for older saves.
+			if type(data.Settings) ~= "table" then
+				data.Settings = defaultSettings
+			end
+			for k, v in pairs(defaultSettings) do
+				if data.Settings[k] == nil then
+					data.Settings[k] = v
+				end
+			end
+			if type(data.Boosts) ~= "table" then
+				data.Boosts = defaultBoosts
+			end
+			for k, v in pairs(defaultBoosts) do
+				if data.Boosts[k] == nil then
+					data.Boosts[k] = v
+				end
+			end
+			migrateProfile(data, fromVersion)
+		end
+	end
+	DataService.Profiles[player] = data
+	syncPasses(player, data)
+
+	local ls = ensureFolder(player, "leaderstats")
+	ensureStringValue(ls, "Money", "0")
+	ensureStringValue(ls, "Throw Power", "0")
+	ensureStringValue(ls, "Money/s", "0")
+
+	local ownedFolder = ensureFolder(player, "OwnedSpears")
+	for spearId, ok in pairs(data.OwnedSpears) do
+		if ok then ensureBoolValue(ownedFolder, spearId, true) end
+	end
+
+	local disc = ensureFolder(player, "DiscoveredPets")
+	for pid, ok in pairs(data.DiscoveredPets) do
+		if ok then ensureBoolValue(disc, pid, true) end
+	end
+
+	local mutFolder = ensureFolder(player, "MutationIndex")
+	for mk, ok in pairs(data.MutationIndex) do
+		if ok then ensureBoolValue(mutFolder, mk, true) end
+	end
+
+	ensureFolder(player, "PetInventory")
+	for uid, pet in pairs(data.Pets) do
+		DataService.CreatePetInstance(player, uid, pet)
+	end
+
+	player:SetAttribute("ThrowTarget", 0)
+	player:SetAttribute("ThrowWorld", 0)
+	player:SetAttribute("ThrowMode", "idle")
+	player:SetAttribute("IsThrowing", false)
+	player:SetAttribute("IsTraining", false)
+	player:SetAttribute("InThrowCinematic", false)
+	player:SetAttribute("ThrowMeterActive", false)
+	player:SetAttribute("SpearHandlingState", "Held")
+	player:SetAttribute("CarriedPetUid", "")
+	player:SetAttribute("GlobalRankState", "ok")
+	player:SetAttribute("GlobalRank", 0)
+	player:SetAttribute("GlobalRankExact", false)
+	player:SetAttribute("FriendBoostCount", 0)
+	player:SetAttribute("SightDue", "123")
+	player:SetAttribute("CrossingDataWait", 0.5)
+	player:SetAttribute("KeepChecked", true)
+
+	DataService.SyncAttributes(player)
+	return data
+end
+
+function DataService.Save(player)
+	local data = DataService.Profiles[player]
+	if not data then return end
+	local meta = DataService.Meta[player]
+	-- Never overwrite real progress with a profile that failed to load
+	-- (poisoned) or was never confirmed loaded. This guard is what makes
+	-- load failures safe instead of destructive.
+	if meta and not meta.loadedOK then
+		warn("[DataService] Refusing to save unloaded profile for", player.Name)
+		return
+	end
+	data.LastLeaveAt = os.time()
+	if DataService.IsStudio or not DataService.Store then
+		return
+	end
+	for attempt = 1, SAVE_MAX_ATTEMPTS do
+		local ok = pcall(function()
+			DataService.Store:SetAsync(tostring(player.UserId), data)
+		end)
+		if ok then
+			return
+		end
+		warn("[DataService] Save attempt", attempt, "failed for", player.Name)
+		task.wait(attempt * 0.5)
+	end
+	warn("[DataService] SAVE FAILED for", player.Name, "- progress since last save may be lost")
+end
+
+function DataService.Init()
+	local setSetting = Remotes:FindFirstChild("SetSetting")
+	if setSetting and setSetting:IsA("RemoteEvent") then
+		setSetting.OnServerEvent:Connect(function(player, key, value)
+			local data = DataService.Profiles[player]
+			if not data or type(key) ~= "string" then return end
+			-- AutoTrain / AutoSkip are paid features: require verified pass
+			-- ownership server-side (synced in Load / via ProcessReceipt).
+			-- Previously anyone could enable them through this remote.
+			if key == "AutoTrain" then
+				if not DataService.IsStudio and not (data.OwnedPasses and data.OwnedPasses["AutoTrain"]) then return end
+				local on = value == 1 or value == true
+				data.Settings.AutoTrainOn = on
+				player:SetAttribute("AutoTrainOn", on)
+				return
+			end
+			if key == "AutoSkip" then
+				if not DataService.IsStudio and not (data.OwnedPasses and data.OwnedPasses["AutoSkip"]) then return end
+				local on = value == 1 or value == true
+				data.Settings.AutoSkipOn = on
+				player:SetAttribute("AutoSkipOn", on)
+				return
+			end
+			if key == "PerfAuto" then
+				data.Settings.PerformanceMode = value == 1 or value == true
+				player:SetAttribute("PerformanceMode", data.Settings.PerformanceMode)
+				return
+			end
+			if data.Settings[key] ~= nil then
+				local vt = type(value)
+				if vt ~= "boolean" and vt ~= "number" and vt ~= "string" then
+					return
+				end
+				data.Settings[key] = value
+				player:SetAttribute(key, value)
+			end
+		end)
+	end
+
+	local updateLogSeen = Remotes:FindFirstChild("UpdateLogSeen")
+	if updateLogSeen and updateLogSeen:IsA("RemoteEvent") then
+		updateLogSeen.OnServerEvent:Connect(function(player)
+			local data = DataService.Profiles[player]
+			if not data then return end
+			local cfg = require(Shared:WaitForChild("UpdateLogConfig"))
+			data.UpdateLogSeen = cfg.Version or 8
+			player:SetAttribute("UpdateLogSeen", data.UpdateLogSeen)
+		end)
+	end
+
+	local comingSoon = Remotes:FindFirstChild("ComingSoon")
+	if comingSoon and comingSoon:IsA("RemoteEvent") then
+		comingSoon.OnServerEvent:Connect(function() end)
+	end
+
+	local giveCurrency = Remotes:FindFirstChild("GiveCurrency")
+	if giveCurrency and giveCurrency:IsA("RemoteEvent") then
+		giveCurrency.OnServerEvent:Connect(function(player, amount)
+			if not DataService.IsStudio then return end
+			DataService.AddMoney(player, tonumber(amount) or 0)
+		end)
+	end
+
+	local setPlayerPower = Remotes:FindFirstChild("SetPlayerPower")
+	if setPlayerPower and setPlayerPower:IsA("RemoteEvent") then
+		setPlayerPower.OnServerEvent:Connect(function(player, value)
+			if not DataService.IsStudio then return end
+			local data = DataService.Profiles[player]
+			if not data then return end
+			data.Power = math.max(0, tonumber(value) or 0)
+			player:SetAttribute("Power", data.Power)
+			DataService.UnlockWorldCheck(player)
+			DataService.SyncLeaderstats(player)
+		end)
+	end
+
+	local function updateFriends()
+		local players = Players:GetPlayers()
+		for _, p in ipairs(players) do
+			local count = 0
+			for _, other in ipairs(players) do
+				if other ~= p then
+					local ok, isFriend = pcall(p.IsFriendsWith, p, other.UserId)
+					if ok and isFriend then
+						count += 1
+					end
+				end
+			end
+			p:SetAttribute("FriendBoostCount", count)
+		end
+	end
+
+	Players.PlayerAdded:Connect(function()
+		task.defer(updateFriends)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		DataService.Save(player)
+		releaseSession(player)
+		DataService.Profiles[player] = nil
+		DataService.Meta[player] = nil
+		task.defer(updateFriends)
+	end)
+
+	game:BindToClose(function()
+		if DataService.IsStudio then return end
+		for _, player in ipairs(Players:GetPlayers()) do
+			DataService.Save(player)
+		end
+		for _, player in ipairs(Players:GetPlayers()) do
+			releaseSession(player)
+		end
+	end)
+
+	task.spawn(function()
+		local nextAutosaveAt = os.clock() + AUTOSAVE_INTERVAL_SECONDS
+		local nextHeartbeatAt = os.clock() + SESSION_HEARTBEAT_SECONDS
+		while true do
+			task.wait(1)
+			-- Periodic autosave: a server crash previously rolled every
+			-- player back to their join-time state.
+			local nowClock = os.clock()
+			if nowClock >= nextAutosaveAt then
+				nextAutosaveAt = nowClock + AUTOSAVE_INTERVAL_SECONDS
+				for _, player in ipairs(Players:GetPlayers()) do
+					task.spawn(DataService.Save, player)
+				end
+			end
+			if SESSION_LOCK_ENABLED and nowClock >= nextHeartbeatAt then
+				nextHeartbeatAt = nowClock + SESSION_HEARTBEAT_SECONDS
+				for _, player in ipairs(Players:GetPlayers()) do
+					task.spawn(heartbeatSession, player)
+				end
+			end
+			for _, player in ipairs(Players:GetPlayers()) do
+				local data = DataService.Profiles[player]
+				if data then
+					data.PlaytimeSeconds = (data.PlaytimeSeconds or 0) + 1
+					local mps = DataService.ComputeMoneyPerSecond(player)
+					if mps > 0 then
+						data.Money = math.min(1e300, data.Money + mps)
+						player:SetAttribute("Money", data.Money)
+					end
+					for bName, left in pairs(data.Boosts) do
+						if left > 0 then
+							data.Boosts[bName] = math.max(0, left - 1)
+							player:SetAttribute("Boost" .. bName .. "Left", data.Boosts[bName])
+						end
+					end
+					player:SetAttribute("MoneyPerSecond", mps)
+					DataService.SyncLeaderstats(player)
+				end
+			end
+		end
+	end)
+end
+
+return DataService

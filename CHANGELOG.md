@@ -1,0 +1,66 @@
+# Changelog — Spear an Egg!
+
+Format follows [Keep a Changelog](https://keepachangelog.com/).
+Dates/releases below are repository events, not necessarily public
+game launches.
+
+## [Unreleased] — Stilledev infrastructure migration (2026-12-28)
+
+Full migration from the acquired place build (`Spear and Hatch.rbxl`)
+to a Stilledev-owned, Rojo-managed production codebase. **No gameplay,
+economy, map, or UI behaviour changes** — changes are ownership,
+security, persistence, and infrastructure only.
+
+### Added
+
+- Complete pre-migration backup with SHA-256 verification
+  (`backups/`, see docs/RECOVERY.md).
+- Structured Luau source tree in `src/` (483 scripts extracted from the
+  place via new read-only parser `scripts/parse_rbxl.py`), split into
+  server / shared / client / replicated-first, plus `src/_reference/`
+  for unsynced provenance-flagged scripts.
+- `default.project.json` Rojo mapping (ServerScriptService,
+  ReplicatedStorage/Shared, StarterPlayerScripts, ReplicatedFirst).
+- Central ownership: `src/shared/OwnerConfig.luau` (branding + cosmetic
+  owner checks) and server-only `src/server/Modules/OwnerAuth.luau`.
+- Production DataService hardening: cross-server session locking,
+  load retry + never-save-on-failed-load, save retry, 180 s autosave,
+  schema versioning + migration, verified gamepass sync at join.
+- CI (`.github/workflows/ci.yml`): Rojo build, Luau parse gate,
+  gitleaks secret scanning. No auto-publish.
+- Documentation set: README, AGENTS, SYSTEM_MAP, SECURITY,
+  LICENSES, docs/DATABASE, docs/PUBLISHING, docs/RECOVERY,
+  docs/STATUS_REPORT.
+
+### Changed
+
+- All former-owner (`2915984049`) admin/owner grants removed; former
+  "FYO"/"Spear and Hatch" branding replaced with Stilledev / "Spear an
+  Egg!" throughout configs and UI strings. DataStore renamed to
+  `SpearAnEgg_v1` (fresh universe).
+- Throw system: server-recomputed throw meter, mandatory pick token,
+  landed-only skip/return grants, un-spammable throw cadence,
+  `ThrowStarted` no longer leaks other players' rolls.
+- Economy guards: `SellMany` de-duplication, hotbar sanitisation,
+  achievement-equip validation, giant-egg hit membership/rate-limit/
+  kind whitelist.
+
+### Fixed
+
+- **Critical:** failed data load could overwrite real progress with
+  defaults (now: profile poisoned, never saved, player kicked safely).
+- `ProcessReceipt` double-grants on redelivery and silent consumption
+  of unhandled products (now idempotent; unknown stays pending).
+- Paid features (`AutoTrain`, `AutoSkip`, paid training bubble)
+  lockable/unlockable without ownership checks (now server-verified).
+- DimensionCrossing issued a hardcoded ticket to any caller (now
+  denied by default; feature not yet implemented server-side).
+
+### Known limitations / TODO (see SECURITY.md + PUBLISHING.md)
+
+- `OWNER_USER_ID` must be set to Stille's verified UserId before launch.
+- All GamePass/Product IDs are the previous universe's; recreate under
+  Stilledev and update configs. Several product grant kinds are not yet
+  implemented (purchases stay pending safely until wired).
+- First Studio Rojo sync must be verified in a place copy.
+- Provenance of `(CU)`-marked material to be confirmed by Stilledev.

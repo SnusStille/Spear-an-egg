@@ -1,0 +1,30 @@
+# ---------------------------------------------------------------------------
+# Spear an Egg! — what stays OUT of git (see docs/RECOVERY.md)
+# ---------------------------------------------------------------------------
+
+# Local tooling (recreate with the commands in AGENTS.md)
+.venv/
+.tools/
+.rbxspec/
+__pycache__/
+*.pyc
+
+# Place-file parser scratch output.
+# Regenerate: python3 scripts/parse_rbxl.py "Spear and Hatch.rbxl" --out analysis
+analysis/
+
+# Local .rbxl backups (the tracked original place file in git history is
+# the restorable source; backups/ is a verified local copy — docs/RECOVERY.md)
+backups/
+
+# Rojo build artifacts
+*.rbxlx
+*.rbxm
+*.rbxmx
+dist/
+
+# Studio / editor misc
+*.rbxl.lock
+.DS_Store
+.vscode/
+.idea/

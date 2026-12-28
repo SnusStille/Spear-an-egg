@@ -1,0 +1,753 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Assets = ReplicatedStorage:WaitForChild("Assets")
+local HudStyle = require(Shared:WaitForChild("HudStyle"))
+local PetConfig = require(Shared:WaitForChild("PetConfig"))
+local NumberFormat = require(Shared:WaitForChild("NumberFormat"))
+local UIFeedback = require(Shared:WaitForChild("UIFeedback"))
+local MenuMotion = require(Shared:WaitForChild("MenuMotion"))
+local NoticeBanner = require(Shared:WaitForChild("NoticeBanner"))
+local ViewportModelCache = require(Shared:WaitForChild("ViewportModelCache"))
+local VisualMutation = require(Shared:WaitForChild("VisualMutation"))
+local padlock = require(Shared:WaitForChild("HudAssets")).Icons.Padlock
+local HotbarDrag = require(script.Parent:WaitForChild("HotbarDrag"))
+local PetInventory = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PetInventory")
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+local new = HudStyle.new
+
+local color = Color3.fromRGB(246, 249, 244)
+local color2 = Color3.fromRGB(200, 211, 207)
+local color3 = Color3.fromRGB(164, 247, 127)
+local color4 = Color3.fromRGB(16, 23, 23)
+local FONT = HudStyle.FONT
+
+local function text(p, name, text2, textSize, position, size, zIndex)
+	local object = new("TextLabel", {
+		Name = name, Text = text2, TextSize = textSize, TextColor3 = color, Font = FONT,
+		Position = position, Size = size, BackgroundTransparency = 1, ZIndex = zIndex,
+	}, p)
+	HudStyle.stroke(object, if textSize >= 19 then 1.8 else 1.2, HudStyle.INK, false, 0.18)
+	return object
+end
+
+local function button(p, name, text2, position, size, zIndex)
+	local object = new("TextButton", {
+		Name = name, Text = text2, TextSize = 14, TextColor3 = color, Font = FONT,
+		Position = position, Size = size, BackgroundColor3 = color4, BackgroundTransparency = 0.18, BorderSizePixel = 0, AutoButtonColor = true,
+		ZIndex = zIndex,
+	}, p)
+	HudStyle.corner(object, 8)
+	HudStyle.stroke(object, 1.2, HudStyle.INK, false, 0.18)
+	return object
+end
+
+local gui = new("ScreenGui", {
+	Name = "AnimalsGui", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 9, Enabled = false,
+
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+}, PlayerGui)
+local guiObject = new("TextButton", {
+	Name = "Dismiss",
+	Size = UDim2.fromScale(1, 1),
+	Text = "",
+	BackgroundTransparency = 1,
+	AutoButtonColor = false,
+	Selectable = false,
+}, gui)
+
+guiObject:SetAttribute("NoUIFeedback", true)
+local instance = new("Frame", {
+	Name = "Window",
+	AnchorPoint = Vector2.new(0.5, 1), Active = true, BorderSizePixel = 0,
+	BackgroundColor3 = color4,
+	BackgroundTransparency = 0.25,
+	ZIndex = 2,
+}, gui)
+HudStyle.corner(instance, 14)
+local object = new("Frame", {
+	Name = "Content",
+	Size = UDim2.fromScale(1, 1),
+	BackgroundTransparency = 1,
+	ZIndex = 3,
+}, instance)
+HudStyle.corner(object, 14)
+
+local text2 = text(object, "Heading", "Animals", 24, UDim2.fromOffset(14, 8), UDim2.fromOffset(145, 28), 4)
+text2.TextXAlignment = Enum.TextXAlignment.Left
+local text3 = text(object, "AnimalCount", "Animals: 0", 13, UDim2.fromOffset(15, 36), UDim2.fromOffset(120, 18), 4)
+text3.TextXAlignment = Enum.TextXAlignment.Left
+text3.TextColor3 = color2
+local textBox = new("TextBox", {
+	Name = "Search", Text = "", PlaceholderText = "Search",
+	Font = FONT, TextSize = 14,
+	TextColor3 = color, PlaceholderColor3 = color2, ClearTextOnFocus = false,
+	TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -90, 0, 13), Size = UDim2.new(0.27, 0, 0, 35),
+	BackgroundColor3 = Color3.fromRGB(8, 13, 13),
+	BackgroundTransparency = 0.3,
+	BorderSizePixel = 0,
+	ZIndex = 5,
+}, object)
+
+HudStyle.corner(textBox, 8)
+HudStyle.stroke(textBox, 1.2, HudStyle.INK, false, 0.18)
+new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 5) }, textBox)
+local guiObject2 = button(object, "Options", "⋯", UDim2.new(1, -82, 0, 12), UDim2.fromOffset(35, 37), 5)
+guiObject2.TextSize = 22
+local guiObject3 = button(object, "Close", "×", UDim2.new(1, -43, 0, 12), UDim2.fromOffset(35, 37), 5)
+guiObject3.TextSize = 25
+
+local scroller = new("ScrollingFrame", {
+	Name = "BagGrid",
+	Position = UDim2.fromOffset(12, 62), Size = UDim2.new(1, -24, 1, -72), BackgroundTransparency = 1, BorderSizePixel = 0,
+	CanvasSize = UDim2.new(),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, ScrollBarThickness = 4,
+	ScrollBarImageColor3 = color2,
+	ScrollBarImageTransparency = 0.32,
+	ZIndex = 4,
+}, object)
+local object2 = new("UIGridLayout", {
+	CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder,
+}, scroller)
+local text4 = text(object, "Empty", "", 18, UDim2.fromScale(0.5, 0.56), UDim2.new(1, -36, 0, 72), 4)
+text4.AnchorPoint = Vector2.new(0.5, 0.5)
+text4.TextWrapped = true
+text4.TextColor3 = color2
+
+local scrollingFrame = new("ScrollingFrame", {
+	Name = "AnimalActions",
+	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -9, 0, 55),
+	Size = UDim2.fromOffset(190, 190), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	ScrollingDirection = Enum.ScrollingDirection.Y, ScrollBarThickness = 3,
+	BackgroundColor3 = Color3.fromRGB(20, 29, 28),
+	BorderSizePixel = 0,
+	Visible = false,
+	Active = true,
+	ZIndex = 12,
+}, object)
+HudStyle.corner(scrollingFrame, 10)
+new("UIPadding", {
+	PaddingTop = UDim.new(0, 5),
+	PaddingBottom = UDim.new(0, 5),
+	PaddingLeft = UDim.new(0, 5),
+	PaddingRight = UDim.new(0, 5),
+}, scrollingFrame)
+new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 3) }, scrollingFrame)
+
+local debounce = false
+local flag = false
+local text5 = "Backpack"
+local v = 1
+local list = { "Income", "Rarity", "Newest" }
+local valuesByKey = {}
+local v2
+local flag2 = false
+local onBarChanged
+local fn
+local fn2
+
+local function hidePopup()
+	scrollingFrame.Visible = false
+	v2 = nil
+	flag2 = false
+end
+
+local function rows(text6, list)
+	scrollingFrame.CanvasPosition = Vector2.zero
+	scrollingFrame.Size = UDim2.fromOffset(
+		190,
+		math.min(instance.AbsoluteSize.Y - 62, #list * 37 + (text6 and 30 or 0) + 7)
+	)
+	for _, guiObject in scrollingFrame:GetChildren() do
+		if guiObject:IsA("GuiObject") then guiObject:Destroy() end
+	end
+	if text6 then
+		local title = text(scrollingFrame, "Title", text6, 13, UDim2.new(), UDim2.new(1, 0, 0, 27), 13)
+		title.TextTruncate = Enum.TextTruncate.AtEnd
+		title.TextColor3 = color2
+	end
+	for layoutOrder, item in ipairs(list) do
+		local guiObject = button(scrollingFrame, item[1], item[1], UDim2.new(), UDim2.new(1, 0, 0, 34), 13)
+		guiObject.LayoutOrder = layoutOrder
+		guiObject.Activated:Connect(item[2])
+	end
+	scrollingFrame.Visible = true
+end
+
+local function showActions(name, p)
+	if not debounce or flag or HotbarDrag.IsDragging() or HotbarDrag.Suppressed(name, p) then
+		return
+	end
+	local value = valuesByKey[name]
+	if not value or value.frame.Parent ~= scroller then return end
+	if v2 == name and scrollingFrame.Visible then
+		hidePopup()
+		return
+	end
+	v2 = name
+	flag2 = false
+	rows(value.name, {
+		{
+			value.placed and "Pick up" or "Equip",
+			function()
+				fn2(value.placed and "PickUp" or "Equip", name)
+			end,
+		},
+		{
+			value.locked and "Unlock" or "Lock",
+			function()
+				fn2("Lock", name, not value.locked)
+			end,
+		},
+	})
+end
+
+local function showConfirm(p, name)
+	v2 = p
+	flag2 = true
+	rows(name, {
+		{ "Confirm unlock", function() fn2("Lock", p, false, true) end },
+		{ "Keep locked", hidePopup },
+	})
+end
+
+local function openView(p)
+	text5 = p
+	hidePopup()
+	textBox.Text = ""
+	scroller.CanvasPosition = Vector2.zero
+	fn()
+end
+
+guiObject2.Activated:Connect(function()
+	if not debounce or flag or HotbarDrag.IsDragging() then return end
+	if scrollingFrame.Visible then
+		hidePopup()
+		return
+	end
+	rows(nil, {
+		{
+			text5 == "Backpack" and "On plot" or "Backpack",
+			function()
+				openView(text5 == "Backpack" and "On plot" or "Backpack")
+			end,
+		},
+		{
+			text5 == "On hotbar" and "On plot" or "On hotbar",
+			function()
+				openView(text5 == "On hotbar" and "On plot" or "On hotbar")
+			end,
+		},
+		{
+			"Sort: " .. list[v],
+			function()
+				v = v % #list + 1
+				hidePopup()
+				onBarChanged()
+			end,
+		},
+		{ "Equip best", function() fn2("EquipBest") end },
+		{ "Unequip all", function() fn2("UnequipAll") end },
+	})
+end)
+
+local function fit()
+	local absoluteSize = gui.AbsoluteSize
+	if absoluteSize.X < 1 or absoluteSize.Y < 1 then return end
+	local quickInventory = PlayerGui:FindFirstChild("QuickInventory")
+	local backpackClearance = quickInventory and quickInventory:GetAttribute("BackpackClearance") or 62
+	local backpackWidth = quickInventory and quickInventory:GetAttribute("BackpackWidth") or absoluteSize.X * 0.75
+	local xOffset = math.min(absoluteSize.X - 20, math.max(math.min(320, absoluteSize.X - 20), backpackWidth))
+	local clamped = math.min(390, math.floor(absoluteSize.Y * 0.48), absoluteSize.Y - backpackClearance - 52)
+	instance.Position = UDim2.new(0.5, 0, 1, -backpackClearance)
+	instance.Size = UDim2.fromOffset(xOffset, math.max(150, clamped))
+	local clamped2 = math.max(3, math.floor((xOffset - 24) / 100))
+	local rounded = math.floor((xOffset - 29 - (clamped2 - 1) * 6) / clamped2)
+	object2.CellSize = UDim2.fromOffset(rounded, rounded)
+	textBox.Size = UDim2.fromOffset(math.max(65, math.min(205, xOffset - 240, xOffset * 0.29)), 35)
+end
+
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+task.spawn(function()
+	local quickInventory = PlayerGui:WaitForChild("QuickInventory", 60)
+	if not quickInventory then return end
+	quickInventory:GetAttributeChangedSignal("BackpackClearance"):Connect(fit)
+	quickInventory:GetAttributeChangedSignal("BackpackWidth"):Connect(fit)
+	fit()
+end)
+
+local function mountModel(parent, childName: string, p: number, p2)
+	local pets = Assets:FindFirstChild("Pets")
+	local model = pets and pets:FindFirstChild(childName)
+	if not model or not model:IsA("Model") then return nil, nil, 0 end
+
+	local clone = ViewportModelCache.Clone(model)
+	local _, size = clone:GetBoundingBox()
+	local max = math.max(size.X, size.Y, size.Z)
+	if max > 0 and max < 4 then
+		pcall(function() clone:ScaleTo(clone:GetScale() * (6 / max)) end)
+	end
+	local cframe, size2 = clone:GetBoundingBox()
+	clone:PivotTo(clone:GetPivot() - cframe.Position)
+	clone.Parent = parent
+	VisualMutation.ApplyAsync(clone, childName, p2)
+	local camera = parent:FindFirstChildOfClass("Camera") or new("Camera", { FieldOfView = 30 }, parent)
+	parent.CurrentCamera = camera
+	local halfMagnitude = size2.Magnitude / 2
+	local product = halfMagnitude / 0.2679491924311227 * p
+	local lookVector = (CFrame.Angles(0, math.rad(215), 0) * CFrame.Angles(math.rad(-12), 0, 0)).LookVector
+	camera.CFrame = CFrame.lookAt(-lookVector * product, Vector3.new(0, -size2.Y * 0.04, 0))
+	return camera, clone, product
+end
+local function unmount(vp)
+	for _, model in ipairs(vp:GetChildren()) do
+		if model:IsA("Model") then model:Destroy() end
+	end
+end
+
+local function makeCard(stringValue, p)
+	local name, petId = stringValue.Name, stringValue.Value
+	local guiObject = new("Frame", {
+		Name = name, BackgroundColor3 = Color3.fromRGB(12, 19, 18),
+		BackgroundTransparency = 0.24,
+		BorderSizePixel = 0,
+		ZIndex = 5,
+	}, nil)
+
+	HudStyle.corner(guiObject, 8)
+	local vp = new("ViewportFrame", {
+		Name = "Model", BackgroundTransparency = 1,
+		Position = UDim2.fromScale(0.04, 0.04),
+		Size = UDim2.fromScale(0.92, 0.69), Ambient = Color3.fromRGB(203, 203, 203),
+		LightColor = Color3.fromRGB(250, 249, 236),
+		LightDirection = Vector3.new(-0.6, -0.9, -0.7),
+		ZIndex = 6,
+	}, guiObject)
+	local name2 = p.Name or petId
+	local rarity = PetConfig.GetRarity(p.Rarity)
+	local instanceDisplayMoneyPerSecond = PetConfig.GetInstanceDisplayMoneyPerSecond(
+		p,
+		stringValue:GetAttribute("Size"),
+		stringValue:GetAttribute("Visual"),
+		nil,
+		stringValue:GetAttribute("Bonus")
+	)
+	local petName = text(guiObject, "PetName", name2, 12, UDim2.fromScale(0.04, 0.71), UDim2.fromScale(0.92, 0.15), 7)
+	petName.TextTruncate = Enum.TextTruncate.AtEnd
+	local income = text(
+		guiObject,
+		"Income",
+		"$" .. NumberFormat.Abbreviate(instanceDisplayMoneyPerSecond) .. "/s",
+		11,
+		UDim2.fromScale(0.04, 0.85),
+		UDim2.fromScale(0.92, 0.13),
+		7
+	)
+	income.TextColor3 = color3
+	income.TextTruncate = Enum.TextTruncate.AtEnd
+	local lock = new("ImageLabel", {
+		Name = "Lock",
+		Image = padlock, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(15, 15), ScaleType = Enum.ScaleType.Fit,
+		Visible = false,
+		ZIndex = 8,
+	}, guiObject)
+	local instance = new("TextButton", {
+		Name = "Hit", BackgroundTransparency = 1, Text = "",
+		Size = UDim2.fromScale(1, 1),
+		AutoButtonColor = false,
+		ZIndex = 9,
+	}, guiObject)
+	instance:SetAttribute("NoUIFeedback", true)
+	local card = {
+		frame = guiObject, vp = vp, lock = lock, name = name2, petId = petId,
+		t = tonumber(stringValue:GetAttribute("T")) or 0, income = instanceDisplayMoneyPerSecond, rarity = rarity
+			and rarity.Order
+			or 0,
+	}
+	instance.Activated:Connect(function(inputObject) showActions(name, inputObject) end)
+	instance.MouseButton2Click:Connect(function() showActions(name) end)
+	instance.MouseEnter:Connect(function()
+		if UserInputService:GetLastInputType() == Enum.UserInputType.MouseMovement and not HotbarDrag.IsDragging() then
+			guiObject.BackgroundTransparency = 0.08
+		end
+	end)
+	instance.MouseLeave:Connect(function() guiObject.BackgroundTransparency = 0.24 end)
+	HotbarDrag.Track(instance, {
+		uid = name, kind = "bag", origin = guiObject, scroller = scroller,
+		canStart = function()
+			return text5 == "Backpack" and debounce and card.frame.Parent == scroller
+		end,
+		thumb = function() return if card.mounted then vp else nil end,
+		dim = function(flag)
+			if flag then
+				hidePopup()
+			end
+
+			guiObject.BackgroundTransparency = if flag then 0.66 else 0.24
+			vp.ImageTransparency = if flag then 0.62 else 0
+		end,
+	})
+	return card
+end
+
+local function removeCard(key)
+	local value = valuesByKey[key]
+	if not value then return end
+	valuesByKey[key] = nil
+	value.frame:Destroy()
+	if v2 == key then
+		hidePopup()
+	end
+end
+
+local debounce2 = false
+local function queueThumbnails()
+	if debounce2 then return end
+	debounce2 = true
+	task.defer(function()
+		debounce2 = false
+		if not debounce then return end
+		local y = scroller.AbsolutePosition.Y
+		local y2 = y + scroller.AbsoluteWindowSize.Y
+		local petInventory = LocalPlayer:FindFirstChild("PetInventory")
+		for childName, value in pairs(valuesByKey) do
+			local y3 = value.frame.AbsolutePosition.Y
+			local y4 = value.frame.AbsoluteSize.Y
+			local flag = value.frame.Parent == scroller and y3 + y4 >= y - y4 and y3 <= y2 + y4
+			if flag and not value.mounted then
+				value.mounted = true
+				local child = petInventory and petInventory:FindFirstChild(childName)
+				pcall(mountModel, value.vp, value.petId, 0.78, child and child:GetAttribute("Visual"))
+			elseif not flag and value.mounted then
+				unmount(value.vp)
+				value.mounted = false
+			end
+		end
+	end)
+end
+scroller:GetPropertyChangedSignal("CanvasPosition"):Connect(queueThumbnails)
+scroller:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(queueThumbnails)
+
+fn = function()
+	if not debounce then return end
+	local petInventory = LocalPlayer:FindFirstChild("PetInventory")
+	local set = {}
+	local barSet = {}
+	for _, key in ipairs(string.split(LocalPlayer:GetAttribute("PlacedPets") or "", ",")) do
+		set[key] = true
+	end
+	for _, bar in ipairs(HotbarDrag.BarList) do
+		barSet[bar] = true
+	end
+
+	local count, count2 = 0, 0
+	local list = {}
+	local nameSet = {}
+	local pattern = string.lower(textBox.Text):match("^%s*(.-)%s*$")
+	for _, stringValue in ipairs(if petInventory then petInventory:GetChildren() else {}) do
+		local v3 = stringValue:IsA("StringValue") and PetConfig.Get(stringValue.Value)
+		if v3 then
+			local name = stringValue.Name
+			local flag = not set[name] and not barSet[name]
+			if flag then count2 += 1 end
+			nameSet[name] = true
+			local v4
+			if text5 == "On plot" then
+				v4 = set[name]
+			elseif text5 == "On hotbar" then
+				v4 = barSet[name] and not set[name]
+			else
+				v4 = flag
+			end
+			local v5 = valuesByKey[name]
+			if v4 then
+				count += 1
+				if pattern == "" or string.find(string.lower(v3.Name or stringValue.Value), pattern, 1, true) then
+					if not v5 then
+						v5 = makeCard(stringValue, v3)
+						valuesByKey[name] = v5
+					end
+					v5.placed = set[name] == true
+					v5.locked = stringValue:GetAttribute("Locked") == true
+					v5.lock.Visible = v5.locked
+					v5.frame.Parent = scroller
+					table.insert(list, v5)
+				elseif v5 then
+					v5.frame.Parent = nil
+				end
+			elseif v5 then
+				v5.frame.Parent = nil
+			end
+		end
+	end
+	for k in pairs(valuesByKey) do
+		if not nameSet[k] then
+			removeCard(k)
+		end
+	end
+
+	if v2 and (not valuesByKey[v2] or valuesByKey[v2].frame.Parent ~= scroller) then
+		hidePopup()
+	end
+	table.sort(list, function(a, b): boolean
+		if v == 2 and a.rarity ~= b.rarity then return a.rarity > b.rarity end
+		if v == 3 and a.t ~= b.t then return a.t > b.t end
+		if a.income ~= b.income then return a.income > b.income end
+		return a.frame.Name < b.frame.Name
+	end)
+	for layoutOrder, item in ipairs(list) do
+		item.frame.LayoutOrder = layoutOrder
+	end
+
+	text2.Text = text5 == "Backpack" and "Animals" or text5
+	text3.Text = ("Animals: %d"):format(if text5 == "Backpack" then count2 else count)
+	text4.Visible = #list == 0
+	if pattern ~= "" and count > 0 then
+		text4.Text = "No matching animals."
+	elseif text5 ~= "Backpack" then
+		text4.Text = "No animals " .. string.lower(text5) .. "."
+	else
+		text4.Text = count2 == 0
+			and #HotbarDrag.BarList > 0
+			and "All your backpack animals are on your hotbar.\nDrag one here to put it away."
+			or "Your backpack is empty."
+	end
+
+	queueThumbnails()
+end
+
+local debounce3 = false
+onBarChanged = function()
+	if debounce3 then return end
+	debounce3 = true
+	task.defer(function()
+		debounce3 = false
+		fn()
+	end)
+end
+textBox:GetPropertyChangedSignal("Text"):Connect(function()
+	scroller.CanvasPosition = Vector2.zero
+	onBarChanged()
+end)
+HotbarDrag.BarChanged:Connect(onBarChanged)
+LocalPlayer:GetAttributeChangedSignal("PlacedPets"):Connect(onBarChanged)
+LocalPlayer:GetAttributeChangedSignal("RiftRefIncome"):Connect(onBarChanged)
+
+local tween
+local function cancelMotion()
+	if tween then
+		tween:Cancel()
+		tween = nil
+	end
+end
+
+local function openMenu()
+	if debounce or LocalPlayer:GetAttribute("IsThrowing") == true then return end
+	debounce = true
+	MenuMotion.Opened("Animals")
+	text5 = "Backpack"
+	textBox.Text = ""
+	scroller.CanvasPosition = Vector2.zero
+	fit()
+	cancelMotion()
+	instance.BackgroundTransparency = 0.38
+	gui.Enabled = true
+	instance.Active = true
+	fn()
+	tween = TweenService:Create(instance, TweenInfo.new(0.09, Enum.EasingStyle.Quad), { BackgroundTransparency = 0.25 })
+	tween:Play()
+	UIFeedback.Open()
+end
+
+local function onActivated()
+	if not debounce then return end
+	debounce = false
+	hidePopup()
+	textBox:ReleaseFocus()
+	gui.Enabled = false
+	instance.Active = false
+	cancelMotion()
+	MenuMotion.Closed("Animals")
+	UIFeedback.Close()
+end
+
+guiObject3.Activated:Connect(onActivated)
+guiObject.Activated:Connect(function()
+	if scrollingFrame.Visible then
+		hidePopup()
+	elseif not flag and not HotbarDrag.IsDragging() then
+		onActivated()
+	end
+end)
+MenuMotion.Register("Animals", {
+	gui = gui,
+	close = onActivated,
+	dismissible = false,
+	canDismiss = function(): boolean return not flag and not flag2 end,
+})
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed or input.KeyCode ~= Enum.KeyCode.B or UserInputService:GetFocusedTextBox() then
+		return
+	end
+	if debounce then
+		onActivated()
+	else
+		openMenu()
+	end
+end)
+
+fn2 = function(kind, ...)
+	if flag then return end
+	flag = true
+	local success, result = pcall(PetInventory.InvokeServer, PetInventory, kind, ...)
+	flag = false
+	if not debounce then return end
+	if not success or type(result) ~= "table" then
+		NoticeBanner.Show("ANIMALS", "Couldn't reach the server. Try again.", "warn", 2)
+		return
+	end
+	if result.busy then
+		if kind == "Lock" then
+			NoticeBanner.Show("ANIMALS", "One moment, tap again.", "info", 1.2)
+		end
+		return
+	end
+	local v = ...
+	if kind == "Lock" and result.needConfirm then
+		local value = valuesByKey[v]
+		if value then showConfirm(v, value.name) end
+		return
+	end
+	hidePopup()
+	if not result.ok then
+		if result.msg then NoticeBanner.Show("ANIMALS", result.msg, "warn", 2) end
+	elseif kind == "Lock" then
+		local value = valuesByKey[v]
+		if value then
+			value.locked = result.locked == true
+			value.lock.Visible = value.locked
+		end
+	elseif kind == "Equip" then
+		onActivated()
+		NoticeBanner.Show("ANIMALS", "Place it on your plot!", "info", 2)
+	elseif kind == "PickUp" then
+		NoticeBanner.Show("ANIMALS", "Back in your backpack.", "info", 2)
+	elseif kind == "EquipBest" or kind == "UnequipAll" then
+		if kind == "EquipBest" and (tonumber(result.placed) or 0) > 0 then
+			UIFeedback.Play("PlaceBest")
+		end
+		if result.msg then NoticeBanner.Show("ANIMALS", result.msg, "info", 2) end
+	end
+	onBarChanged()
+end
+
+local flag3 = false
+local function checkFull()
+	local backpackCap = LocalPlayer:GetAttribute("BackpackCap")
+	local petInventory = LocalPlayer:FindFirstChild("PetInventory")
+	local len = if petInventory then #petInventory:GetChildren() else 0
+	if type(backpackCap) ~= "number" or backpackCap <= 0 or backpackCap > len then
+		flag3 = false
+		return
+	end
+	if flag3 or LocalPlayer:GetAttribute("IsThrowing") == true then return end
+	flag3 = true
+	NoticeBanner.Show(
+		("BACKPACK FULL  %d/%d"):format(len, backpackCap),
+		"Sell animals to make room before your next throw",
+		"warn",
+		4
+	)
+end
+
+local connections = {}
+local connections2 = {}
+local function clearCards()
+	for _, connection in ipairs(connections) do
+		connection:Disconnect()
+	end
+	for _, connection in pairs(connections2) do
+		connection:Disconnect()
+	end
+	table.clear(connections)
+	table.clear(connections2)
+	for k in pairs(valuesByKey) do
+		removeCard(k)
+	end
+end
+local function bindInventory(instance)
+	clearCards()
+	local function watch(child)
+		connections2[child] = child:GetAttributeChangedSignal("Locked"):Connect(function()
+			local value = valuesByKey[child.Name]
+			if value then
+				value.locked = child:GetAttribute("Locked") == true
+				value.lock.Visible = value.locked
+			end
+		end)
+	end
+	for _, child in ipairs(instance:GetChildren()) do
+		watch(child)
+	end
+	table.insert(connections, instance.ChildAdded:Connect(function(child)
+		watch(child)
+		onBarChanged()
+	end))
+	table.insert(connections, instance.ChildRemoved:Connect(function(child)
+		removeCard(child.Name)
+		local connection = connections2[child]
+		if connection then
+			connection:Disconnect()
+			connections2[child] = nil
+		end
+		checkFull()
+		onBarChanged()
+	end))
+	onBarChanged()
+end
+LocalPlayer.ChildAdded:Connect(function(child)
+	if child.Name == "PetInventory" then bindInventory(child) end
+end)
+LocalPlayer.ChildRemoved:Connect(function(child)
+	if child.Name == "PetInventory" then
+		local petInventory = LocalPlayer:FindFirstChild("PetInventory")
+		if petInventory then
+			bindInventory(petInventory)
+		else
+			clearCards()
+			onBarChanged()
+		end
+	end
+end)
+local petInventory = LocalPlayer:FindFirstChild("PetInventory")
+if petInventory then bindInventory(petInventory) end
+LocalPlayer:GetAttributeChangedSignal("IsThrowing"):Connect(function()
+	if LocalPlayer:GetAttribute("IsThrowing") == true then
+		onActivated()
+	else
+		task.delay(1.5, checkFull)
+	end
+end)
+
+local object3 = new("BindableFunction", { Name = "AnimalsApi" }, script)
+function object3.OnInvoke(kind: string)
+	if kind == "Toggle" then
+		if debounce then
+			onActivated()
+		else
+			openMenu()
+		end
+	elseif kind == "Open" then
+		openMenu()
+	elseif kind == "Close" then
+		onActivated()
+	end
+
+	return debounce
+end
