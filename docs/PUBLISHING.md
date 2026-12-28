@@ -1,10 +1,9 @@
 # Publishing guide — Spear an Egg! (Stilledev launch)
 
-Everything that must be verified/recreated under the **Stilledev** account
-before the migrated game goes public. **None of the IDs currently in the
-code are valid for a Stilledev-owned universe** — they belonged to the
-previous owner's experience. Never invent IDs; only paste IDs you created
-and verified in the Creator Dashboard.
+Use Stille's user-owned Spear an Egg! experience. Confirm the Dashboard
+universe 10796398333 and starred start place 93554999187246 before publishing.
+The tracked `Spear and Hatch.rbxl` is the historical recovery file.
+Use the full test export or sync Rojo into a backed-up copy of the current place.
 
 ## 1. Experience & place
 
@@ -31,26 +30,29 @@ and verified in the Creator Dashboard.
 - [ ] Verify in-game: owner panel appears for Stille only; a test alt
       account sees no admin UI and admin remotes return denied.
 
-## 3. Monetisation (recreate everything)
+## 3. Monetisation
 
-Create under the Stilledev universe, then update the code:
+- In Creator Dashboard select the correct experience under Stille6912.
+  Use Monetization → Passes for one-time perks and Developer Products
+  for repeatable purchases. Roblox handles payouts to the creator.
+- Record the numeric IDs from this universe in `src/shared/ShopBindings.luau`.
+  Verify the type, owner, universe and reward manually before binding.
+  Zero means unlinked. Never enter a credential here.
+- TEST 03 ships with all 61 historical mappings cleared. Leave
+  `checkoutApproved` false. The future pass prompt supports only
+  `x2Cash` and `x2Power` following explicit approval and testing.
+  Studio simulates purchases, so it cannot verify real ownership or payout.
+  Check the price, cancellation, rejoin, existing owners and real benefit
+  in an isolated test experience with its own catalog and target settings.
+- Keep Developer Products off sale. The remaining grant paths, eligibility
+  rules for random rewards, and receipt persistence require testing.
+  Check external sales and pending orders before replacing an active catalog.
+  Unrecognized receipts stay pending. Existing player data is preserved.
+- Run `lune run scripts/check_shop.luau` and `lune run scripts/check_spawn.luau`
+  for offline checks. In Studio confirm the four spawn avatars, original poses,
+  sign, prompt, and the R6 shopkeeper's accessories. Watch Output for
+  `[SpawnAvatars]`. Avatar assignments never grant permissions.
 
-| Item | Where the ID lives in code |
-| --- | --- |
-| VIP pass | `VipConfig.PassId` (`src/shared/VipConfig.luau`) |
-| ×2 Cash / ×2 Power / ×2 Luck passes | `ProductCatalog.PassIds` (`src/shared/ProductCatalog.luau`) |
-| AutoSkip pass | `ProductCatalog.AutoSkipPassId` |
-| ×2 Train Speed pass | `ProductCatalog.SpeedPassId` |
-| AutoTrain (dev product) | `ProductCatalog.AutoTrainProductId` → grant wired in ShopService |
-| x50 Training Bubble (dev product) | `TrainingBubbleConfig.Paid.Rainbow.ProductId` → grant wired |
-| Void spear products | `VoidSpearConfig` product list → grant wired |
-| Lucky Spin products | `LuckySpinConfig.Products` → grant wired |
-| Cash/power packs, rift eggs, machine level, potions, offline double, starter pack, gifts | `ProductCatalog` items — **grant handlers NOT implemented** (SECURITY.md #2). Implement handlers before enabling these products. |
-
-- [ ] Prices in code must match Creator Dashboard prices.
-- [ ] Test each purchase with a test account (one of each kind), confirm
-      exactly-once delivery, then disconnect/reconnect and confirm no
-      double grant on redelivery.
 - [ ] Badges (if any): recreate under the new universe and update badge
       IDs in code; verify awarding in a live server.
 

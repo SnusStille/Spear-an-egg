@@ -1,9 +1,10 @@
+local ShopBindings = require(script.Parent:WaitForChild("ShopBindings"))
 local OfflineIncomeConfig = {
 	Efficiency = 0.04,
 	MaxSeconds = 172800,
 	MinSeconds = 60,
 
-	DoubleProductId = 3737034978,
+	DoubleProductId = ShopBindings.Products.OfflineX2,
 	DoublePriceRobux = 49,
 }
 

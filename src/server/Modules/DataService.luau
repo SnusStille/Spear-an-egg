@@ -274,9 +274,23 @@ function DataService.SyncLeaderstats(player)
 	ensureStringValue(ls, "Money/s", NumberFormat.Abbreviate(mps))
 end
 
+-- Catalog keys differ from the historical profile keys. Keep the saved format.
+local passAttributes = {
+	x2Cash = "2xMoney",
+	x2Power = "2xPower",
+	x2Luck = "2xLuck",
+	x2Speed = "2xTrainSpeed",
+	AutoSkip = "AutoSkip",
+	AutoTrain = "AutoTrain",
+	VIP = "VIP",
+}
+
 function DataService.SyncAttributes(player)
 	local data = DataService.Profiles[player]
 	if not data then return end
+	for key, field in pairs(passAttributes) do
+		player:SetAttribute("Pass_" .. key, data.OwnedPasses and data.OwnedPasses[field] == true or false)
+	end
 	local luck, indexLuck = DataService.ComputeLuck(player)
 	local mps = DataService.ComputeMoneyPerSecond(player)
 	local trainMult = DataService.ComputeTrainMult(player)

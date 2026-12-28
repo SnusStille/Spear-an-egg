@@ -86,7 +86,55 @@ local function buyBestSpear(player)
 	return { ok = true, spearId = best.Id, equipped = best.Id }
 end
 
+-- Only these existing passes deliver the advertised benefits server-side.
+-- SECURITY: no caller-supplied price, Roblox ID, receipt or ownership flag.
+local passFields = { x2Cash = "2xMoney", x2Power = "2xPower" }
+local attempts = setmetatable({}, { __mode = "k" })
+
+local function activeProfile(player, data)
+	local meta = DataService.Meta[player]
+	return data ~= nil and data == DataService.Get(player) and meta and meta.loadedOK and not meta.poisoned and not meta.closing
+end
+
+local function verifyPass(player, data, item)
+	local ok, owned = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, item.Id)
+	if not ok or not activeProfile(player, data) then return nil end
+	if owned == true then
+		data.OwnedPasses[passFields[item.Key]] = true
+		DataService.SyncAttributes(player)
+	end
+	return owned
+end
+
+local function requestPass(player, data, key)
+	local unavailable = { ok = false, reason = "Coming soon" }
+	if not ProductCatalog.PaidEnabled or type(key) ~= "string" or not passFields[key] then return unavailable end
+	local item = ProductCatalog.Get(key)
+	if not item or not item.Pass or item.Id <= 0 or not activeProfile(player, data) then return unavailable end
+	local now = os.clock()
+	if attempts[player] and now - attempts[player] < 3 then return { ok = false, reason = "Slow down" } end
+	attempts[player] = now
+	local ok, info = pcall(function()
+		return MarketplaceService:GetProductInfoAsync(item.Id, Enum.InfoType.GamePass)
+	end)
+	if not ok or not info or not info.IsForSale or not info.Creator
+		or (info.Creator.CreatorTargetId or info.Creator.Id) ~= game.CreatorId then return unavailable end
+	local owned = verifyPass(player, data, item)
+	if owned == true then return { ok = false, reason = "Already owned" } end
+	if owned ~= false then return unavailable end
+	local prompted = pcall(MarketplaceService.PromptGamePassPurchase, MarketplaceService, player, item.Id)
+	return if prompted then { ok = true, prompted = true } else unavailable
+end
+
 function ShopService.Init()
+	if ProductCatalog.PaidEnabled then
+		MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, id, purchased)
+			local item = ProductCatalog.ByPassId(id)
+			if not purchased or not item or not passFields[item.Key] then return end
+			local data = DataService.Get(player)
+			if activeProfile(player, data) then verifyPass(player, data, item) end
+		end)
+	end
 	local spearShop = Remotes:FindFirstChild("SpearShop")
 	if spearShop and spearShop:IsA("RemoteFunction") then
 		spearShop.OnServerInvoke = function(player, action, arg)
@@ -219,7 +267,13 @@ function ShopService.Init()
 			local data = DataService.Get(player)
 			if not data then return { ok = false } end
 			if action == "Catalog" then
-				return { ok = true, products = ProductCatalog.Products or {} }
+				local products = {}
+				if ProductCatalog.PaidEnabled then
+					for _, item in ipairs(ProductCatalog.Items) do
+						if item.Pass and passFields[item.Key] and item.Id > 0 then table.insert(products, item) end
+					end
+				end
+				return { ok = true, products = products }
 			elseif action == "Unseen" then
 				return { ok = true, items = {} }
 			elseif action == "GiftPending" then
@@ -241,7 +295,7 @@ function ShopService.Init()
 						elseif arg == "VIP" then
 							data.OwnedPasses["VIP"] = true
 						else
-							data.OwnedPasses[arg] = true
+							data.OwnedPasses[passFields[arg] or arg] = true
 						end
 						DataService.SyncAttributes(player)
 					end
@@ -250,7 +304,7 @@ function ShopService.Init()
 					end
 					return { ok = true, key = arg }
 				end
-				return { ok = false, reason = "unavailable" }
+				return requestPass(player, data, arg)
 			elseif action == "SimConfirm" or action == "GiftAccept" then
 				return { ok = true }
 			end
@@ -271,6 +325,8 @@ function ShopService.Init()
 		local data = DataService.Get(player)
 		if not data then return Enum.ProductPurchaseDecision.NotProcessedYet end
 		local pid = receiptInfo.ProductId
+		-- SECURITY: zero is the unlinked sentinel, including for retired spin items.
+		if type(pid) ~= "number" or pid <= 0 then return Enum.ProductPurchaseDecision.NotProcessedYet end
 		-- Idempotency: Roblox may deliver the same receipt twice (e.g.
 		-- after a server crash). Never grant twice for one PurchaseId.
 		local purchaseId = receiptInfo.PurchaseId

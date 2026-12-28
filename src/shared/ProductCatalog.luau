@@ -1,3 +1,4 @@
+local ShopBindings = require(script.Parent:WaitForChild("ShopBindings"))
 local parent = script.Parent
 local RobuxShopConfig = require(parent:WaitForChild("RobuxShopConfig"))
 local LuckySpinConfig = require(parent:WaitForChild("LuckySpinConfig"))
@@ -6,26 +7,26 @@ local OfflineIncomeConfig = require(parent:WaitForChild("OfflineIncomeConfig"))
 
 local ProductCatalog = {}
 
-ProductCatalog.PaidEnabled = true
+ProductCatalog.PaidEnabled = ShopBindings.PassCheckout
 
 ProductCatalog.ProductIds = {
-	Cash1 = 3737034810,
-	Cash2 = 3737034825,
-	Cash3 = 3737034834,
-	Cash4 = 3737034843,
-	Power1 = 3737034854,
-	Power2 = 3737034859,
-	Power3 = 3737034873,
-	RiftEgg1 = 3737034917,
-	RiftEgg3 = 3737034929,
-	RiftEgg10 = 3737034934,
-	RiftEgg50 = 3737034951,
-	MachineLevel = 3737034964,
-	TrainingPotion = 3739620815,
-	LuckPotion = 3739621092,
+	Cash1 = ShopBindings.Products.Cash1,
+	Cash2 = ShopBindings.Products.Cash2,
+	Cash3 = ShopBindings.Products.Cash3,
+	Cash4 = ShopBindings.Products.Cash4,
+	Power1 = ShopBindings.Products.Power1,
+	Power2 = ShopBindings.Products.Power2,
+	Power3 = ShopBindings.Products.Power3,
+	RiftEgg1 = ShopBindings.Products.RiftEgg1,
+	RiftEgg3 = ShopBindings.Products.RiftEgg3,
+	RiftEgg10 = ShopBindings.Products.RiftEgg10,
+	RiftEgg50 = ShopBindings.Products.RiftEgg50,
+	MachineLevel = ShopBindings.Products.MachineLevel,
+	TrainingPotion = ShopBindings.Products.TrainingPotion,
+	LuckPotion = ShopBindings.Products.LuckPotion,
 }
 
-ProductCatalog.PassIds = { x2Cash = 2098507461, x2Power = 2098849424, x2Luck = 2099125523 }
+ProductCatalog.PassIds = { x2Cash = ShopBindings.Passes.x2Cash, x2Power = ShopBindings.Passes.x2Power, x2Luck = ShopBindings.Passes.x2Luck }
 
 ProductCatalog.MachineRobux = 49
 
@@ -212,32 +213,32 @@ add({
 })
 
 ProductCatalog.GiftIds = {
-	Gift_x2Cash = 3737035186,
-	Gift_x2Power = 3737035197,
-	Gift_x2Luck = 3737035207,
-	Gift_Cash1 = 3737035218,
-	Gift_Cash2 = 3737035226,
-	Gift_Cash3 = 3737035233,
-	Gift_Cash4 = 3737035241,
-	Gift_Power1 = 3737035320,
-	Gift_Power2 = 3737035325,
-	Gift_Power3 = 3737035341,
-	Gift_RiftEgg1 = 3737035349,
-	Gift_RiftEgg3 = 3737035363,
-	Gift_RiftEgg10 = 3737035379,
-	Gift_RiftEgg50 = 3737035396,
-	Gift_Spin1 = 3737035475,
-	Gift_Spin3 = 3737035484,
-	Gift_VIP = 3752904754,
-	Gift_AutoSkip = 3752904773,
-	Gift_AutoTrain = 3752904797,
-	Gift_TrainingPotion = 3752904814,
-	Gift_LuckPotion = 3752904831,
-	Gift_x2Speed = 3753797466,
-	Gift_VoidBundle3 = 3737035493,
-	Gift_VoidBundle8 = 3737035505,
-	Gift_VoidBundle30 = 3737035511,
-	Gift_VoidBundle50 = 3737035517,
+	Gift_x2Cash = ShopBindings.Products.Gift_x2Cash,
+	Gift_x2Power = ShopBindings.Products.Gift_x2Power,
+	Gift_x2Luck = ShopBindings.Products.Gift_x2Luck,
+	Gift_Cash1 = ShopBindings.Products.Gift_Cash1,
+	Gift_Cash2 = ShopBindings.Products.Gift_Cash2,
+	Gift_Cash3 = ShopBindings.Products.Gift_Cash3,
+	Gift_Cash4 = ShopBindings.Products.Gift_Cash4,
+	Gift_Power1 = ShopBindings.Products.Gift_Power1,
+	Gift_Power2 = ShopBindings.Products.Gift_Power2,
+	Gift_Power3 = ShopBindings.Products.Gift_Power3,
+	Gift_RiftEgg1 = ShopBindings.Products.Gift_RiftEgg1,
+	Gift_RiftEgg3 = ShopBindings.Products.Gift_RiftEgg3,
+	Gift_RiftEgg10 = ShopBindings.Products.Gift_RiftEgg10,
+	Gift_RiftEgg50 = ShopBindings.Products.Gift_RiftEgg50,
+	Gift_Spin1 = ShopBindings.Products.Gift_Spin1,
+	Gift_Spin3 = ShopBindings.Products.Gift_Spin3,
+	Gift_VIP = ShopBindings.Products.Gift_VIP,
+	Gift_AutoSkip = ShopBindings.Products.Gift_AutoSkip,
+	Gift_AutoTrain = ShopBindings.Products.Gift_AutoTrain,
+	Gift_TrainingPotion = ShopBindings.Products.Gift_TrainingPotion,
+	Gift_LuckPotion = ShopBindings.Products.Gift_LuckPotion,
+	Gift_x2Speed = ShopBindings.Products.Gift_x2Speed,
+	Gift_VoidBundle3 = ShopBindings.Products.Gift_VoidBundle3,
+	Gift_VoidBundle8 = ShopBindings.Products.Gift_VoidBundle8,
+	Gift_VoidBundle30 = ShopBindings.Products.Gift_VoidBundle30,
+	Gift_VoidBundle50 = ShopBindings.Products.Gift_VoidBundle50,
 }
 
 local kindSet = {
@@ -257,7 +258,7 @@ function ProductCatalog.GiftKey(value)
 	return if dict[text] then text else nil
 end
 
-ProductCatalog.AutoSkipPassId = 2109563035
+ProductCatalog.AutoSkipPassId = ShopBindings.Passes.AutoSkip
 ProductCatalog.AutoSkipRobux = 199
 add({
 	Key = "AutoSkip",
@@ -282,7 +283,7 @@ add({
 
 ProductCatalog.AutoTrainPassId = 0
 
-ProductCatalog.AutoTrainProductId = 3747138413
+ProductCatalog.AutoTrainProductId = ShopBindings.Products.AutoTrain
 ProductCatalog.AutoTrainRobux = 199
 add({
 	Key = "AutoTrain",
@@ -294,7 +295,7 @@ add({
 	Random = false,
 })
 
-ProductCatalog.SpeedPassId = 2134049130
+ProductCatalog.SpeedPassId = ShopBindings.Passes.x2Speed
 ProductCatalog.SpeedRobux = 249
 add({
 	Key = "x2Speed",

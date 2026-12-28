@@ -1,3 +1,4 @@
+local ShopBindings = require(script.Parent:WaitForChild("ShopBindings"))
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local EconomyConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EconomyConfig"))
 
@@ -10,10 +11,10 @@ LuckySpinConfig.LuckMultiplier = 100
 LuckySpinConfig.ChargedLuckCap = 10000
 
 LuckySpinConfig.Products = {
-	{ Key = "Spin1", Spins = 1, Robux = 39, ProductId = 3734707860 },
-	{ Key = "Spin3", Spins = 3, Robux = 99, ProductId = 3734707891 },
+	{ Key = "Spin1", Spins = 1, Robux = 39, ProductId = ShopBindings.Products.Spin1 },
+	{ Key = "Spin3", Spins = 3, Robux = 99, ProductId = ShopBindings.Products.Spin3 },
 }
-LuckySpinConfig.PaidEnabled = true
+LuckySpinConfig.PaidEnabled = false
 
 LuckySpinConfig.PaidSales = false
 

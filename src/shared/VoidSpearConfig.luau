@@ -1,15 +1,16 @@
+local ShopBindings = require(script.Parent:WaitForChild("ShopBindings"))
 local VoidSpearConfig = {}
 
 VoidSpearConfig.SpearId = "Void_Spear"
 VoidSpearConfig.Multiplier = 100
 
 VoidSpearConfig.Products = {
-	{ Tier = 1, Robux = 9, ProductId = 3734801323 },
+	{ Tier = 1, Robux = 9, ProductId = ShopBindings.Products.VoidIntro1 },
 }
 
-VoidSpearConfig.LegacyProductIds = { 3734801341 }
+VoidSpearConfig.LegacyProductIds = {}
 
-VoidSpearConfig.PaidEnabled = true
+VoidSpearConfig.PaidEnabled = false
 
 function VoidSpearConfig.ProductFor(x: number)
 	local clamped = math.clamp(math.floor(x) + 1, 1, #VoidSpearConfig.Products)
@@ -19,10 +20,10 @@ function VoidSpearConfig.ProductFor(x: number)
 end
 
 VoidSpearConfig.Bundles = {
-	{ Id = "VoidBundle3", Count = 3, Robux = 25, ProductId = 3737035096, Tag = "Good Value" },
-	{ Id = "VoidBundle8", Count = 8, Robux = 65, ProductId = 3737035101, Tag = "Better Value" },
-	{ Id = "VoidBundle30", Count = 30, Robux = 239, ProductId = 3737035107, Tag = "Great Value" },
-	{ Id = "VoidBundle50", Count = 50, Robux = 389, ProductId = 3737035116, Tag = "Most Value" },
+	{ Id = "VoidBundle3", Count = 3, Robux = 25, ProductId = ShopBindings.Products.VoidBundle3, Tag = "Good Value" },
+	{ Id = "VoidBundle8", Count = 8, Robux = 65, ProductId = ShopBindings.Products.VoidBundle8, Tag = "Better Value" },
+	{ Id = "VoidBundle30", Count = 30, Robux = 239, ProductId = ShopBindings.Products.VoidBundle30, Tag = "Great Value" },
+	{ Id = "VoidBundle50", Count = 50, Robux = 389, ProductId = ShopBindings.Products.VoidBundle50, Tag = "Most Value" },
 }
 function VoidSpearConfig.BundleById(id)
 	for _, bundle in ipairs(VoidSpearConfig.Bundles) do

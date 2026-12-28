@@ -1,3 +1,4 @@
+local ShopBindings = require(script.Parent:WaitForChild("ShopBindings"))
 local TrainingBubbleConfig = {
 	Enabled = true,
 
@@ -30,8 +31,8 @@ local TrainingBubbleConfig = {
 TrainingBubbleConfig.Paid.Rainbow = {
 	Id = "Rainbow",
 	Mult = 50,
-	Enabled = true,
-	ProductId = 3746816164,
+	Enabled = false,
+	ProductId = ShopBindings.Products.TrainX50,
 	Robux = 9,
 	Lifetime = 5,
 	AloneGap = 1.2,

@@ -45,11 +45,11 @@ exposed keys. URLs in code are `roblox.com/asset` / asset-delivery only.
 
 ## Open items (must-fix before public launch)
 
-1. **Recreate all monetisation IDs under Stilledev.** Every GamePassId and
-   ProductId in `ProductCatalog.luau` / `VipConfig.luau` belongs to the
-   previous owner's universe. Under a Stilledev-owned experience they will
-   not resolve. Create new passes/products, paste the new IDs, and follow
-   docs/PUBLISHING.md. Until then, do not put products on sale.
+1. **Verify the new catalog in Creator Dashboard.** TEST 03 clears the legacy
+   mappings in favor of `ShopBindings`. Live checkout defaults off. Only
+   x2Cash and x2Power have a pass prompt path. The server checks creator,
+   listing and pass ownership and rechecks ownership after a prompt.
+   The new avatar lookup is cosmetic and independent of OwnerAuth.
 2. **Implement remaining `ProcessReceipt` grant kinds** before selling
    them: cash/power packs, rift eggs, machine-level, training/luck
    potions, offline-income double, starter pack, gifted items. Unknown

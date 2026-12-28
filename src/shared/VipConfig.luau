@@ -1,5 +1,6 @@
+local ShopBindings = require(script.Parent:WaitForChild("ShopBindings"))
 local VipConfig = {}
-VipConfig.PassId = 2133279958
+VipConfig.PassId = ShopBindings.Passes.VIP
 VipConfig.Robux = 199
 VipConfig.LaunchRobux = 149
 VipConfig.LaunchEnds = 1798894800

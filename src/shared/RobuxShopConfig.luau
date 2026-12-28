@@ -1,3 +1,4 @@
+local ShopBindings = require(script.Parent:WaitForChild("ShopBindings"))
 local RobuxShopConfig = {}
 
 RobuxShopConfig.MinCash = 2500
@@ -104,15 +105,15 @@ RobuxShopConfig.Exclusives = {
 	Bonus = 1200,
 
 	Creatures = {
-		{ Key = "Exclusive_Rift_3", PetId = "Rift_3", Robux = 299, Bonus = 150, ProductId = 3742596706 },
-		{ Key = "Exclusive_Rift_4", PetId = "Rift_4", Robux = 599, Bonus = 400, ProductId = 3742596854 },
-		{ Key = "Exclusive_Rift_5", PetId = "Rift_5", Robux = 999, Bonus = 750, ProductId = 3742597025 },
+		{ Key = "Exclusive_Rift_3", PetId = "Rift_3", Robux = 299, Bonus = 150, ProductId = ShopBindings.Products.Exclusive_Rift_3 },
+		{ Key = "Exclusive_Rift_4", PetId = "Rift_4", Robux = 599, Bonus = 400, ProductId = ShopBindings.Products.Exclusive_Rift_4 },
+		{ Key = "Exclusive_Rift_5", PetId = "Rift_5", Robux = 999, Bonus = 750, ProductId = ShopBindings.Products.Exclusive_Rift_5 },
 		{
 			Key = "Exclusive_Rift_6",
 			PetId = "Rift_6",
 			Robux = 1499,
 			Bonus = 1200,
-			ProductId = 3742597041,
+			ProductId = ShopBindings.Products.Exclusive_Rift_6,
 			Featured = true,
 			BestValue = true,
 		},
@@ -141,7 +142,7 @@ RobuxShopConfig.StarterPack = {
 	Desc = "One time only!",
 	MaxWorld = 5,
 	SaleEnabled = true,
-	ProductId = 3747138285,
+	ProductId = ShopBindings.Products.StarterPack,
 
 	Items = {
 		{ Kind = "Money", Minutes = 30, MinAmount = 50000 },
