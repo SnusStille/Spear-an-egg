@@ -1,17 +1,85 @@
-# Spear an Egg
+# Spear an Egg!
 
-Roblox game project by **Stille**.
+A Roblox creature-hatching game: throw spears, hatch eggs, collect and place
+pets on your plot, train your machine, and progress through worlds.
 
-## Game project
+This repository is the **production source** for the game, owned by
+**Stilledev** (Stille). The game code lives in `src/` as plain Luau files and
+is synced into Roblox Studio with [Rojo](https://rojo.space). The original
+binary place file (`Spear and Hatch.rbxl`) is kept in git history as the
+restorable source of truth — see [docs/RECOVERY.md](docs/RECOVERY.md).
 
-The complete Roblox Studio place is stored as `Spear and Hatch.rbxl` once uploaded to this repository.
+> **First-time setup (required before publishing):** set your verified
+> Roblox UserId in `src/shared/OwnerConfig.luau`, and recreate all
+> GamePasses / developer products under the Stilledev account (the IDs in
+> the code belong to the previous owner's universe). Full checklist:
+> [docs/PUBLISHING.md](docs/PUBLISHING.md).
 
-Open the `.rbxl` file directly in Roblox Studio. This is a binary Roblox place file, not a Lua script.
+## Quickstart
 
-## Development
+Prerequisites: [Rojo](https://rojo.space/docs/getting-started/installation/)
+(7.4.x), Roblox Studio, and git.
 
-Keep a backup before editing the game. Review owner/admin scripts, permission checks, third-party assets, and data persistence before publishing. Changing text credits inside the game does not transfer Roblox experience ownership.
+```bash
+# 1. Clone and enter the repo
+git clone https://github.com/SnusStille/Spear-an-egg.git
+cd Spear-an-egg
 
-## Publishing
+# 2. Build a place file from source (CI does this too)
+rojo build default.project.json --output build.rbxlx
 
-Use Roblox Studio to publish the experience under the intended Roblox account, then verify the creator and game permissions in Roblox Creator Dashboard.
+# 3. ...or sync live into an open Studio session (recommended for dev)
+rojo serve default.project.json
+# then in Studio: Plugins → Rojo → connect (default port 34872)
+```
+
+Before your **first** sync into a real place, read
+[docs/RECOVERY.md](docs/RECOVERY.md) and sync into a *copy* of the place —
+Rojo only manages the mapped service subtrees in `default.project.json`, but
+a first sync should always be verified visually.
+
+## Repository layout
+
+| Path | What it is |
+| --- | --- |
+| `src/server/` | `ServerScriptService` — `ServerMain` + 9 service modules |
+| `src/shared/` | `ReplicatedStorage/Shared` — 195 config/logic modules |
+| `src/client/` | `StarterPlayer/StarterPlayerScripts` — 268 client scripts |
+| `src/replicated-first/` | `ReplicatedFirst` — 3 early-loading LocalScripts |
+| `src/_reference/` | Scripts **not** synced by Rojo (provenance-flagged, see LICENSES.md) |
+| `scripts/parse_rbxl.py` | Read-only `.rbxl` → Luau extractor used for the migration |
+| `backups/` | Local, verified backup of the original place (not in git) |
+| `.github/workflows/` | CI: Rojo build, parse checks, secret scanning |
+
+Filesystem ↔ DataModel mapping is documented in
+[SYSTEM_MAP.md](SYSTEM_MAP.md#rojo-mapping).
+
+## Documentation
+
+| Doc | Contents |
+| --- | --- |
+| [AGENTS.md](AGENTS.md) | Rules for AI coding agents working in this repo |
+| [SYSTEM_MAP.md](SYSTEM_MAP.md) | Architecture, services, remotes, data flow |
+| [SECURITY.md](SECURITY.md) | Security audit findings and fixes |
+| [docs/DATABASE.md](docs/DATABASE.md) | DataStore schema, session locking, failure semantics |
+| [docs/PUBLISHING.md](docs/PUBLISHING.md) | Pre-launch checklist (IDs, passes, assets, rollout) |
+| [docs/RECOVERY.md](docs/RECOVERY.md) | Backup, restore, and disaster procedures |
+| [docs/STATUS_REPORT.md](docs/STATUS_REPORT.md) | Migration status report (red/yellow/green) |
+| [LICENSES.md](LICENSES.md) | Ownership and third-party material notes |
+| [CHANGELOG.md](CHANGELOG.md) | Change history |
+
+## Development rules (short version)
+
+- **Never change gameplay, economy, map, or UI as a side effect.** Changes
+  are for security, ownership, infrastructure, storage, or verified bugs.
+  Full rules: [AGENTS.md](AGENTS.md).
+- All authoritative logic is server-side. The client never decides rewards.
+- Owner/admin authority comes only from `src/server/Modules/OwnerAuth.luau`
+  (numeric UserId). Never hardcode UserIds elsewhere.
+- A failed data load must never overwrite a real save — see
+  [docs/DATABASE.md](docs/DATABASE.md).
+
+## License
+
+© Stilledev. All rights reserved unless stated otherwise in
+[LICENSES.md](LICENSES.md).

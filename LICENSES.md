@@ -1,0 +1,58 @@
+# Licenses & provenance — Spear an Egg!
+
+## Game code and content
+
+© Stilledev (Stille). All rights reserved.
+
+No open-source license is granted for this repository. The code is
+published here as a private production asset (or, if the repository is
+public, as source-available showcase only — no reuse rights implied).
+
+## Provenance findings (migration audit, 2026-12-28)
+
+The place was acquired as a finished build. The migration audited every
+script for attribution/licensing markers. Results:
+
+- **No per-file license headers** exist in the game's scripts
+  (`src/server/`, `src/shared/`, `src/client/`). No MIT/Apache/GPL texts
+  were embedded anywhere in the place.
+- **Three marker scripts** named `(CU) README` (one each in
+  `ReplicatedStorage`, `ServerStorage`, `Workspace`) contain only an
+  attribution note:
+
+  ```
+  -- Scripted by @fhl (discord: @8.sw)
+  -- Expect Bugs or Any mismatch things that occured in-game
+  -- This is a VIP files from Codex Uncopylocked, No leaking this at anywhere, please.
+  -- > discord.gg/uncopylocker
+  ```
+
+  These three markers are preserved verbatim in `src/_reference/`
+  (they are not synced by Rojo and were never functional game code).
+  They indicate that at least part of the build passed through a
+  "Codex Uncopylocked" (CU) distribution channel attributed to
+  "@fhl". **Rights in that material cannot be verified from the place
+  artifacts.** Stilledev should confirm its rights to the codebase —
+  purchase records, transfer agreement with the previous owner, or the
+  CU terms — before public commercial release.
+
+- **Previous-owner branding** ("FyoHere"/"FYO") found in configs and UI
+  strings was Stilledev-replaced during migration (Stilledev / "Spear
+  an Egg!" / stilledev.se). Two internal, non-visible variable names
+  (`fyoDraw` in client duel code) remain as harmless identifiers.
+
+- **Roblox assets** (models, meshes, animations, audio, decals) inside
+  the place were uploaded under the previous account. Their licenses
+  travel with the uploader's rights; under the Stilledev universe they
+  must be re-uploaded/verified (docs/PUBLISHING.md §4).
+
+## Third-party components in this repo's tooling (not shipped in-game)
+
+| Component | License | Used for |
+| --- | --- | --- |
+| Rojo | MIT | place building/sync (dev-time only) |
+| StyLua | MIT | syntax/format checks (dev-time only) |
+| Selene | MIT | linting (dev-time only) |
+| zstandard / lz4 (Python) | BSD / BSD | `.rbxl` parsing tooling (dev-time only) |
+
+None of these are distributed inside the game experience.
