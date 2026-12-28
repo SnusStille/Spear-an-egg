@@ -71,9 +71,9 @@ exposed keys. URLs in code are `roblox.com/asset` / asset-delivery only.
    `src/_reference/`, unsynced). Rights cannot be verified from the
    artifacts — see LICENSES.md. Confirm your rights to the codebase
    before commercial public release.
-7. **Test Rojo sync in Studio** (sandbox couldn't run Rojo). CI builds the
-   project on every push; first manual `rojo serve` must happen in a copy
-   of the place (docs/RECOVERY.md).
+7. **Test Rojo sync in Studio.** `rojo build` is verified green in CI,
+   but the first interactive `rojo serve` sync into a real place must
+   still happen in a *copy* of the place (docs/RECOVERY.md).
 
 ## Standing rules
 

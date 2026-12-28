@@ -14,8 +14,8 @@ value pending · 🔴 blocked on owner-side action (dashboard/Studio)
 | **Ownership & Branding** | 🟡 | Former owner `2915984049` fully removed from authority paths; FYO branding → Stilledev throughout. One value outstanding: set `OWNER_USER_ID` in `src/shared/OwnerConfig.luau` to Stille's verified UserId (falls back to experience CreatorId until then). |
 | **Admin Permissions** | 🟡 | Server-only `OwnerAuth` (numeric UserId; Studio trusted; explicit admin list, empty by default). All admin remotes gate through it. Verify owner-only visibility with a test alt in Studio. |
 | **Security** | 🟡 | Audit found **no backdoors/obfuscation/webhooks/exposed keys**. 17 issues fixed (SECURITY.md) incl. critical load-overwrite bug, client-trusted throw meter, receipt double-grants. Open: recreate monetisation IDs; implement remaining product grant kinds; DimensionCrossing unimplemented (now deny-by-default); asset-ownership + provenance verification. |
-| **GitHub Infrastructure** | 🟡 | CI written (Rojo build gate, Luau parse gate, gitleaks; no auto-publish). First CI run pending — do not merge until green. Check repo visibility before treating source as private. |
-| **Rojo Integration** | 🟡 | `default.project.json` written from a verified service census (subtrees contain only scripts/folders — sync cannot overwrite map/models). Rojo binary could not be downloaded in the sandbox, so `rojo build` is verified by CI; first `rojo serve` must be tested in a place copy (RECOVERY.md). |
+| **GitHub Infrastructure** | 🟢 | CI green on the migration PR: Rojo build + Luau parse gate + gitleaks secret scan (no auto-publish). Selene runs non-blocking until legacy warnings are burned down. Note: repo is currently **public** — consider making it private. |
+| **Rojo Integration** | 🟡 | `default.project.json` written from a verified service census (subtrees contain only scripts/folders — sync cannot overwrite map/models). **`rojo build` verified green in CI.** Remaining: first interactive `rojo serve` into a real place must be tested in a copy (RECOVERY.md). |
 | **AI Development Readiness** | 🟢 | AGENTS.md rules, SYSTEM_MAP architecture/remotes, clean `src/` layout, parser tooling, exact commands. A fresh agent can work immediately. |
 | **Database** | 🟡 | Production DataService: session locking, retrying load/save, poisoned-profile guard, 180 s autosave, schema v2 + migrations, pass sync. Needs one live-universe smoke test (join/leave/rejoin + server hop). |
 | **Roblox Cloud** | 🔴 | No cloud resources exist under Stilledev yet: experience/universe, passes, products, badges must be created in the Creator Dashboard (PUBLISHING.md). Open Cloud API not used; schema is dashboard-ready. |
@@ -33,7 +33,8 @@ value pending · 🔴 blocked on owner-side action (dashboard/Studio)
 
 ## Not verified (needs Studio/dashboard/CI)
 
-- `rojo build` / `rojo serve` round-trip (CI + first manual sync).
+- `rojo serve` round-trip into a real place (`rojo build` itself is
+  verified green in CI).
 - Live DataStore behaviour in the new universe (API access enabled,
   budgets, Studio-vs-live differences).
 - Asset (animation/audio/mesh) availability under the Stilledev owner.
