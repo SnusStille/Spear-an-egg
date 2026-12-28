@@ -338,7 +338,7 @@ function functions.land(self)
 	self:play("slamHeavy", 0.8, 0.9)
 	self:play("giantBlade", 0.4, 1.1)
 end
-function functions.fyo(self)
+function functions.hero(self)
 	self:play("snapBack", 0.4, 1.1)
 end
 function functions.stop(self)
@@ -437,7 +437,7 @@ function functions.dash(self)
 	self:play("launch", 0.55, 1.2)
 end
 
-function functions.fyoLeap(self)
+function functions.heroLeap(self)
 	self:play("launch", 0.8, 0.9)
 	self:play("stompEgg", 0.6, 0.95)
 end
@@ -656,7 +656,7 @@ local functions2 = {
 		end
 		return true
 	end,
-	fyoLeap = function(object): boolean
+	heroLeap = function(object): boolean
 		if object:own("lunge", 1.3, 0.92) then
 			object:own("land", 1, 0.85)
 			object:layer("sweep", 1.05, 0.66, { dry = true, skip = 0.06 })

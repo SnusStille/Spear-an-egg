@@ -42,7 +42,7 @@ return function(p)
 		shove = 11.56,
 		boom = 11.88,
 		crash = 12.61,
-		fyoDraw = 13.42,
+		heroDraw = 13.42,
 		drop = 15.37,
 		jump = 16.55,
 		pick = 18.11,
@@ -567,7 +567,7 @@ return function(p)
 		},
 
 		{
-			t = t.fyoDraw,
+			t = t.heroDraw,
 			ho = 0,
 			rs = { 40, 0, 30 },
 			re = { 60, 0, 0 },
@@ -576,9 +576,9 @@ return function(p)
 			tl = { 0, 0 },
 			y = -0.02,
 		},
-		{ t = t.fyoDraw + 0.34, ho = 1, w = { 2, -10, -3 }, bk = 1, E = { bk = "stop" } },
+		{ t = t.heroDraw + 0.34, ho = 1, w = { 2, -10, -3 }, bk = 1, E = { bk = "stop" } },
 		{
-			t = t.fyoDraw + 0.5,
+			t = t.heroDraw + 0.5,
 			bk = 1,
 			a = 92,
 			r = 212,
@@ -588,13 +588,13 @@ return function(p)
 			x = 89.69999694824219,
 			z = 48.900001525878906,
 		},
-		{ t = t.fyoDraw + 0.74, a = 98, r = 100, h = { 0.1, 0.55, 0 }, w = { 4, -4, 0 } },
-		{ t = t.fyoDraw + 0.86, bk = 0, E = { bk = "stop" } },
-		{ t = t.fyoDraw + 0.92, a = 62, r = 74, h = { 0.25, 0.4, -0.35 }, w = { 1, 6, 0 }, sw = { 0.05, 0 } },
-		{ t = t.fyoDraw + 1.08, a = 74, r = -4, h = { 0.4, 0.15, -0.2 }, w = { 0, 0, 0 }, yw = yw4 + 34 },
+		{ t = t.heroDraw + 0.74, a = 98, r = 100, h = { 0.1, 0.55, 0 }, w = { 4, -4, 0 } },
+		{ t = t.heroDraw + 0.86, bk = 0, E = { bk = "stop" } },
+		{ t = t.heroDraw + 0.92, a = 62, r = 74, h = { 0.25, 0.4, -0.35 }, w = { 1, 6, 0 }, sw = { 0.05, 0 } },
+		{ t = t.heroDraw + 1.08, a = 74, r = -4, h = { 0.4, 0.15, -0.2 }, w = { 0, 0, 0 }, yw = yw4 + 34 },
 
 		{
-			t = t.fyoDraw + 1.36,
+			t = t.heroDraw + 1.36,
 			a = 140,
 			r = -46,
 			h = { 0.25, 0.32, -0.5 },

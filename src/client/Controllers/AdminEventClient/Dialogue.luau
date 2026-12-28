@@ -143,7 +143,7 @@ function Dialogue.new()
 	self.nameGrad = new("UIGradient", {}, name)
 	self.name = name
 	local who = new("TextLabel", {
-		Name = "SpeakerName", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Font = FredokaOne, TextSize = 38, Text = "Fyo:",
+		Name = "SpeakerName", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Font = FredokaOne, TextSize = 38, Text = "Stille:",
 		TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 3,
 	}, row)
@@ -238,7 +238,7 @@ function Dialogue:_layout()
 	local textSize = baseSize
 
 	local x = TextService:GetTextSize(
-		"[OWNER] Fyo:" .. "   " .. (self.text or ""),
+		"[OWNER] Stille:" .. "   " .. (self.text or ""),
 		baseSize,
 		FredokaOne,
 		Vector2.new(10000, 200)
@@ -257,7 +257,7 @@ function Dialogue:_layout()
 	local scaledTextSize = math.floor(textSize * 1.45)
 	pic.Size = UDim2.fromOffset(scaledTextSize, scaledTextSize)
 	local xOffset = TextService:GetTextSize("[OWNER]", textSize, FredokaOne, Vector2.new(10000, 200)).X + 2
-	local xOffset2 = TextService:GetTextSize("Fyo:", textSize, FredokaOne, Vector2.new(10000, 200)).X + 2
+	local xOffset2 = TextService:GetTextSize("Stille:", textSize, FredokaOne, Vector2.new(10000, 200)).X + 2
 	local scaledTextSize2 = math.floor(textSize * 0.3)
 	local sum = xOffset + scaledTextSize2 + xOffset2
 	local x2 = TextService:GetTextSize(self.text or "", textSize, FredokaOne, Vector2.new(10000, 200)).X + 6

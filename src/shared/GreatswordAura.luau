@@ -64,7 +64,7 @@ GreatswordAura.Palettes = {
 		sootB = fromRGB(26, 8, 46), sootC = fromRGB(52, 18, 96), sootD = fromRGB(20, 8, 36),
 		bolt = fromRGB(190, 120, 255), low = fromRGB(116, 26, 240), high = fromRGB(196, 120, 255), le = 1, fire = 2.2, corona = 2.4,
 	},
-	Fyo = {
+	Stille = {
 		deep = fromRGB(255, 118, 2), main = fromRGB(255, 172, 32), hot = fromRGB(255, 244, 200), dark = fromRGB(18, 11, 2), sootA = fromRGB(58, 40, 6),
 		sootB = fromRGB(48, 32, 5), sootC = fromRGB(104, 76, 14), sootD = fromRGB(44, 30, 5),
 		bolt = fromRGB(255, 236, 176), low = fromRGB(255, 184, 60), high = fromRGB(255, 238, 190), le = 0.7, fire = 1.4, corona = 1.7, mass = 1.25,

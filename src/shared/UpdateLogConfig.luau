@@ -221,7 +221,7 @@ return {
 					Kind = "New",
 					Items = {
 						{
-							Text = "Our first raid: everyone in the server fought one giant Celestial Egg together with Fyo.",
+							Text = "Our first raid: everyone in the server fought one giant Celestial Egg together with Stille.",
 						},
 						{
 							Text = "Everyone who fought got the Starpiercer spear and the Astral Regent.",

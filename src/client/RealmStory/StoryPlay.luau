@@ -137,10 +137,10 @@ return function(data, instance)
 			local stage = scene2.stage
 			texts.far = scene2.far
 			local eternalClone = cast:FindFirstChild("Eternal"):Clone()
-			local fyoClone = cast:FindFirstChild("Fyo"):Clone()
+			local heroClone = cast:FindFirstChild("Fyo"):Clone()
 			if scene2.grow then eternalClone:ScaleTo(eternalClone:GetScale() * scene2.grow) end
 			local v = data.takeSword(eternalClone, maid, eternalEncounterFx)
-			local result = data.takeSword(fyoClone, maid, eternalEncounterFx)
+			local result = data.takeSword(heroClone, maid, eternalEncounterFx)
 			assert(result, "the golden sword is missing")
 			if not v then
 				local noSword = Instance.new("Model")
@@ -166,13 +166,13 @@ return function(data, instance)
 			local second = cast:FindFirstChild("Second")
 			local actor2, v3 = data.makeActor(
 				AvatarActor,
-				if second then second:Clone() else fyoClone,
+				if second then second:Clone() else heroClone,
 				eternalEncounterFx
 			)
 			assert(actor2, "second: " .. tostring(v3))
 			maid:Add(actor2)
 			eternalClone:Destroy()
-			fyoClone:Destroy()
+			heroClone:Destroy()
 			local instance, v4 = data.sizedCharacter(character, maid)
 			local actor3, v5 = data.makeActor(AvatarActor, instance, eternalEncounterFx)
 			instance:Destroy()

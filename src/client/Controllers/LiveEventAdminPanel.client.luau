@@ -2622,9 +2622,9 @@ do
 		eventCard("🕺", "Disco", "Disco", fromRGB(236, 72, 170), function(a, b)
 			local success, result, _, seconds = pcall(LiveEventConfig.DiscoAt, a, b)
 			if success and result then
-				return "PARTY ON  " .. mmss(seconds), textColor3, "Giant Fyo, everyone dances"
+				return "PARTY ON  " .. mmss(seconds), textColor3, "Giant Stille, everyone dances"
 			end
-			return "OFF", color2, "Giant Fyo, everyone dances"
+			return "OFF", color2, "Giant Stille, everyone dances"
 		end)
 		eventCard(
 			"💃",
@@ -2755,7 +2755,7 @@ do
 		end
 
 		do
-			local textLabel7 = text(frame10, "[OWNER] Fyo:", 20, color2, {
+			local textLabel7 = text(frame10, "[OWNER] Stille:", 20, color2, {
 				Font = FredokaOne,
 				Position = UDim2.fromOffset(64, 16),
 				Size = UDim2.fromOffset(132, 40),
@@ -3034,7 +3034,7 @@ do
 			Position = UDim2.fromOffset(14, 32),
 			Size = UDim2.new(1, -28, 0, 32),
 		})
-		local textLabel8 = text(frame12, "Crab Rave • giant Fyo • " .. #disco.Dances .. " dances", 13, result3, {
+		local textLabel8 = text(frame12, "Crab Rave • giant Stille • " .. #disco.Dances .. " dances", 13, result3, {
 			Position = UDim2.fromOffset(14, 70),
 			Size = UDim2.new(1, -28, 0, 18),
 		})
@@ -3236,7 +3236,7 @@ do
 				elseif v and p2 < (v.startAt or 0) then
 					textLabel7.Text, textLabel7.TextColor3, textLabel8.Text = "STARTING  " .. mmss(v.startAt - p2), result4, "Every server is getting ready"
 				else
-					textLabel7.Text, textLabel7.TextColor3, textLabel8.Text = "OFF", color2, "Crab Rave • giant Fyo • " .. #disco.Dances .. " dances"
+					textLabel7.Text, textLabel7.TextColor3, textLabel8.Text = "OFF", color2, "Crab Rave • giant Stille • " .. #disco.Dances .. " dances"
 				end
 			end)
 		end
@@ -6844,7 +6844,7 @@ do
 			},
 			{ "☄", "Raid control", "raid boss celestial admin event", openRaidControl },
 			{ "🐣", "World Egg Hunt", "egg hunt hide eggs worlds", function() fn("Egg Hunt") end },
-			{ "🕺", "Disco party", "disco party music dance giant fyo", function() fn("Disco") end },
+			{ "🕺", "Disco party", "disco party music dance giant stille fyo", function() fn("Disco") end },
 			{
 				"💃",
 				"Make somebody dance",
