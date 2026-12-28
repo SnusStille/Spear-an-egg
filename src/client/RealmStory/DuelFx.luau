@@ -604,7 +604,7 @@ function DuelFx:aura(kind: string, flag)
 	local entry = self["sw" .. kind]
 	if flag and not entry.stop then
 		if entry.energy then entry.energy.Color = entry.lit end
-		entry.stop = GreatswordAura.Start(entry.model, kind == "E" and "Eternal" or "Fyo")
+		entry.stop = GreatswordAura.Start(entry.model, kind == "E" and "Eternal" or "Stille")
 	elseif not flag and entry.stop then
 		entry.stop()
 		entry.stop = nil
@@ -695,7 +695,7 @@ function functions:land()
 	self:chunks(position, { n = 14, speed = 38, size = 1.1, dir = Vector3.yAxis })
 	self:ghost("E", 0.45)
 end
-function functions:fyo()
+function functions:hero()
 	local vector3 = newVector3(108, self.floor + 3, 66)
 	local vector3_2 = newVector3(89.7, self.floor + 3, 48.9)
 	for i = 0, 5 do
@@ -1472,7 +1472,7 @@ function DuelFx:_riftBurst(position)
 	if self.view and self.view.shake then self.view.shake(0.8) end
 end
 
-function functions:fyoLeap()
+function functions:heroLeap()
 	local position = self.m.F.F.Position
 	position = newVector3(position.X, self.floor, position.Z)
 	self:flash(0.5)

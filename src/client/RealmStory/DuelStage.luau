@@ -116,11 +116,11 @@ return function(data, data2, data3, p)
 		self.cuesA = {
 			{ t.voice1, "voice", 1 }, { t.reach + 0.38, "grab", "E" }, { t.draw + 0.02, "draw", "E" },
 			{ t.seal, "seal", "E" }, { t.slash - 0.02, "swing", "E", 1.6 }, { t.wake, "wake", "E" },
-			{ t.wake + 1, "hush" }, { t.launch, "launch" }, { t.land, "land" }, { t.strike - 0.12, "fyo" },
+			{ t.wake + 1, "hush" }, { t.launch, "launch" }, { t.land, "land" }, { t.strike - 0.12, "hero" },
 			{ t.strike, "stop" }, { t.strike + 1.5, "strain" }, { t.shove, "palm" }, { t.boom, "boom" },
 			{ t.crash, "crash" },
-			{ t.crash + 0.92, "fall" }, { t.fyoDraw + 0.34, "grab", "F" }, { t.fyoDraw + 0.52, "draw", "F" },
-			{ t.fyoDraw + 0.94, "air", "F", 1 }, { t.drop, "drop" }, { t.jump, "fyoLeap" },
+			{ t.crash + 0.92, "fall" }, { t.heroDraw + 0.34, "grab", "F" }, { t.heroDraw + 0.52, "draw", "F" },
+			{ t.heroDraw + 0.94, "air", "F", 1 }, { t.drop, "drop" }, { t.jump, "heroLeap" },
 			{ t.pick + 0.28, "grab", "P" }, { t.lift, "lift" }, { t.lift + 0.06, "drag" }, { t.flow, "seal", "P" },
 			{ t.burst - 0.2, "swing", "P", 1.6 }, { t.burst, "wake", "P" },
 			{ t.rise, "rise" }, { t.voice2, "voice", 2 }, { t.ready, "ready" }, { t.ready + 0.6, "hush" },
@@ -433,7 +433,7 @@ return function(data, data2, data3, p)
 
 		if sample then
 			local v3 = headOf(e)
-			if self.t > t.fyoDraw + 0.6 then
+			if self.t > t.heroDraw + 0.6 then
 				v3 = headOf(p) or v3
 			end
 

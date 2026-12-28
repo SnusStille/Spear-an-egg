@@ -677,28 +677,28 @@ local function buildGiant(state)
 	end
 	task.wait(0.2)
 	if not state.alive then return end
-	local giantFyo = avatar:Clone()
-	for _, luaSourceContainer in ipairs(giantFyo:GetDescendants()) do
+	local giantAvatar = avatar:Clone()
+	for _, luaSourceContainer in ipairs(giantAvatar:GetDescendants()) do
 		if luaSourceContainer:IsA("LuaSourceContainer") then luaSourceContainer:Destroy() end
 	end
-	local humanoid = giantFyo:FindFirstChildOfClass("Humanoid")
-	local humanoidRootPart = giantFyo:FindFirstChild("HumanoidRootPart")
+	local humanoid = giantAvatar:FindFirstChildOfClass("Humanoid")
+	local humanoidRootPart = giantAvatar:FindFirstChild("HumanoidRootPart")
 	for _, childName in ipairs({ "Head", "UpperTorso", "LowerTorso", "LeftFoot", "RightFoot", "LeftHand", "RightHand" }) do
-		if not giantFyo:FindFirstChild(childName) then
+		if not giantAvatar:FindFirstChild(childName) then
 			warn("[Disco] the giant avatar arrived incomplete:", childName)
-			giantFyo:Destroy()
+			giantAvatar:Destroy()
 			return
 		end
 	end
 	if not humanoid or not humanoidRootPart then
-		giantFyo:Destroy()
+		giantAvatar:Destroy()
 	else
 		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 		humanoid.BreakJointsOnDeath = false
 		pcall(function() humanoid.EvaluateStateMachine = false end)
 
-		for _, descendant in ipairs(giantFyo:GetDescendants()) do
+		for _, descendant in ipairs(giantAvatar:GetDescendants()) do
 			if descendant:IsA("AnimationConstraint") or descendant:IsA("RigidConstraint") then
 				local attachment0, attachment1 = descendant.Attachment0, descendant.Attachment1
 				if attachment0 and attachment1 and attachment0.Parent and attachment1.Parent then
@@ -715,7 +715,7 @@ local function buildGiant(state)
 				descendant:Destroy()
 			end
 		end
-		for _, part in ipairs(giantFyo:GetDescendants()) do
+		for _, part in ipairs(giantAvatar:GetDescendants()) do
 			if part:IsA("BasePart") then
 				part.CanCollide = false
 				part.CanQuery = false
@@ -724,20 +724,20 @@ local function buildGiant(state)
 				if part ~= humanoidRootPart then part.Massless = true end
 			end
 		end
-		giantFyo:ScaleTo(Disco.AvatarScale)
+		giantAvatar:ScaleTo(Disco.AvatarScale)
 
 		local avatarGround = Disco.AvatarGround
 		local vector3 = Vector3.new(avatarGround.X, avatarGround.Y - 120, avatarGround.Z)
 		humanoidRootPart.CFrame = CFrame.lookAt(vector3, Vector3.new(Disco.AvatarFace.X, vector3.Y, Disco.AvatarFace.Z))
-		giantFyo.Name = "GiantFyo"
-		giantFyo.Parent = state.folder
+		giantAvatar.Name = "GiantStille"
+		giantAvatar.Parent = state.folder
 		task.wait()
 		if not state.alive then
-			giantFyo:Destroy()
+			giantAvatar:Destroy()
 		else
 			local minY = math.huge
 			for _, childName in ipairs({ "LeftFoot", "RightFoot", "LeftLowerLeg", "RightLowerLeg" }) do
-				local part = giantFyo:FindFirstChild(childName)
+				local part = giantAvatar:FindFirstChild(childName)
 				if part and part:IsA("BasePart") then
 					minY = math.min(minY, part.Position.Y - part.Size.Y / 2)
 				end
@@ -756,28 +756,28 @@ local function buildGiant(state)
 			state.giantDepth = y + 60
 			humanoidRootPart.CFrame = state.giantBase - Vector3.new(0, state.giantDepth, 0)
 			if not state.alive then
-				giantFyo:Destroy()
+				giantAvatar:Destroy()
 			else
 				local animator = humanoid:FindFirstChildOfClass("Animator") or new("Animator", {}, humanoid)
 
 				local fade = {}
-				for _, part in ipairs(giantFyo:GetDescendants()) do
+				for _, part in ipairs(giantAvatar:GetDescendants()) do
 					if part:IsA("BasePart") and part ~= humanoidRootPart then
 						table.insert(fade, part)
 					end
 				end
-				local leftFoot = giantFyo:FindFirstChild("LeftFoot")
-				local rightFoot = giantFyo:FindFirstChild("RightFoot")
+				local leftFoot = giantAvatar:FindFirstChild("LeftFoot")
+				local rightFoot = giantAvatar:FindFirstChild("RightFoot")
 
 				local hl = new("Highlight", {
-					Name = "Spotlit", Adornee = giantFyo, DepthMode = Enum.HighlightDepthMode.Occluded, FillColor = Color3.fromRGB(255, 244, 214),
+					Name = "Spotlit", Adornee = giantAvatar, DepthMode = Enum.HighlightDepthMode.Occluded, FillColor = Color3.fromRGB(255, 244, 214),
 					OutlineColor = Color3.fromRGB(255, 250, 235),
 					FillTransparency = 1,
 					OutlineTransparency = 1,
 					Enabled = false,
-				}, giantFyo)
+				}, giantAvatar)
 				state.giant = {
-					model = giantFyo, root = humanoidRootPart, tracks = loadTracks(animator), cur = nil, frozen = false, lastSync = 0, lastY = nil,
+					model = giantAvatar, root = humanoidRootPart, tracks = loadTracks(animator), cur = nil, frozen = false, lastSync = 0, lastY = nil,
 					hl = hl, hlK = -1,
 					fade = fade, fadeK = -1, lf = leftFoot, rf = rightFoot, lift = 0,
 				}

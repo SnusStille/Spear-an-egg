@@ -143,7 +143,7 @@ return function(data, data2)
 			end,
 		},
 		{
-			t.fyoDraw + 0.02,
+			t.heroDraw + 0.02,
 			function(_, p, p2)
 				local chest = p2.chest(p2.F)
 				return polar(chest, -118 + 13 * p, 9.6, -2.6), chest + Vector3.yAxis, 52, 0

@@ -11,6 +11,27 @@ is the Luau tree in `src/`, synced to Studio by Rojo
 history is the pre-migration original — do not edit it; it exists for
 recovery ([docs/RECOVERY.md](docs/RECOVERY.md)).
 
+## Current production workflow (updated 2026-12-28)
+
+- **State:** migration merged to `main` (PRs #1–#2); `OWNER_USER_ID` set to
+  Stille's verified account; CI green on `main` (`rojo build` + Luau parse
+  gate + gitleaks). Backup point: tag `backup/pre-studio-verification-2026-12-28`;
+  original place restorable from commit `a3f5c65` ([docs/RECOVERY.md](docs/RECOVERY.md)).
+- **Daily loop (owner workstation):** edit files in `src/` → run
+  `rojo serve default.project.json` → connect the Studio Rojo plugin
+  (localhost:34872) → playtest in Studio. `src/` is the source of truth:
+  **never edit mapped scripts inside Studio** — the next sync overwrites
+  them. (`src/_reference/` is not synced at all.)
+- **Roblox Studio MCP** may be connected locally to the owner's AI tools
+  (e.g. Codex) for Studio-side inspection. Agents in other environments
+  (CI/sandbox) cannot reach Studio: verify via git + CI + `rojo build`,
+  and say explicitly what still needs a Studio check — never claim Studio
+  verification you did not perform.
+- **Before risky changes:** tag a backup point (`backup/<date>-<purpose>`)
+  and verify syncs in a copy of the place first.
+- **Repository is private.** No secrets in git (gitleaks runs in CI).
+  **Never publish the game without the owner's explicit approval.**
+
 ## Hard rules
 
 1. **Do not change gameplay.** No changes to map/world, models, animations,
