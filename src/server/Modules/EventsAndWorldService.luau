@@ -127,6 +127,11 @@ function EventsAndWorldService.Init()
 		-- the client-chosen damage kind is whitelisted (the fixed-damage
 		-- "throw"/"perfect" kinds must never be client-selectable).
 		local eggLastHitAt = {}
+		-- A disconnect need not send the explicit leave action.
+		Players.PlayerRemoving:Connect(function(player)
+			EventsAndWorldService.EggState.players[player] = nil
+			eggLastHitAt[player] = nil
+		end)
 		local legitKinds = { hit = true, rush = true, f = true, r = true, a = true, s = true }
 		giantEggAct.OnServerEvent:Connect(function(player, action, kind)
 			local st = EventsAndWorldService.EggState

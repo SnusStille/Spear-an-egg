@@ -4,6 +4,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 Dates/releases below are repository events, not necessarily public
 game launches.
 
+## TEST 02 · Animal Index (private test build)
+
+- Discovered pets now show their existing 3D models with IndexArt framing,
+  names and rarity. Locked entries keep the animal hidden. Only visible
+  world rows mount models. The grid uses three or six columns.
+- Added collection totals, progress per world, a shortcut to available
+  rewards and live refresh when discoveries or claims replicate.
+  Reward eligibility, currency and luck calculations remain server-owned.
+- Includes TEST 01 fixes for session handling, receipt retries, daily
+  progress, giant egg cleanup and throw meter rounding. Retest in a
+  separate private universe before any production rollout.
+
+For a full export, run `lune run scripts/check_index.luau path/to/place.rbxl`
+from the repository root to verify the client code and model coverage.
+In Studio, check the first hatch, a claimed reward, an incomplete and a
+complete world, scrolling, closing and reopening, and phone rotation.
+Check texture and mesh permissions in the test experience.
+
 ## [Unreleased] — Stilledev infrastructure migration (2026-12-28)
 
 Full migration from the acquired place build (`Spear and Hatch.rbxl`)

@@ -28,9 +28,9 @@ One table per player. Highlights: `Money`, `Power`, `Level`, `XP`,
 `PlotLevel`, `MachineLevel`, `BackpackCap`, `EquippedSpearId`,
 `OwnedSpears`, `UnlockedWorlds`, `Pets` (keyed by uid; each pet:
 `Uid/PetId/Size/Visual/Income/Locked/T/Fresh/Bonus`), `PlacedPets`,
-`DiscoveredPets`, `MutationIndex`, `IndexClaims`, `PetClaims`, `Hotbar`
+`DiscoveredPets`, `MutationIndex`, `IndexClaims`, `IndexPetClaims`, `Hotbar`
 (comma-joined uids), `TutorialStep`, `LuckCharges`, `SpinTickets`,
-`Daily*`, `HunterTokens`, `GiantEggsBroken`, `TotalThrows`, `Hatches`,
+`Daily*`, `HunterTokens`, `GiantEggsBroken`, `TotalThrows`, `TotalHatches`,
 `Boosts`, `AchState`, `Settings`, `OwnedPasses`,
 `ProcessedPurchases` (PurchaseId → true), `TrainBubbleCredit`,
 `TotalRobuxSpent`.
@@ -38,7 +38,7 @@ One table per player. Highlights: `Money`, `Power`, `Level`, `XP`,
 Evolution rules:
 
 - **Never remove a key; only add.** Old saves merge over defaults
-  (only default-known keys are imported, count/number fields are
+  (default-known keys and the optional Quests and HunterGuild tables are imported, count/number fields are
   type-checked by consumers). Nested tables (`Settings`, `Boosts`) are
   deep-merged so new frontend options appear in old saves.
 - Bumping the shape ⇒ set `SCHEMA_VERSION`, add a step in
@@ -68,13 +68,13 @@ completed, play on stale data, and A's late save lands afterwards.
   (covers normal job-switch latency), then the player is kicked to
   retry — never loaded unlocked.
 - Heartbeat every 45 s refreshes `ts` while staying in-server.
-- Release on `PlayerRemoving` (after save) and on `BindToClose`.
-- Crashed servers: lock goes stale after 90 s and is stealable — the
-  crash window is bounded by the 180 s autosave (below), and the
-  previous server can no longer overwrite newer data because its
-  profile no longer holds a valid lock expectation... (a crashed
-  server can't save at all; a *partitioned* one is fenced by the
-  heartbeat stealing + kick-on-load-failure path).
+- On exit or shutdown, the server writes an expired marker for its own
+  lock after a successful save. Returning nil from UpdateAsync would
+  cancel the update. A failed final save leaves the lock to expire.
+- Before a profile write the server renews its lease and checks the
+  committed result. This rejects a lost lease at that point. The lock
+  and profile are separate keys, so a delayed write could still race a
+  session change. Test partitions and server hops in a private universe.
 
 Emergency bypass: `SESSION_LOCK_ENABLED = false` in DataService
 (re-opens dupe windows — only for incident response).
@@ -83,11 +83,12 @@ Emergency bypass: `SESSION_LOCK_ENABLED = false` in DataService
 
 - On `PlayerRemoving` and `BindToClose`: `SetAsync` with up to 3
   attempts and backoff; failures log loudly (`[DataService] SAVE FAILED`).
-- **Autosave every 180 s** for everyone in-server, so a hard crash
-  loses at most ~3 minutes of progress instead of the whole session.
-- Purchases: `ProcessReceipt` calls `DataService.Save` immediately
-  after granting + recording the PurchaseId, so a crash/redelivery
-  cannot double-grant.
+- **Autosave every 180 s**. Recovery depends on the last successful write.
+- For supported products, ProcessReceipt stores a grant and its PurchaseId
+  together. A failed save returns NotProcessedYet. While the same profile
+  is loaded, retrying that receipt retries the save without another grant.
+  Pending receipt flags live in server memory only. Test concurrent
+  deliveries and crash recovery in Roblox before enabling purchases.
 
 ## Operational signals (Studio Output / server logs)
 
