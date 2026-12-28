@@ -275,9 +275,23 @@ function ShopService.Init()
 		-- after a server crash). Never grant twice for one PurchaseId.
 		local purchaseId = receiptInfo.PurchaseId
 		data.ProcessedPurchases = data.ProcessedPurchases or {}
-		if purchaseId and data.ProcessedPurchases[purchaseId] then
+		local meta = DataService.Meta[player]
+		if not meta or not meta.loadedOK or meta.poisoned or meta.closing
+			or type(purchaseId) ~= "string" or purchaseId == "" then
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+		-- A local grant can still be waiting for its first successful save.
+		meta.pendingReceipts = meta.pendingReceipts or {}
+		local function confirm()
+			if meta.pendingReceipts[purchaseId] then
+				if not DataService.Save(player) then
+					return Enum.ProductPurchaseDecision.NotProcessedYet
+				end
+				meta.pendingReceipts[purchaseId] = nil
+			end
 			return Enum.ProductPurchaseDecision.PurchaseGranted
 		end
+		if data.ProcessedPurchases[purchaseId] then return confirm() end
 		local granted = false
 		if VoidSpearConfig.IsProduct(pid) then
 			local bundle = VoidSpearConfig.BundleForProduct(pid)
@@ -319,13 +333,9 @@ function ShopService.Init()
 			warn("[ShopService] No grant handler for ProductId", pid, "(player", player.Name .. ") - leaving purchase pending")
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
-		if purchaseId then
-			data.ProcessedPurchases[purchaseId] = true
-		end
-		-- Persist immediately so a crash before the next autosave cannot
-		-- re-grant this purchase on redelivery.
-		DataService.Save(player)
-		return Enum.ProductPurchaseDecision.PurchaseGranted
+		data.ProcessedPurchases[purchaseId] = true
+		meta.pendingReceipts[purchaseId] = true
+		return confirm()
 	end
 end
 

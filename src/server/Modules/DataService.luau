@@ -598,22 +598,22 @@ local function acquireSession(player)
 	local key = tostring(player.UserId)
 	local deadline = os.clock() + SESSION_ACQUIRE_TIMEOUT_SECONDS
 	while os.clock() < deadline do
-		local acquired = false
-		local ok = pcall(function()
-			DataService.SessionStore:UpdateAsync(key, function(current)
+		-- UpdateAsync may retry the callback or fail after calling it.
+		-- Trust only the final committed result.
+		local ok, lock = pcall(function()
+			return DataService.SessionStore:UpdateAsync(key, function(current)
 				local now = os.time()
 				if
 					type(current) ~= "table"
 					or (tonumber(current.ts) or 0) < now - SESSION_STALE_SECONDS
 					or current.job == SERVER_JOB_ID
 				then
-					acquired = true
 					return { job = SERVER_JOB_ID, ts = now }
 				end
 				return nil -- locked by another live server; abort update
 			end)
 		end)
-		if acquired then
+		if ok and type(lock) == "table" and lock.job == SERVER_JOB_ID then
 			return true
 		end
 		task.wait(if ok then 2 else 1)
@@ -632,29 +632,27 @@ local function releaseSession(player)
 	pcall(function()
 		DataService.SessionStore:UpdateAsync(key, function(current)
 			if type(current) == "table" and current.job == SERVER_JOB_ID then
-				return nil
+				-- nil cancels UpdateAsync. Write an expired marker instead.
+				return { job = "", ts = 0 }
 			end
-			return current
+			return nil
 		end)
 	end)
 end
 
 local function heartbeatSession(player)
-	if DataService.IsStudio or not DataService.SessionStore then
-		return
-	end
-	if not SESSION_LOCK_ENABLED then
-		return
-	end
+	if DataService.IsStudio or not SESSION_LOCK_ENABLED then return true end
+	if not DataService.SessionStore then return false end
 	local key = tostring(player.UserId)
-	pcall(function()
-		DataService.SessionStore:UpdateAsync(key, function(current)
+	local ok, lock = pcall(function()
+		return DataService.SessionStore:UpdateAsync(key, function(current)
 			if type(current) == "table" and current.job == SERVER_JOB_ID then
 				return { job = SERVER_JOB_ID, ts = os.time() }
 			end
 			return nil
 		end)
 	end)
+	return ok and type(lock) == "table" and lock.job == SERVER_JOB_ID
 end
 
 -- Verify gamepass ownership server-side and mirror it into
@@ -720,7 +718,7 @@ function DataService.Load(player)
 			task.wait(attempt * 0.5)
 		end
 
-		if not loadOK then
+		if not loadOK or (saved ~= nil and type(saved) ~= "table") then
 			-- CRITICAL: never fall through with default data on a failed
 			-- load. Saving defaults would WIPE the player's real progress.
 			meta.poisoned = true
@@ -736,7 +734,8 @@ function DataService.Load(player)
 			local fromVersion = tonumber(saved._schema) or 1
 			local defaultSettings, defaultBoosts = data.Settings, data.Boosts
 			for k, v in pairs(saved) do
-				if data[k] ~= nil then
+				-- These optional daily tables have nil defaults, hence no keys.
+				if data[k] ~= nil or ((k == "Quests" or k == "HunterGuild") and type(v) == "table") then
 					data[k] = v
 				end
 			end
@@ -810,32 +809,51 @@ function DataService.Load(player)
 	return data
 end
 
-function DataService.Save(player)
+function DataService.Save(player): boolean
 	local data = DataService.Profiles[player]
-	if not data then return end
 	local meta = DataService.Meta[player]
-	-- Never overwrite real progress with a profile that failed to load
-	-- (poisoned) or was never confirmed loaded. This guard is what makes
-	-- load failures safe instead of destructive.
-	if meta and not meta.loadedOK then
+	if not data or not meta or not meta.loadedOK or meta.poisoned then
 		warn("[DataService] Refusing to save unloaded profile for", player.Name)
-		return
+		return false
 	end
+	if DataService.IsStudio or not DataService.Store then return false end
+	-- Serialize save requests for this profile, including autosaves and purchases.
+	while meta.saving do task.wait(0.1) end
+	if DataService.Meta[player] ~= meta or meta.released then return false end
+	meta.saving = true
 	data.LastLeaveAt = os.time()
-	if DataService.IsStudio or not DataService.Store then
-		return
-	end
 	for attempt = 1, SAVE_MAX_ATTEMPTS do
-		local ok = pcall(function()
-			DataService.Store:SetAsync(tostring(player.UserId), data)
-		end)
-		if ok then
-			return
+		-- Refresh ownership before writing. A stale server must not blindly save.
+		if heartbeatSession(player) then
+			local ok = pcall(function()
+				DataService.Store:SetAsync(tostring(player.UserId), data)
+			end)
+			if ok then
+				meta.saving = false
+				return true
+			end
 		end
 		warn("[DataService] Save attempt", attempt, "failed for", player.Name)
-		task.wait(attempt * 0.5)
+		if attempt < SAVE_MAX_ATTEMPTS then task.wait(attempt * 0.5) end
 	end
+	meta.saving = false
 	warn("[DataService] SAVE FAILED for", player.Name, "- progress since last save may be lost")
+	return false
+end
+
+local function finishSession(player)
+	local meta = DataService.Meta[player]
+	if not meta then return end
+	if meta.closing then
+		while not meta.finished do task.wait(0.1) end
+		return
+	end
+	meta.closing = true
+	if DataService.Save(player) then
+		meta.released = true
+		releaseSession(player)
+	end
+	meta.finished = true
 end
 
 function DataService.Init()
@@ -934,8 +952,7 @@ function DataService.Init()
 		task.defer(updateFriends)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
-		DataService.Save(player)
-		releaseSession(player)
+		finishSession(player)
 		DataService.Profiles[player] = nil
 		DataService.Meta[player] = nil
 		task.defer(updateFriends)
@@ -944,10 +961,10 @@ function DataService.Init()
 	game:BindToClose(function()
 		if DataService.IsStudio then return end
 		for _, player in ipairs(Players:GetPlayers()) do
-			DataService.Save(player)
+			task.spawn(finishSession, player)
 		end
-		for _, player in ipairs(Players:GetPlayers()) do
-			releaseSession(player)
+		for player, _ in pairs(DataService.Meta) do
+			finishSession(player)
 		end
 	end)
 

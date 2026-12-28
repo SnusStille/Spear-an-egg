@@ -19,7 +19,8 @@ function ThrowMath.MeterPosition(x: number)
 	local meterHalfPeriod = ThrowConfig.MeterHalfPeriod
 	local ratio = math.max(0, x) % (2 * meterHalfPeriod) / meterHalfPeriod
 	local v = if ratio <= 1 then ratio else 2 - ratio
-	return v ^ ThrowConfig.MeterCurve
+	-- Modulo rounding can produce a tiny negative value at a full period.
+	return math.clamp(v, 0, 1) ^ ThrowConfig.MeterCurve
 end
 
 local MeterCurve = ThrowConfig.MeterCurve
