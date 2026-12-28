@@ -64,6 +64,11 @@ jobs:
   secret-scan:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-latest
+    # pull-requests: write lets the gitleaks action comment findings on
+    # the PR (file/line/rule) instead of failing silently.
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
         with:
