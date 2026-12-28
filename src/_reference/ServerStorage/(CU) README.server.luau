@@ -1,0 +1,4 @@
+-- Scripted by @fhl (discord: @8.sw)
+-- Expect Bugs or Any mismatch things that occured in-game
+-- This is a VIP files from Codex Uncopylocked, No leaking this at anywhere, please.
+-- > discord.gg/uncopylocker
