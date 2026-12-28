@@ -1,0 +1,9 @@
+# Selene lint configuration — Spear an Egg!
+# https://kampfkarren.github.io/selene/
+#
+# Intentionally minimal for the freshly-migrated legacy codebase:
+# the Roblox std resolves engine globals (game, workspace, script, ...).
+# CI runs Selene non-blocking until the warning backlog is burned down;
+# tighten rules here as part of that cleanup (see AGENTS.md).
+
+std = "roblox"
