@@ -797,7 +797,9 @@ function DataService.Load(player)
 	player:SetAttribute("ThrowMeterActive", false)
 	player:SetAttribute("SpearHandlingState", "Held")
 	player:SetAttribute("CarriedPetUid", "")
-	player:SetAttribute("GlobalRankState", "ok")
+	-- No global-rank updater exists yet; hide the HUD instead of showing
+	-- a fabricated rank 0. The controller hides itself on "unavailable".
+	player:SetAttribute("GlobalRankState", "unavailable")
 	player:SetAttribute("GlobalRank", 0)
 	player:SetAttribute("GlobalRankExact", false)
 	player:SetAttribute("FriendBoostCount", 0)

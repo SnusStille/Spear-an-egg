@@ -1939,7 +1939,7 @@ do
 				textButton5.Name = "Gift_" .. images[2]
 				if images[3] == "essence" then
 					pcall(function()
-						require(ReplicatedStorage.Shared:WaitForChild("EssenceUI")).Icon(textButton5, {
+						require(ReplicatedStorage.Shared:WaitForChild("EssenceUI", 2)).Icon(textButton5, {
 							AnchorPoint = Vector2.new(0.5, 0),
 							Position = UDim2.new(0.5, 0, 0, 7),
 							Size = UDim2.fromOffset(52, 52),
@@ -4319,7 +4319,19 @@ end)
 if result2 then
 	local result12 = result2
 	local ZoneConfig = require(ReplicatedStorage.Shared:WaitForChild("ZoneConfig"))
-	local Realm2Catalog = require(ReplicatedStorage.Shared:WaitForChild("Realm2Catalog"))
+	-- Realm2Catalog is not present in this build; fall back to the plain
+	-- Realm I world names instead of yielding forever on WaitForChild.
+	local Realm2Catalog = { WorldName = function(_id, _realm, fallback)
+		return fallback
+	end }
+	do
+		local okCatalog, catalog = pcall(function()
+			return require(ReplicatedStorage.Shared:WaitForChild("Realm2Catalog", 2))
+		end)
+		if okCatalog and type(catalog) == "table" and type(catalog.WorldName) == "function" then
+			Realm2Catalog = catalog
+		end
+	end
 	local SpearCatalog = require(ReplicatedStorage.Shared:WaitForChild("SpearCatalog"))
 	do
 		local function worldName(key)

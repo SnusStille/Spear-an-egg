@@ -4,6 +4,33 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 Dates/releases below are repository events, not necessarily public
 game launches.
 
+## [Unreleased] — functional fixes (2026-12-28)
+
+- Paid Robux sales gated off (`ProductCatalog.PaidEnabled = false`, client
+  purchase path shows coming soon) until products/passes are recreated
+  under Stilledev and every receipt kind has a tested grant handler.
+- Limited/Exclusive Hunter Guild spears can no longer be bought for
+  $0 through the cash SpearShop path.
+- `TotalRobuxSpent` is now credited on granted receipts, so the
+  TopSupporters board is no longer permanently zero.
+- Community Chest claim now verifies group membership server-side and
+  the reward stays disabled until the Stilledev group id is configured
+  (`CommunityChestConfig.Enabled`).
+- Titles/Achievements: progress derived canonically from profile totals
+  for all Realm I kinds, claimed titles populate the owned list, equip
+  resolves Title→achievement correctly, `AchievementsClaimable` is set,
+  and Look/Walk/Face cosmetic toggles are handled server-side.
+- Offline cash implemented server-side from `LastLeaveAt` (pending id,
+  claim/stale handling, double stays paid-disabled); engagement
+  projected amount field fixed.
+- Admin: unknown OwnerAdmin/LiveEventAdmin/RealmLaunchAdmin commands no
+  longer report false success; RealmLaunch pause toggle respects its
+  argument; EggHunt admin start/expire publishes the `EggHunt` attribute
+  the client listens to; feedback inbox speaks the panel's normalized
+  View/ReadAll/SetState/SetSpam protocol.
+- Creature Gift prompts disabled (server handler is still a stub) and
+  the fabricated GlobalRank 0 is hidden until a real global rank exists.
+
 ## TEST 02 · Animal Index (private test build)
 
 - Discovered pets now show their existing 3D models with IndexArt framing,
