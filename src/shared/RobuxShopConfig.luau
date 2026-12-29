@@ -140,7 +140,7 @@ RobuxShopConfig.StarterPack = {
 	Robux = 15,
 	Desc = "One time only!",
 	MaxWorld = 5,
-	SaleEnabled = true,
+	SaleEnabled = false, -- Starter Pack menu removed per owner request (2026-12-28); product kept in catalog, offer hidden.
 	ProductId = 3747138285,
 
 	Items = {

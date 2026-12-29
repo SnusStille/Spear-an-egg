@@ -14,7 +14,7 @@ end
 EconomyConfig.RoundSig = roundSig
 
 EconomyConfig.Leveling = {
-	XPBase = 8,
+	XPBase = 16, -- pacing pass 2026-12-28: player leveling ~2x slower (was 8)
 	XPLevelExponent = 1.35,
 	XPGrowth = 1.03,
 	PowerBase = 3,
@@ -289,7 +289,8 @@ function EconomyConfig.PetIncome(id: string, p: number, key: string, list)
 	end
 	local v2 = v * (income.RarityMultiplier[key] or 1)
 	if list and p > 1 and list[p - 1] == key then v2 *= income.SameRarityBonus end
-	return roundSig(v2, income.SigDigits)
+	-- Pacing pass 2026-12-28: pet money income halved (grind goal).
+	return roundSig(v2 * 0.5, income.SigDigits)
 end
 
 function EconomyConfig.PlotIncomeMultiplier(p: number?)

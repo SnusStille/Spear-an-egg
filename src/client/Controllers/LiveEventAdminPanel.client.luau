@@ -313,7 +313,7 @@ task.spawn(function()
 		local hasInnerRing = face and face:FindFirstChild("InnerRing") ~= nil
 		if hasInnerRing and face and childName == "Label" then
 			face.BackgroundColor3 = fromRGB(124, 58, 214)
-			face.BackgroundTransparency = 0.1
+			face.BackgroundTransparency = 0.35
 		end
 		if child then
 			child.Text = "Admin"
@@ -329,7 +329,7 @@ task.spawn(function()
 	local size = shop.Size
 	local function apply()
 		local scale = uiScale and uiScale.Scale or 1
-		local v = scale * 0.8
+		local v = scale * 0.6
 		local xOffset, yOffset = size.X.Offset * v, size.Y.Offset * v
 		textButton.Size = UDim2.fromOffset(xOffset, yOffset)
 		local offset = shop.AbsolutePosition + shop.AbsoluteSize / 2 - screenGui.AbsolutePosition
@@ -356,18 +356,20 @@ task.spawn(function()
 	textButton.BackgroundTransparency = 1
 	local uiCorner = textButton:FindFirstChildOfClass("UICorner")
 	if uiCorner then uiCorner:Destroy() end
+	-- Admin button kept discreet (owner request 2026-12-28): scaled to
+	-- 60% beside Shop and face muted; visible to admins only (top gate).
 	local uiScale2 = Instance.new("UIScale")
-	uiScale2.Scale = 0.8
+	uiScale2.Scale = 0.6
 	uiScale2.Parent = adminLook
 	adminLook.AnchorPoint = Vector2.new(0.5, 0.5)
 	adminLook.Position = UDim2.fromScale(0.5, 0.5)
 	adminLook.Size = UDim2.fromScale(1.25, 1.25)
 	adminLook.Parent = textButton
 	local function inner2()
-		uiScale2.Scale = 0.8 * (uiScale and uiScale.Scale or 1)
+		uiScale2.Scale = 0.6 * (uiScale and uiScale.Scale or 1)
 		adminLook.Size = UDim2.fromOffset(size.X.Offset, size.Y.Offset)
 	end
-	uiScale2.Scale = 0.8 * (uiScale and uiScale.Scale or 1)
+	uiScale2.Scale = 0.6 * (uiScale and uiScale.Scale or 1)
 	adminLook.Size = UDim2.fromOffset(size.X.Offset, size.Y.Offset)
 	if uiScale then uiScale:GetPropertyChangedSignal("Scale"):Connect(inner2) end
 	local uiScale3 = Instance.new("UIScale")

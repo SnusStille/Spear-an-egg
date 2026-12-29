@@ -88,18 +88,22 @@ local function questPayload(player, data)
 	}
 end
 
+local function freshGuildContracts()
+	return {
+		{ d = "Easy", k = "Throws", n = 15, p = 0, r = 10, s = 1, text = "Complete 15 throws", claimed = false },
+		{ d = "Medium", k = "World", n = 80, p = 0, r = 20, s = 2, text = "Hatch 80 creatures in Meadow", claimed = false },
+		{ d = "Hard", k = "Size", n = 20, p = 0, r = 40, s = 3, text = "Hatch 20 Giant+ creatures", claimed = false },
+		{ d = "Challenge", k = "Giant", n = 6, p = 0, r = 80, s = 4, text = "Help break 6 giant eggs", claimed = false },
+	}
+end
+
 local function ensureGuild(data)
 	local day = utcDay()
 	if not data.HunterGuild or data.HunterGuild.day ~= day then
 		data.HunterGuild = {
 			day = day,
 			rr = HunterGuildConfig.Replace.PerDay or 3,
-			contracts = {
-				{ d = "Easy", k = "Throws", n = 15, p = 0, r = 10, s = 1, text = "Complete 15 throws", claimed = false },
-				{ d = "Medium", k = "World", n = 80, p = 0, r = 20, s = 2, text = "Hatch 80 creatures in Meadow", claimed = false },
-				{ d = "Hard", k = "Size", n = 20, p = 0, r = 40, s = 3, text = "Hatch 20 Giant+ creatures", claimed = false },
-				{ d = "Challenge", k = "Giant", n = 6, p = 0, r = 80, s = 4, text = "Help break 6 giant eggs", claimed = false },
-			},
+			contracts = freshGuildContracts(),
 		}
 	end
 	return data.HunterGuild
@@ -444,6 +448,7 @@ function ProgressionService.Init()
 			elseif action == "Reroll" then
 				if (g.rr or 0) <= 0 then return { ok = false } end
 				g.rr -= 1
+				g.contracts = freshGuildContracts() -- actually reroll (was a no-op)
 				local p = guildPayload(player, data)
 				pushUpdates(player)
 				return p

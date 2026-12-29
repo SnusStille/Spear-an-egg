@@ -6,11 +6,12 @@ LiveEventConfig.ProductionEnabled = true
 
 -- UI-gating only (which clients may SEE admin panels). Authorization is
 -- enforced server-side by OwnerAuth. Resolves dynamically: Studio, the
--- configured owner, or the experience CreatorId. (Previously contained a
--- hardcoded former-owner UserId; removed in the Stilledev migration.)
+-- configured owner, the experience CreatorId, or OwnerConfig.ADMIN_USER_IDS
+-- (Admin rank below Owner). (Previously contained a hardcoded former-owner
+-- UserId; removed in the Stilledev migration.)
 LiveEventConfig.AdminUserIds = setmetatable({}, {
 	__index = function(_, id)
-		return OwnerConfig.IsOwnerUserId(id)
+		return OwnerConfig.IsOwnerUserId(id) or OwnerConfig.ADMIN_USER_IDS[id] == true
 	end,
 })
 

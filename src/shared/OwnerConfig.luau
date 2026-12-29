@@ -26,6 +26,14 @@ local OwnerConfig = {}
 -- https://www.roblox.com/users/8955443726/profile
 OwnerConfig.OWNER_USER_ID = 8955443726
 
+-- Additional administrators (the rank directly below Owner). This list
+-- is the single source of truth: OwnerAuth enforces it server-side;
+-- LiveEventConfig.AdminUserIds mirrors it client-side for UI visibility.
+-- https://www.roblox.com/users/1361211403/profile (prinsenEmil)
+OwnerConfig.ADMIN_USER_IDS = {
+	[1361211403] = true, -- prinsenEmil
+}
+
 OwnerConfig.BRAND = {
 	Studio = "Stilledev",
 	GameTitle = "Spear an Egg!",

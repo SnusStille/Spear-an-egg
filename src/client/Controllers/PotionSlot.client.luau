@@ -216,12 +216,11 @@ local function bought(p): boolean
 	return LocalPlayer:GetAttribute("PotionBought_" .. p.Key) == true
 end
 local function list()
+	-- x2 Luck slot removed per owner request (2026-12-28): the right rail
+	-- now only ever offers the Training Potion. (config.LUCK kept unused.)
 	local list2 = {}
 	if not bought(config.XP) then
 		table.insert(list2, config.XP)
-	end
-	if luckOk() and not bought(config.LUCK) then
-		table.insert(list2, config.LUCK)
 	end
 	return list2
 end
