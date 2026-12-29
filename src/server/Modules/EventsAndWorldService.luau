@@ -111,9 +111,7 @@ function EventsAndWorldService.Init()
 	ReplicatedStorage:SetAttribute("Realm2Open", true)
 	ReplicatedStorage:SetAttribute("Realm2State", "open")
 	ReplicatedStorage:SetAttribute("LiveEventEnabled", true)
-	-- CreatureGift server handler is still a stub; keep prompts off until
-	-- offers can be generated and claimed server-side.
-	ReplicatedStorage:SetAttribute("CreatureGiftEnabled", false)
+	ReplicatedStorage:SetAttribute("CreatureGiftEnabled", true)
 	ReplicatedStorage:SetAttribute("AstralAutoGate", true)
 	ReplicatedStorage:SetAttribute("SnowGate", true)
 	ReplicatedStorage:SetAttribute("LeaderboardCycle", 60)
