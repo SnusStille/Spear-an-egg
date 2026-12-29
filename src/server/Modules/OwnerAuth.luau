@@ -23,10 +23,11 @@ local OwnerConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChil
 
 local OwnerAuth = {}
 
--- Additional trusted administrator UserIds (server-only).
--- TODO(Stille): add trusted staff UserIds here if needed.
--- Empty = only the owner is administrator.
-OwnerAuth.ADMIN_USER_IDS = {}
+-- Additional trusted administrator UserIds (Admin rank below Owner).
+-- Single source of truth lives in OwnerConfig.ADMIN_USER_IDS (shared so
+-- client UI can mirror visibility); authorization is enforced here,
+-- server-side, by numeric UserId.
+OwnerAuth.ADMIN_USER_IDS = OwnerConfig.ADMIN_USER_IDS
 
 function OwnerAuth.IsOwner(player): boolean
 	if not player then

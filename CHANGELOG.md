@@ -81,6 +81,32 @@ security, persistence, and infrastructure only.
   named `Fyo` (RealmStory cast, looked up in `StoryPlay.luau`) —
   rename it in Studio and update that one string afterwards.
 
+### Fixed (2026-12-28 owner-requested pass)
+
+- Hunter Guild menu never opened for players with story progress: the
+  controller hung indefinitely on `StoryConfig`/`StoryJournal` modules
+  that do not exist in this build (unguarded `WaitForChild` at script
+  init, before the menu API registered). Loads are now guarded with
+  timeouts and fall back to the quests view. The guild "Reroll" action
+  also now actually regenerates contracts (previously a no-op).
+- Leaderboard "your rank" panel always showed `--`: the server now sets
+  the `LB_*` rank attributes it reads, and empty board rows are cleared
+  instead of keeping stale template text.
+
+### Changed (2026-12-28 owner-requested pass)
+
+- Removed the Starter Pack offer menu (`SaleEnabled = false`; product
+  kept in the catalog) and the x2 Luck potion slot in the right rail.
+- Admin button shrunk (80% → 60% scale, muted face); it remains visible
+  to admins only.
+- prinsenEmil (1361211403) granted the Admin rank directly below Owner
+  (`OwnerConfig.ADMIN_USER_IDS`, enforced by `OwnerAuth` server-side).
+- Update log cleared to a single "Update soon!" entry (Version 9).
+- Balance: mutations dramatically rarer at base luck (Golden visual
+  32% → 12%, Void 6.5% → 2.5%, Normal size 35% → 70%); pet money income
+  halved; player leveling ~2x slower. See comments in
+  `MutationConfig.luau` / `EconomyConfig.luau`.
+
 ### Known limitations / TODO (see SECURITY.md + PUBLISHING.md)
 
 - `OWNER_USER_ID` is set to Stille's verified UserId (2026-12-28); the

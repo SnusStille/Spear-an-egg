@@ -12,7 +12,10 @@ MutationConfig.Sizes = {
 	{ Id = "Titan", Order = 6, Scale = 7.5, Income = 2.5 },
 }
 
-MutationConfig.GrowthBase = { 0.65, 0.4923076923076923, 0.3125, 0.2, 0.15 }
+-- Base (luck=1) size distribution: Normal 70%, Big 18%, Huge 8%,
+-- Giant 3%, Colossal 0.8%, Titan 0.2%. Rebalanced 2026-12-28 per owner
+-- request: previously 65%+ of pets grew a size mutation at base luck.
+MutationConfig.GrowthBase = { 0.30, 0.40, 0.3333, 0.25, 0.20 }
 
 MutationConfig.GrowthLuckSlope = { 0.075, 0.0984375, 0.121875, 0.1453125, 0.16875 }
 MutationConfig.SizeLuckPower = 1.2
@@ -27,9 +30,12 @@ MutationConfig.Visuals = {
 	{ Id = "Astral", Order = 6, Income = 3, Name = "Universe" },
 }
 
-MutationConfig.VisualBase = { 0.4, 0.32, 0.18, 0.065, 0.025, 0.01 }
+-- Base (luck=1) visual distribution: Normal 78%, Golden 12%, Chrome 6%,
+-- Void 2.5%, Rainbow 1%, Astral 0.5%. Rebalanced 2026-12-28 per owner
+-- request: Golden (32%) and Void (6.5%) dropped almost every throw.
+MutationConfig.VisualBase = { 0.78, 0.12, 0.06, 0.025, 0.01, 0.005 }
 
-MutationConfig.VisualLuckExponent = { 0, 0.0322, 0.1288, 0.2897, 0.515, 0.555 }
+MutationConfig.VisualLuckExponent = { 0, 0.03, 0.12, 0.26, 0.42, 0.45 }
 
 MutationConfig.LuckSoftness = 40
 

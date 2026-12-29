@@ -29,11 +29,11 @@ local function updateLeaderboards()
 	if not lbs then return end
 	local players = Players:GetPlayers()
 	local configs = {
-		{ name = "TopMoney", getter = function(p, d) return d.Money or 0 end, fmt = function(v) return "$" .. NumberFormat.Abbreviate(v) end },
-		{ name = "MostCaught", getter = function(p, d) return d.TotalHatches or 0 end, fmt = function(v) return NumberFormat.Abbreviate(v) end },
-		{ name = "TimePlayed", getter = function(p, d) return d.PlaytimeSeconds or 0 end, fmt = function(v) return tostring(math.floor(v / 60)) .. "m" end },
-		{ name = "LuckiestCatch", getter = function(p, d) return d.BestLuck or 1 end, fmt = function(v) return "1 in " .. NumberFormat.Abbreviate(v) end },
-		{ name = "TopSupporters", getter = function(p, d) return d.TotalRobuxSpent or 0 end, fmt = function(v) return tostring(v) end },
+		{ name = "TopMoney", key = "Money", getter = function(p, d) return d.Money or 0 end, fmt = function(v) return "$" .. NumberFormat.Abbreviate(v) end },
+		{ name = "MostCaught", key = "Caught", getter = function(p, d) return d.TotalHatches or 0 end, fmt = function(v) return NumberFormat.Abbreviate(v) end },
+		{ name = "TimePlayed", key = "Time", getter = function(p, d) return d.PlaytimeSeconds or 0 end, fmt = function(v) return tostring(math.floor(v / 60)) .. "m" end },
+		{ name = "LuckiestCatch", key = "Luck", getter = function(p, d) return d.BestLuck or 1 end, fmt = function(v) return "1 in " .. NumberFormat.Abbreviate(v) end },
+		{ name = "TopSupporters", key = "Supporters", getter = function(p, d) return d.TotalRobuxSpent or 0 end, fmt = function(v) return tostring(v) end },
 	}
 	for _, cfg in ipairs(configs) do
 		local board = lbs:FindFirstChild(cfg.name)
@@ -45,10 +45,17 @@ local function updateLeaderboards()
 			for _, p in ipairs(players) do
 				local d = DataService.Get(p)
 				if d then
-					table.insert(rows, { name = p.DisplayName or p.Name, value = cfg.getter(p, d) })
+					table.insert(rows, { player = p, name = p.DisplayName or p.Name, value = cfg.getter(p, d) })
 				end
 			end
 			table.sort(rows, function(a, b) return a.value > b.value end)
+			-- Personal rank attributes for LeaderboardYou's "your rank" panel
+			-- (previously never set server-side, so it always showed "--").
+			for rank, row in ipairs(rows) do
+				row.player:SetAttribute("LB_" .. cfg.key .. "Rank", rank)
+				row.player:SetAttribute("LB_" .. cfg.key .. "Value", cfg.fmt(row.value))
+				row.player:SetAttribute("LB_" .. cfg.key .. "Exact", true)
+			end
 			local idx = 0
 			for _, child in ipairs(list:GetChildren()) do
 				if child:IsA("GuiObject") and child.Name ~= "UIListLayout" then
@@ -59,6 +66,11 @@ local function updateLeaderboards()
 						local valLbl = child:FindFirstChild("Value", true)
 						if nameLbl and nameLbl:IsA("TextLabel") then nameLbl.Text = entry.name end
 						if valLbl and valLbl:IsA("TextLabel") then valLbl.Text = cfg.fmt(entry.value) end
+					else
+						local nameLbl = child:FindFirstChild("Name", true)
+						local valLbl = child:FindFirstChild("Value", true)
+						if nameLbl and nameLbl:IsA("TextLabel") then nameLbl.Text = "" end
+						if valLbl and valLbl:IsA("TextLabel") then valLbl.Text = "" end
 					end
 				end
 			end

@@ -344,24 +344,34 @@ local storyJournal
 local function fn2() end
 fn = function(kind: string)
 	if kind == "story" and LocalPlayer:GetAttribute("StoryOn") ~= true then kind = "quests" end
+	if kind == "story" and not storyJournal then
+		-- StoryJournal is not present in this build's Shared folder; load
+		-- defensively (unguarded WaitForChild here hung openMenu forever,
+		-- fixed 2026-12-28) and fall back to the quests view.
+		local okJournal, journal = pcall(function()
+			return require(Shared:WaitForChild("StoryJournal", 2))
+		end)
+		if okJournal and journal and journal.New then
+			storyJournal = journal.New(guiObject6, 3, {
+				replay = function(p: number)
+					if LocalPlayer:GetAttribute("IsThrowing") or LocalPlayer:GetAttribute("InEncounter") then
+						return
+					end
+					fn2()
+					game:GetService("ReplicatedStorage")
+						:WaitForChild("EternalEncounter")
+						:WaitForChild("Story")
+						:FireServer("replay", p)
+				end,
+			})
+			storyJournal.Resize(yOffset < 560)
+		else
+			kind = "quests"
+		end
+	end
 	currentKind = kind
 	scrollingFrame.Visible = kind == "quests"
 	guiObject6.Visible = kind == "story"
-	if kind == "story" and not storyJournal then
-		storyJournal = require(Shared:WaitForChild("StoryJournal")).New(guiObject6, 3, {
-			replay = function(p: number)
-				if LocalPlayer:GetAttribute("IsThrowing") or LocalPlayer:GetAttribute("InEncounter") then
-					return
-				end
-				fn2()
-				game:GetService("ReplicatedStorage")
-					:WaitForChild("EternalEncounter")
-					:WaitForChild("Story")
-					:FireServer("replay", p)
-			end,
-		})
-		storyJournal.Resize(yOffset < 560)
-	end
 	if storyJournal then storyJournal.Show(kind == "story") end
 	paintStory()
 end
@@ -413,8 +423,16 @@ local function paintStrip()
 	local storyReady = LocalPlayer:GetAttribute("StoryReady")
 	local storyDone = LocalPlayer:GetAttribute("StoryDone") or 0
 	if storyOn then
-		local StoryConfig = require(Shared:WaitForChild("StoryConfig"))
-		chapter = StoryConfig.Chapters[storyReady or storyDone + 1]
+		-- StoryConfig is not present in this build's Shared folder. Load
+		-- defensively: an unguarded WaitForChild here hung the whole
+		-- controller at init, so the Hunter Guild menu never opened
+		-- (fixed 2026-12-28).
+		local okStory, StoryConfig = pcall(function()
+			return require(Shared:WaitForChild("StoryConfig", 2))
+		end)
+		if okStory and StoryConfig and StoryConfig.Chapters then
+			chapter = StoryConfig.Chapters[storyReady or storyDone + 1]
+		end
 	end
 	guiObject7.Visible = chapter ~= nil
 	if not chapter then return end
