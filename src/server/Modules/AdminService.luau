@@ -48,6 +48,36 @@ local function publishLiveState()
 	return AdminService.Rev
 end
 
+-- EggHuntController reads the "EggHunt" ReplicatedStorage attribute
+-- (JSON: State/Id/World/Size/Visual/Rarity). Publish it whenever the
+-- admin EggHunt state changes so announcements/showcase actually fire.
+local function publishEggHunt()
+	local hunt = AdminService.EggHunt
+	if hunt.active and hunt.endAt and hunt.endAt > 0 and os.time() >= hunt.endAt then
+		hunt.active = false
+	end
+	if type(hunt.Id) ~= "string" or hunt.Id == "" then
+		hunt.Id = HttpService:GenerateGUID(false)
+	end
+	hunt.State = if hunt.active then "Active" else "Expired"
+	local payload = {
+		State = hunt.State,
+		Id = hunt.Id,
+		World = hunt.world,
+		Size = hunt.size,
+		Visual = hunt.visual,
+		Rarity = hunt.rarity,
+		ExpiresIn = math.max(0, (tonumber(hunt.endAt) or 0) - os.time()),
+		NextIn = 0,
+		Participants = 0,
+	}
+	local ok, encoded = pcall(HttpService.JSONEncode, HttpService, payload)
+	if ok then
+		ReplicatedStorage:SetAttribute("EggHunt", encoded)
+	end
+	return payload
+end
+
 local function recordCmd(opts)
 	local cid = (type(opts) == "table" and opts.cmdId) or HttpService:GenerateGUID(false)
 	table.insert(AdminService.State.cmds, { cid, math.floor(os.time() * 1000) })
@@ -244,9 +274,7 @@ function AdminService.Init()
 				return okResp(rev)
 			end
 
-			recordCmd(opts)
-			local rev = publishLiveState()
-			return okResp(rev)
+			return { ok = false, reason = "unsupported" }
 		end
 	end
 
@@ -278,6 +306,7 @@ function AdminService.Init()
 					table.insert(worldList, z.Id)
 				end
 				if opts.op == "state" then
+					publishEggHunt()
 					return {
 						ok = true,
 						active = AdminService.EggHunt.active,
@@ -287,12 +316,14 @@ function AdminService.Init()
 				elseif opts.op == "start" then
 					AdminService.EggHunt = {
 						active = true,
+						Id = HttpService:GenerateGUID(false),
 						world = opts.world or "Meadow",
 						size = opts.size or "Giant",
 						visual = opts.visual or "Golden",
 						rarity = opts.rarity or "Rare",
 						endAt = os.time() + 120,
 					}
+					publishEggHunt()
 					if eggHuntNotice and eggHuntNotice:IsA("RemoteEvent") then
 						eggHuntNotice:FireAllClients(AdminService.EggHunt)
 					end
@@ -300,67 +331,211 @@ function AdminService.Init()
 				elseif opts.op == "expire" then
 					AdminService.EggHunt.active = false
 					AdminService.EggHunt.endAt = os.time()
+					publishEggHunt()
 					return { ok = true, active = false, hunt = AdminService.EggHunt }
 				end
 				return { ok = true, hunt = AdminService.EggHunt }
 			end
-			return { ok = true }
+			-- Player gift/kick/ban tooling is not implemented server-side.
+			-- Never report success for a command we did not execute.
+			return { ok = false, reason = "unsupported" }
 		end
 	end
 
 	local realmLaunchAdmin = Remotes:FindFirstChild("RealmLaunchAdmin")
 	if realmLaunchAdmin and realmLaunchAdmin:IsA("RemoteFunction") then
+		-- Only per-server Realm II state changes exist in this build. The
+		-- panel's cross-server launch wizard (check/trip/arm/launch/...)
+		-- has no server registry behind it, so it reports unsupported
+		-- instead of pretending to coordinate every server.
 		realmLaunchAdmin.OnServerInvoke = function(player, action, arg)
 			if not isAdmin(player) then
 				return { ok = false, reason = "Not authorized" }
 			end
+			local function setState(state)
+				ReplicatedStorage:SetAttribute("Realm2State", state)
+				ReplicatedStorage:SetAttribute("Realm2Open", state == "open")
+			end
+			local handled = true
 			if action == "set" or action == "state" then
-				if type(arg) == "string" and (arg == "open" or arg == "paused" or arg == "sealed") then
-					ReplicatedStorage:SetAttribute("Realm2State", arg)
-					ReplicatedStorage:SetAttribute("Realm2Open", arg == "open")
+				local wanted = arg
+				if type(wanted) == "table" then
+					wanted = wanted.state or wanted.value
+				end
+				if wanted == "open" or wanted == "paused" or wanted == "sealed" then
+					setState(wanted)
 				end
 			elseif action == "open" then
-				ReplicatedStorage:SetAttribute("Realm2State", "open")
-				ReplicatedStorage:SetAttribute("Realm2Open", true)
+				setState("open")
 			elseif action == "pause" then
-				ReplicatedStorage:SetAttribute("Realm2State", "paused")
-				ReplicatedStorage:SetAttribute("Realm2Open", false)
+				local on = true
+				if type(arg) == "table" and arg.on == false then
+					on = false
+				end
+				setState(if on then "paused" else "open")
 			elseif action == "seal" then
-				ReplicatedStorage:SetAttribute("Realm2State", "sealed")
-				ReplicatedStorage:SetAttribute("Realm2Open", false)
+				setState("sealed")
+			else
+				handled = false
 			end
+			if not handled then
+				return { ok = false, reason = "unsupported" }
+			end
+			local state = ReplicatedStorage:GetAttribute("Realm2State")
+			local open = ReplicatedStorage:GetAttribute("Realm2Open") == true
 			return {
 				ok = true,
-				state = ReplicatedStorage:GetAttribute("Realm2State"),
-				open = ReplicatedStorage:GetAttribute("Realm2Open") == true,
+				state = state,
+				open = open,
+				s = { paused = state == "paused", released = open, open = open, test = false },
 			}
 		end
 	end
 
 	local feedbackAdmin = Remotes:FindFirstChild("FeedbackAdmin")
 	if feedbackAdmin and feedbackAdmin:IsA("RemoteFunction") then
+		-- The panel expects normalized items ({id,n,t,st,cat,msg,r,re,sp})
+		-- and per-tab counts as {new,total} pairs. Stored items use
+		-- {id,name,cat,msg,status,at}; translate at the boundary.
+		local function normalize(item)
+			return {
+				id = item.id,
+				n = item.name or tostring(item.userId or "?"),
+				userId = item.userId,
+				t = tonumber(item.t) or tonumber(item.at) or 0,
+				at = tonumber(item.at) or tonumber(item.t) or 0,
+				st = item.st or item.status or "new",
+				status = item.st or item.status or "new",
+				cat = item.cat or "Feedback",
+				msg = item.msg or "",
+				r = tonumber(item.r) or 1,
+				re = item.re,
+				sp = item.sp,
+			}
+		end
+		local function counts()
+			local c = {
+				all = { 0, 0 },
+				r1 = { 0, 0 },
+				r2 = { 0, 0 },
+				comp = { 0, 0 },
+				spam = { 0, 0 },
+				none = 0,
+			}
+			for _, item in ipairs(AdminService.FeedbackItems) do
+				local n = normalize(item)
+				local isNew = n.st == "new" and 1 or 0
+				if n.sp then
+					c.spam[1] += isNew
+					c.spam[2] += 1
+				else
+					c.all[1] += isNew
+					c.all[2] += 1
+					local tab = if n.r == 2 then c.r2 else c.r1
+					tab[1] += isNew
+					tab[2] += 1
+				end
+				if n.re then
+					c.comp[1] += isNew
+					c.comp[2] += 1
+				end
+			end
+			return c
+		end
+		local function matches(item, opts, forReadAll)
+			local n = normalize(item)
+			local tab = opts.tab
+			if tab == "spam" then
+				if not n.sp then return false end
+			elseif tab == "r1" then
+				if n.sp or n.r ~= 1 then return false end
+			elseif tab == "r2" then
+				if n.sp or n.r ~= 2 then return false end
+			elseif tab == "comp" then
+				if not n.re then return false end
+			elseif not n.sp then
+				-- "all" and unspecified tabs exclude filtered spam.
+			else
+				return false
+			end
+			if opts.cat and n.cat ~= opts.cat then return false end
+			if not forReadAll and opts.st and n.st ~= opts.st then return false end
+			if opts.q and opts.q ~= "" then
+				local q = string.lower(tostring(opts.q))
+				local hay = string.lower((n.msg or "") .. " " .. (n.n or "") .. " " .. tostring(n.userId or ""))
+				if not string.find(hay, q, 1, true) then return false end
+			end
+			return true
+		end
+		local function view(opts)
+			local filtered = {}
+			for _, item in ipairs(AdminService.FeedbackItems) do
+				if matches(item, opts, false) then
+					table.insert(filtered, normalize(item))
+				end
+			end
+			table.sort(filtered, function(a, b)
+				return (a.t or 0) > (b.t or 0)
+			end)
+			local from = math.max(0, math.floor(tonumber(opts.from) or 0))
+			local n = math.floor(tonumber(opts.n) or 30)
+			local slice = {}
+			if n > 0 then
+				for i = from + 1, math.min(#filtered, from + n) do
+					table.insert(slice, filtered[i])
+				end
+			end
+			return { ok = true, items = slice, found = #filtered, counts = counts(), loaded = true, loading = false }
+		end
+		local function findItem(id)
+			for _, item in ipairs(AdminService.FeedbackItems) do
+				if item.id == id then return item end
+			end
+			return nil
+		end
 		feedbackAdmin.OnServerInvoke = function(player, action, opts)
 			if not isAdmin(player) then
 				return { ok = false, reason = "Not authorized" }
 			end
 			opts = if type(opts) == "table" then opts else {}
-			if action == "list" or action == "List" then
-				return {
-					ok = true,
-					items = AdminService.FeedbackItems,
-					counts = { all = #AdminService.FeedbackItems, new = #AdminService.FeedbackItems },
-				}
-			elseif action == "mark" or action == "Mark" then
+			if action == "View" or action == "list" or action == "List" then
+				return view(opts)
+			elseif action == "Received" then
+				local received = {}
 				for _, item in ipairs(AdminService.FeedbackItems) do
-					if item.id == opts.id then
-						item.status = opts.status or "read"
+					local n = normalize(item)
+					if n.re then
+						table.insert(received, n)
 					end
 				end
-				return { ok = true }
-			elseif action == "reply" or action == "Reply" then
-				return { ok = true }
+				return { ok = true, items = received, found = #received, counts = counts(), loaded = true }
+			elseif action == "ReadAll" then
+				local n = 0
+				for _, item in ipairs(AdminService.FeedbackItems) do
+					local norm = normalize(item)
+					if norm.st == "new" and matches(item, opts, true) then
+						item.status = "read"
+						item.st = "read"
+						n += 1
+					end
+				end
+				return { ok = true, n = n, counts = counts() }
+			elseif action == "SetState" or action == "mark" or action == "Mark" then
+				local item = findItem(opts.id)
+				if not item then return { ok = false, reason = "Not found" } end
+				local st = opts.st or opts.status or "read"
+				item.status = st
+				item.st = st
+				return { ok = true, item = normalize(item), counts = counts() }
+			elseif action == "SetSpam" then
+				local item = findItem(opts.id)
+				if not item then return { ok = false, reason = "Not found" } end
+				item.sp = if opts.spam == true then true else nil
+				return { ok = true, item = normalize(item), counts = counts() }
 			end
-			return { ok = true, items = AdminService.FeedbackItems, counts = { all = #AdminService.FeedbackItems, new = 0 } }
+			-- Replies are not delivered to players in this build; report
+			-- that honestly instead of a false success.
+			return { ok = false, reason = "unsupported" }
 		end
 	end
 
@@ -371,15 +546,18 @@ function AdminService.Init()
 				return { ok = true, open = true, canSend = true }
 			elseif action == "Submit" then
 				body = if type(body) == "table" then body else { msg = tostring(body or "") }
-				table.insert(AdminService.FeedbackItems, 1, {
-					id = HttpService:GenerateGUID(false),
-					userId = player.UserId,
-					name = player.DisplayName or player.Name,
-					cat = tostring(body.cat or "Feedback"):sub(1, 32),
-					msg = tostring(body.msg or ""):sub(1, 500),
-					status = "new",
-					at = os.time(),
-				})
+			table.insert(AdminService.FeedbackItems, 1, {
+				id = HttpService:GenerateGUID(false),
+				userId = player.UserId,
+				name = player.DisplayName or player.Name,
+				cat = tostring(body.cat or "Feedback"):sub(1, 32),
+				msg = tostring(body.msg or ""):sub(1, 500),
+				status = "new",
+				st = "new",
+				at = os.time(),
+				t = os.time(),
+				r = 1,
+			})
 				-- Bound in-memory feedback retention (oldest dropped).
 				while #AdminService.FeedbackItems > 200 do
 					table.remove(AdminService.FeedbackItems)

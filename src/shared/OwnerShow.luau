@@ -961,7 +961,7 @@ local function picture(_, data, frame, p: number)
 			ZIndex = 7,
 		}, frame)
 		pcall(function()
-			require(Shared:WaitForChild("EssenceUI")).Icon(frame2, {
+			require(Shared:WaitForChild("EssenceUI", 2)).Icon(frame2, {
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.5),
 				Size = UDim2.fromScale(1, 1),
