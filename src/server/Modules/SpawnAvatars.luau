@@ -3,17 +3,17 @@ local Players = game:GetService("Players")
 local OwnerConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("OwnerConfig"))
 local SpawnAvatars = {}
 
--- Models on the right side of the lobby use Stille, those on the left use Emil.
+-- Stille at Blizzard and Spear Shop, prinsenEmil at TiredDev and Hunter Guild.
 local groups = {
 	{
 		userId = OwnerConfig.GetOwnerUserId,
-		paths = { "Lobby/TiredDev/Fyo", "SpearShop/ShopKeeper" },
+		paths = { "Lobby/AstralHost/Host", "SpearShop/ShopKeeper" },
 	},
 	{
 		userId = function()
-			return Players:GetUserIdFromNameAsync("emilcool8")
+			return Players:GetUserIdFromNameAsync("prinsenEmil")
 		end,
-		paths = { "Lobby/AstralHost/Host", "Lobby/HunterGuild" },
+		paths = { "Lobby/TiredDev/Fyo", "Lobby/HunterGuild" },
 	},
 }
 
