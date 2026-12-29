@@ -115,7 +115,7 @@ for _, zone in ipairs(ZoneConfig.Zones) do
 end
 
 -- Use the same model keys as the inventory. IndexArt contains per-pet camera offsets.
-local function portrait(parent, pet)
+local function portrait(parent, pet, found)
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local pets = assets and assets:FindFirstChild("Pets")
 	local model = pets and pets:FindFirstChild(pet.Id)
@@ -124,6 +124,8 @@ local function portrait(parent, pet)
 	end
 	local viewport = new("ViewportFrame", parent, {
 		Name = "Portrait",
+		-- Tint the rendered image, keeping alpha and the original model intact.
+		ImageColor3 = if found then white else rgb(0, 0, 0),
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 		Ambient = rgb(201, 205, 223),
@@ -220,8 +222,14 @@ local function petCard(parent, pet, x, y, w, h, found, ready)
 		Position = UDim2.fromOffset(2, 20),
 		Size = UDim2.new(1, -4, 1, -72),
 	})
-	if not found or not portrait(art, pet) then
+	if not portrait(art, pet, found) then
 		egg(art)
+	elseif not found then
+		art.BackgroundTransparency = 0
+		art.BackgroundColor3 = white
+		art.BorderSizePixel = 0
+		round(art, 9)
+		gradient(art, rgb(142, 155, 188), rgb(84, 94, 126))
 	end
 	local name = label(
 		card,
@@ -473,7 +481,7 @@ task.spawn(function()
 			return
 		end
 		for _, world in ipairs(worlds) do
-			if world.row and world.zone.Id == pet.WorldId and world.found[pet.Slot] then
+			if world.row and world.zone.Id == pet.WorldId then
 				unmount(world)
 				updateVisible()
 				break

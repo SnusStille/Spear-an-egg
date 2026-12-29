@@ -3,17 +3,18 @@ local Players = game:GetService("Players")
 local OwnerConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("OwnerConfig"))
 local SpawnAvatars = {}
 
--- Stille at TiredDev and Spear Shop. Both of Emil’s displays use R15.
+-- Cosmetic account supplied by Stille. A username change must not change the skin.
+local EMIL_USER_ID = 1361211403
 local groups = {
 	{
 		userId = OwnerConfig.GetOwnerUserId,
-		paths = { "Lobby/TiredDev/Fyo", "SpearShop/ShopKeeper" },
+		paths = { "Lobby/AstralHost/Host", "Lobby/HunterGuild" },
 	},
 	{
 		userId = function()
-			return Players:GetUserIdFromNameAsync("prinsenEmil")
+			return EMIL_USER_ID
 		end,
-		paths = { "Lobby/AstralHost/Host", "Lobby/HunterGuild" },
+		paths = { "Lobby/TiredDev/Fyo", "SpearShop/ShopKeeper" },
 	},
 }
 

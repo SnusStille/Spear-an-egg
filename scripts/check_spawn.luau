@@ -92,15 +92,15 @@ local sign = node("BasePart", "SignBoard", node("Model", "Sign", host))
 local prompt = node("ProximityPrompt", "HunterGuildPrompt", guild.HumanoidRootPart)
 local players = {}
 local n = 0
-function players:GetUserIdFromNameAsync(name)
-	assert(name == "prinsenEmil")
-	n += 1
-	if n == 1 then
-		error("temporary")
-	end
-	return 2
-end
+local emil = 1361211403
 function players:GetHumanoidDescriptionFromUserIdAsync(id)
+	assert(id == 1 or id == emil)
+	if id == emil then
+		n += 1
+		if n == 1 then
+			error("temporary")
+		end
+	end
 	return node("Description", tostring(id))
 end
 function players:CreateHumanoidModelFromDescriptionAsync(desc, kind)
@@ -150,7 +150,7 @@ local module = luau.load(
 )()
 module.Init()
 for _, r in { tired, shop, guild, host } do
-	local id = if r == tired or r == shop then 1 else 2
+	local id = if r == tired or r == shop then emil else 1
 	assert(r.SpawnAvatarUserId == id and r.StilledevSkin.sourced == tostring(id))
 	assert(r.Head.Transparency == 1 and r.Head.face.Transparency == 1 and r.Old.Handle.Transparency == 1)
 	assert(r.StilledevSkin.Head.Size.Y == 1.25 and r.StilledevSkin.appliedScale == 0.8)
