@@ -1,6 +1,6 @@
 local MutationConfig = {}
 
-MutationConfig.Version = 1
+MutationConfig.Version = 2
 MutationConfig.Enabled = true
 
 MutationConfig.Sizes = {
@@ -12,7 +12,8 @@ MutationConfig.Sizes = {
 	{ Id = "Titan", Order = 6, Scale = 7.5, Income = 2.5 },
 }
 
-MutationConfig.GrowthBase = { 0.65, 0.4923076923076923, 0.3125, 0.2, 0.15 }
+-- Conditional growth per egg. Seven options are drawn per throw.
+MutationConfig.GrowthBase = { 0.07, 0.32, 0.4, 0.2, 0.125 }
 
 MutationConfig.GrowthLuckSlope = { 0.075, 0.0984375, 0.121875, 0.1453125, 0.16875 }
 MutationConfig.SizeLuckPower = 1.2
@@ -27,11 +28,12 @@ MutationConfig.Visuals = {
 	{ Id = "Astral", Order = 6, Income = 3, Name = "Universe" },
 }
 
-MutationConfig.VisualBase = { 0.4, 0.32, 0.18, 0.065, 0.025, 0.01 }
+-- Normal, Golden, Chrome, Void, Rainbow and Universe (saved as Astral).
+MutationConfig.VisualBase = { 0.96, 0.028, 0.008, 0.0028, 0.001, 0.0002 }
 
-MutationConfig.VisualLuckExponent = { 0, 0.0322, 0.1288, 0.2897, 0.515, 0.555 }
+MutationConfig.VisualLuckExponent = { 0, 0.13, 0.24, 0.35, 0.48, 0.6 }
 
-MutationConfig.LuckSoftness = 40
+MutationConfig.LuckSoftness = 4
 
 MutationConfig.ConfirmSellMinSize = "Giant"
 MutationConfig.ConfirmSellMinVisual = "Void"

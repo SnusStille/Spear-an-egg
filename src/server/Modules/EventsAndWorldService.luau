@@ -22,49 +22,65 @@ EventsAndWorldService.EggState = {
 	players = {},
 }
 
-local function updateLeaderboards()
+-- The shipped boards have ten fixed Frame rows. They rank this server
+-- only, including a player's exact rank even outside the first ten rows.
+local boards = {
+	{ name = "TopMoney", key = "Money", field = "Money", fmt = function(v) return "$" .. NumberFormat.Abbreviate(v) end },
+	{ name = "MostCaught", key = "Caught", field = "TotalHatches", fmt = NumberFormat.Abbreviate },
+	{ name = "TimePlayed", key = "Time", field = "PlaytimeSeconds", fmt = function(v)
+		return if v < 60 then tostring(v) .. "s" else tostring(math.floor(v / 60)) .. "m"
+	end },
+	{ name = "LuckiestCatch", key = "Luck", field = "BestLuck", fmt = function(v)
+		return "1 in " .. NumberFormat.Abbreviate(math.max(1, math.floor(v + 0.5)))
+	end },
+	{ name = "TopSupporters", key = "Support", field = "TotalRobuxSpent", fmt = tostring },
+}
+
+function EventsAndWorldService.UpdateLeaderboards(leaving)
 	local map = Workspace:FindFirstChild("Map")
 	local lobby = map and map:FindFirstChild("Lobby")
 	local lbs = lobby and lobby:FindFirstChild("Leaderboards")
 	if not lbs then return end
 	local players = Players:GetPlayers()
-	local configs = {
-		{ name = "TopMoney", getter = function(p, d) return d.Money or 0 end, fmt = function(v) return "$" .. NumberFormat.Abbreviate(v) end },
-		{ name = "MostCaught", getter = function(p, d) return d.TotalHatches or 0 end, fmt = function(v) return NumberFormat.Abbreviate(v) end },
-		{ name = "TimePlayed", getter = function(p, d) return d.PlaytimeSeconds or 0 end, fmt = function(v) return tostring(math.floor(v / 60)) .. "m" end },
-		{ name = "LuckiestCatch", getter = function(p, d) return d.BestLuck or 1 end, fmt = function(v) return "1 in " .. NumberFormat.Abbreviate(v) end },
-		{ name = "TopSupporters", getter = function(p, d) return d.TotalRobuxSpent or 0 end, fmt = function(v) return tostring(v) end },
-	}
-	for _, cfg in ipairs(configs) do
+	for _, cfg in ipairs(boards) do
 		local board = lbs:FindFirstChild(cfg.name)
 		local screen = board and board:FindFirstChild("Screen")
 		local gui = screen and screen:FindFirstChild("BoardGui")
-		local list = gui and gui:FindFirstChildWhichIsA("ScrollingFrame", true)
-		if list then
-			local rows = {}
-			for _, p in ipairs(players) do
-				local d = DataService.Get(p)
-				if d then
-					table.insert(rows, { name = p.DisplayName or p.Name, value = cfg.getter(p, d) })
-				end
+		local panel = gui and gui:FindFirstChild("Panel")
+		local list = panel and panel:FindFirstChild("List")
+		if not list then continue end
+		local rows = {}
+		local prefix = "LB_" .. cfg.key
+		for _, player in ipairs(players) do
+			local data = DataService.Get(player)
+			if not data or player == leaving or not player:GetAttribute("DataLoaded") then continue end
+			local score = tonumber(data[cfg.field]) or 0
+			if (cfg.key == "Support" and score <= 0) or (cfg.key == "Luck" and data.TotalHatches == 0) then
+				player:SetAttribute(prefix .. "Rank", nil)
+				player:SetAttribute(prefix .. "Value", nil)
+				continue
 			end
-			table.sort(rows, function(a, b) return a.value > b.value end)
-			local idx = 0
-			for _, child in ipairs(list:GetChildren()) do
-				if child:IsA("GuiObject") and child.Name ~= "UIListLayout" then
-					idx += 1
-					local entry = rows[idx]
-					if entry then
-						local nameLbl = child:FindFirstChild("Name", true)
-						local valLbl = child:FindFirstChild("Value", true)
-						if nameLbl and nameLbl:IsA("TextLabel") then nameLbl.Text = entry.name end
-						if valLbl and valLbl:IsA("TextLabel") then valLbl.Text = cfg.fmt(entry.value) end
-					end
-				end
-			end
+			table.insert(rows, { player = player, score = score, value = cfg.fmt(score) })
+		end
+		table.sort(rows, function(a, b)
+			if a.score == b.score then return a.player.UserId < b.player.UserId end
+			return a.score > b.score
+		end)
+		for index, entry in ipairs(rows) do
+			entry.player:SetAttribute(prefix .. "Rank", index)
+			entry.player:SetAttribute(prefix .. "Value", entry.value)
+		end
+		for i = 1, 10 do
+			local row = list:FindFirstChild("Row" .. i)
+			if not row then continue end
+			local entry = rows[i]
+			row.Visible = entry ~= nil
+			row.PlayerName.Text = if entry then entry.player.DisplayName else ""
+			row.Sub.Text = if entry then "@" .. entry.player.Name else ""
+			row.Value.Text = if entry then entry.value else ""
+			row.Avatar.Image = if entry then ("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150"):format(entry.player.UserId) else ""
 		end
 	end
-	ReplicatedStorage:SetAttribute("LeaderboardNextUpdate", os.time() + 60)
 end
 
 local eggSequence = 0
@@ -145,8 +161,8 @@ function EventsAndWorldService.Init()
 	ReplicatedStorage:SetAttribute("CreatureGiftEnabled", true)
 	ReplicatedStorage:SetAttribute("AstralAutoGate", true)
 	ReplicatedStorage:SetAttribute("SnowGate", true)
-	ReplicatedStorage:SetAttribute("LeaderboardCycle", 60)
-	ReplicatedStorage:SetAttribute("LeaderboardNextUpdate", os.time() + 60)
+	ReplicatedStorage:SetAttribute("LeaderboardCycle", 15)
+	ReplicatedStorage:SetAttribute("LeaderboardNextUpdate", os.time() + 15)
 
 	local giantEggJoin = Remotes:FindFirstChild("GiantEggJoin")
 	local giantEggAct = Remotes:FindFirstChild("GiantEggAct")
@@ -297,10 +313,15 @@ function EventsAndWorldService.Init()
 		end
 	end
 
+	Players.PlayerRemoving:Connect(function(player)
+		EventsAndWorldService.UpdateLeaderboards(player)
+	end)
 	task.spawn(function()
 		while true do
-			updateLeaderboards()
-			task.wait(60)
+			local nextAt = os.time() + 15
+			ReplicatedStorage:SetAttribute("LeaderboardNextUpdate", nextAt)
+			EventsAndWorldService.UpdateLeaderboards()
+			task.wait(15)
 		end
 	end)
 end

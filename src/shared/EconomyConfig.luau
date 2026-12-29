@@ -52,7 +52,7 @@ EconomyConfig.Machine = {
 	OldOf = oldOf,
 	Interval = 0.78,
 
-	ThrowInterval = if workspace:GetAttribute("Dimension") == "Corruption" then 0.4 else 0.5,
+	ThrowInterval = if workspace:GetAttribute("Dimension") == "Corruption" then 0.4 else 0.78,
 	RewardInterval = 0.6,
 	XPBase = 1,
 	XPGrowth = 1.6,
@@ -91,8 +91,8 @@ local function oldCost(limit: number)
 end
 
 EconomyConfig.MachineCostV2 = {
-	25, 600, 8000, 220000, 3000000, 30000000, 400000000, 8000000000, 170000000000,
-	220000000000000, 6e18, 2.2e22, 7e24, 6.500001e27, 3e31, 6e34, 1.8e35, 2.5e35,
+	25, 1_200, 16_000, 350_000, 4_500_000, 50_000_000, 600_000_000, 14_000_000_000, 300_000_000_000,
+	3.3e14, 8e18, 3e22, 9e24, 8e27, 4e31, 8e34, 2.4e35, 4e35,
 }
 
 EconomyConfig.MachineXPV2 = {

@@ -8,6 +8,7 @@ local HttpService = game:GetService("HttpService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local NumberFormat = require(Shared:WaitForChild("NumberFormat"))
+local PowerConfig = require(Shared:WaitForChild("PowerConfig"))
 local EconomyConfig = require(Shared:WaitForChild("EconomyConfig"))
 local PetConfig = require(Shared:WaitForChild("PetConfig"))
 local MutationConfig = require(Shared:WaitForChild("MutationConfig"))
@@ -319,7 +320,7 @@ function DataService.SyncAttributes(player)
 		end
 	end
 	local machineLvl = math.max(0, math.floor(tonumber(data.MachineLevel) or 0))
-	local perHit = if machineLvl >= 1 then EconomyConfig.MachineXP(machineLvl) else 1
+	local perHit = if PowerConfig.DirectPower then PowerConfig.PerHitAt(machineLvl) else EconomyConfig.MachineXP(math.max(machineLvl, 1))
 	local dailyClaimable = data.DailyClaimed < DailyRewardConfig.LastDay() and os.time() >= (tonumber(data.DailyNextAt) or 0)
 
 	player:SetAttribute("Money", data.Money)

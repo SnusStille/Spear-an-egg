@@ -5,6 +5,7 @@ local NumberFormat = require(game:GetService("ReplicatedStorage"):WaitForChild("
 local LocalPlayer = Players.LocalPlayer
 
 local byName = {
+	TopSupporters = { { key = "Support", gui = "BoardGui", banner = "BannerGui" } },
 	TopMoney = { { key = "Money", gui = "BoardGui", banner = "BannerGui" } },
 	TopEssence = { { key = "Essence", gui = "BoardGui", banner = "BannerGui" } },
 	MostCaught = { { key = "Caught", gui = "BoardGui", banner = "BannerGui" } },
@@ -128,14 +129,15 @@ while true do
 		leaderboardCycle2 = 60
 	end
 	local now = workspace:GetServerTimeNow()
-	local timeLeft = math.max(0, math.ceil((math.floor(now / leaderboardCycle2) + 1) * leaderboardCycle2 - now))
+	local nextAt = game:GetService("ReplicatedStorage"):GetAttribute("LeaderboardNextUpdate")
+	local timeLeft = math.max(0, math.ceil((nextAt or now + leaderboardCycle2) - now))
 	local v
 	if leaderboardCycle2 % 60 == 0 then
 		v = leaderboardCycle2 == 60 and "minute" or leaderboardCycle2 // 60 .. " minutes"
 	else
 		v = leaderboardCycle2 .. " seconds"
 	end
-	local text = string.format("Updates every %s  •  Next update in %d:%02d", v, timeLeft // 60, timeLeft % 60)
+	local text = string.format("This server  •  Every %s  •  %d:%02d", v, timeLeft // 60, timeLeft % 60)
 	local instance = folder()
 
 	if instance then

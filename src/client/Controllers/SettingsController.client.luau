@@ -371,6 +371,29 @@ UIKit.Close(object3, {
 	onClick = function() fn() end,
 })
 
+-- The staff shortcut lives in Settings and is only mounted when the
+-- authorized panel has finished loading. F8 remains available on desktop.
+task.spawn(function()
+	local panel = script.Parent:WaitForChild("LiveEventAdminPanel", 30)
+	if not panel then return end
+	local function mount(event)
+		if event.Name ~= "OpenAdmin" or not event:IsA("BindableEvent") then return end
+		if object3:FindFirstChild("StaffMenu") then return end
+		UIKit.Button(object3, {
+			name = "StaffMenu", text = "Admin", textSize = 19, colors = UIKit.C.Grey,
+			size = UDim2.fromOffset(106, 40), anchor = Vector2.new(1, 0.5),
+			position = UDim2.new(1, -86, 0, 34), z = 8,
+			onClick = function()
+				fn()
+				event:Fire()
+			end,
+		})
+	end
+	panel.ChildAdded:Connect(mount)
+	local event = panel:FindFirstChild("OpenAdmin")
+	if event then mount(event) end
+end)
+
 local object7 = uiKitNew("Frame", {
 	Name = "Outline",
 	Position = UDim2.fromOffset(2, 2),
@@ -812,9 +835,7 @@ end)
 local settingsApi = Instance.new("BindableFunction")
 settingsApi.Name = "SettingsApi"
 function settingsApi.OnInvoke(kind: string)
-	if kind == "Open" then
-		open()
-	elseif kind == "Close" or debounce2 then
+	if kind == "Close" or (kind ~= "Open" and debounce2) then
 		fn()
 	else
 		open()

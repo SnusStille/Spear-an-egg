@@ -4,6 +4,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 Dates/releases below are repository events, not necessarily public
 game launches.
 
+## TEST 08 · Private test build based on TEST 07
+
+- Hide both rotating potion offers and the Starter Pack HUD tile. Open staff tools from Settings or F8. Give prinsenEmil the Admin role.
+- Reuse the Hunter Guild prompt, populate five current-server leaderboards, and show one upcoming update notice.
+- Align species rolls with the odds tables, reduce colour and size mutations, slow training, and adjust machine prices. Existing inventories are retained.
+- Repair the training bubble contract and reject expired claims. Count confirmed developer product amounts once per receipt.
+- Add an isolated Studio camera stage and a separate animated trailer. See [TEST 08](docs/TEST-08.md).
+
 ## TEST 06 · Private test build
 
 - Profile schema 3 restores preferences, validates destination selection

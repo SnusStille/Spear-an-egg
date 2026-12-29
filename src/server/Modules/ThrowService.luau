@@ -33,47 +33,24 @@ ThrowService.OnHatchComplete = {}
 
 local rng = Random.new()
 
-local rarityWeights = {
-	Common = 52,
-	Rare = 26,
-	Epic = 13,
-	Legendary = 6,
-	Mythic = 2.4,
-	Secret = 0.45,
-	Divine = 0.12,
-	Cosmic = 0.03,
-}
-
-local function rollPetForWorld(worldId, luck)
-	local pets = PetConfig.GetWorldPets(worldId)
-	if #pets == 0 then
-		pets = PetConfig.GetWorldPets("Meadow")
-	end
-	local weights = {}
-	local total = 0
-	for i, pet in ipairs(pets) do
-		local tier = pet.Tier or pet.Rarity or "Common"
-		local baseW = rarityWeights[tier] or 10
-		local mult = if tier == "Common" then 1 else math.max(1, math.log(math.max(1, luck) + 1) * 1.4)
-		local w = baseW * mult
-		weights[i] = w
-		total += w
-	end
-	local r = rng:NextNumber() * total
-	local chosen = pets[1]
-	for i, w in ipairs(weights) do
-		r -= w
-		if r <= 0 then
-			chosen = pets[i]
-			break
+-- Draw from the same world distribution shown by HuntUI3. The server
+-- determines the world, luck and Void entitlement before rolling any egg.
+local function rollPetForWorld(pets, chances)
+	local r = rng:NextNumber()
+	local last
+	for _, pet in ipairs(pets) do
+		local probability = chances[pet.Id] or 0
+		if probability > 0 then
+			last = pet
+			r -= probability
+			if r < 0 then break end
 		end
 	end
-	local oneIn = 1 / math.max(0.0001, (weights[table.find(pets, chosen) or 1] or 1) / math.max(0.0001, total))
-	return chosen, oneIn
+	return last, 1 / chances[last.Id]
 end
 
-local function buildOption(player, data, worldId, luck)
-	local petCfg, oneIn = rollPetForWorld(worldId, luck)
+local function buildOption(data, worldId, luck, pets, chances)
+	local petCfg, oneIn = rollPetForWorld(pets, chances)
 	local sizeId, visualId, stages = MutationConfig.Roll(rng, luck)
 	local sizeInfo = MutationConfig.GetSize(sizeId)
 	local incomeMult = MutationConfig.Multiplier(sizeId, visualId)
@@ -85,11 +62,7 @@ local function buildOption(player, data, worldId, luck)
 	local visualOneIn = 1 / math.max(0.0001, visualChances[visualId] or 1)
 	local comboOneIn = sizeOneIn * visualOneIn
 	local isNew = data.DiscoveredPets[petCfg.Id] ~= true
-	local rating = oneIn
-	if RarityRatingConfig and RarityRatingConfig.Of then
-		local ok, val = pcall(RarityRatingConfig.Of, petCfg.Id, sizeId, visualId, luck)
-		if ok and type(val) == "number" then rating = val end
-	end
+	local rating = RarityRatingConfig.RatingOf(petCfg.Id) or oneIn
 	local tier = petCfg.Tier or petCfg.Rarity or "Common"
 	return {
 		HatchId = HttpService:GenerateGUID(false),
@@ -100,7 +73,7 @@ local function buildOption(player, data, worldId, luck)
 		Rarity = petCfg.Rarity or "Common",
 		Tier = tier,
 		OneIn = oneIn,
-		BaseOneIn = oneIn,
+		BaseOneIn = rating,
 		Rating = rating,
 		IsNew = isNew,
 		Cinematic = HatchConfig.UsesCinematic(tier),
@@ -465,12 +438,16 @@ function ThrowService.Init()
 			end
 			local rollLuck = baseLuck * (1 + (resolved.bonus or 0) * 0.5)
 
+			local rollWorld = if usedVoid then RarityRatingConfig.VoidWorld(worldId) else worldId
+			local pets = PetConfig.GetWorldPets(rollWorld)
+			local chances = if usedVoid then RarityRatingConfig.VoidChances(rollWorld, rollLuck)
+				else RarityRatingConfig.Chances(rollWorld, rollLuck)
 			local options = {}
 			local eggs = {}
 			local bestIndex = 1
 			local bestScore = -1
 			for i = 1, 7 do
-				local opt = buildOption(player, data, worldId, rollLuck)
+				local opt = buildOption(data, rollWorld, rollLuck, pets, chances)
 				options[i] = opt
 				eggs[i] = {
 					look = opt.Mutation.Visual,
@@ -526,7 +503,8 @@ function ThrowService.Init()
 				Perfect = isPerfect,
 				Luck = baseLuck,
 				RollLuck = rollLuck,
-				WorldLuck = 100,
+				WorldLuck = RarityRatingConfig.WorldLuckOf(rollWorld),
+				Void = usedVoid,
 				ZoneId = worldId,
 				TargetMode = resolved.mode,
 				Start = startPos,

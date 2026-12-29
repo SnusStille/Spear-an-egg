@@ -7,7 +7,7 @@ local TweenService = game:GetService("TweenService")
 
 local LocalPlayer = Players.LocalPlayer
 local LiveEventConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LiveEventConfig"))
-if not LiveEventConfig.AdminUserIds[LocalPlayer.UserId] then return end
+if not LiveEventConfig.CanOpenAdmin(LocalPlayer) then return end
 local LiveEventAdmin = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("LiveEventAdmin", 30)
 if not LiveEventAdmin then return end
 local success, result = pcall(function()
@@ -232,162 +232,6 @@ local screenGui = new("ScreenGui", {
 	IgnoreGuiInset = true,
 	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 }, LocalPlayer:WaitForChild("PlayerGui"))
-local textButton = new("TextButton", {
-	Name = "Toggle", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0, 150), Size = UDim2.fromOffset(64, 26), Text = "ADMIN",
-	Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = fromRGB(255, 230, 150), BackgroundColor3 = fromRGB(40, 20, 70), BackgroundTransparency = 0.2,
-}, screenGui)
-
-new("UICorner", { CornerRadius = UDim.new(0, 8) }, textButton)
-
-task.spawn(function()
-	local success, result = pcall(function()
-		return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MenuMotion"))
-	end)
-	while success and textButton.Parent do
-		local visible = not result.AnyOpen()
-		if textButton.Visible ~= visible then textButton.Visible = visible end
-		task.wait(0.15)
-	end
-end)
-
-task.spawn(function()
-	task.wait()
-	local mainHUD = LocalPlayer.PlayerGui:WaitForChild("MainHUD", 20)
-	local leftRail = mainHUD and mainHUD:WaitForChild("LeftRail", 10)
-	local shop = leftRail and leftRail:WaitForChild("Shop", 10)
-	local shopButton = shop and shop:WaitForChild("Button", 10)
-	if not shopButton then return end
-	local buttonClone = shopButton:Clone()
-	for _, luaSourceContainer in buttonClone:GetDescendants() do
-		if luaSourceContainer:IsA("LuaSourceContainer") then luaSourceContainer:Destroy() end
-	end
-	local adminLook = Instance.new("Frame")
-	adminLook.Name = "AdminLook"
-	adminLook.BackgroundTransparency = 1
-	adminLook.Size = UDim2.fromScale(1, 1)
-	adminLook.Active = false
-	for _, uiScale in buttonClone:GetChildren() do
-		if uiScale:IsA("UIScale") then
-			uiScale:Destroy()
-		else
-			uiScale.Parent = adminLook
-		end
-	end
-	buttonClone:Destroy()
-	local body = adminLook:FindFirstChild("Body")
-	local shopBasketIcon = body and body:FindFirstChild("ShopBasketIcon")
-	if shopBasketIcon then shopBasketIcon:Destroy() end
-	if body then
-		new("ImageLabel", {
-			Name = "AdminIcon", BackgroundTransparency = 1, Image = HudAssets.Icons.SettingsGear, ScaleType = Enum.ScaleType.Fit, AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromScale(0.6, 0.6), ZIndex = 6,
-		}, body)
-	end
-	local function grad(instance, p, p2)
-		local uiGradient = instance and instance:FindFirstChildOfClass("UIGradient")
-		if uiGradient then uiGradient.Color = ColorSequence.new(p, p2) end
-	end
-	local face = body and body:FindFirstChild("Face")
-	local lip = body and body:FindFirstChild("Lip")
-	local result = fromRGB(196, 140, 255)
-	local result6 = fromRGB(104, 40, 196)
-	local uiGradient = face and face:FindFirstChildOfClass("UIGradient")
-	if uiGradient then uiGradient.Color = ColorSequence.new(result, result6) end
-
-	local result7 = fromRGB(82, 24, 150)
-	local result8 = fromRGB(58, 14, 112)
-	local lipUiGradient = lip and lip:FindFirstChildOfClass("UIGradient")
-	if lipUiGradient then lipUiGradient.Color = ColorSequence.new(result7, result8) end
-
-	if face then
-		local innerRim = face:FindFirstChild("InnerRim")
-		if innerRim then innerRim.Color = fromRGB(222, 196, 255) end
-		local texture = face:FindFirstChild("Texture")
-		local streak = texture and texture:FindFirstChild("Streak")
-		if streak then streak.BackgroundColor3 = fromRGB(222, 196, 255) end
-		local reflect = face:FindFirstChild("Reflect")
-		if reflect then reflect.BackgroundColor3 = fromRGB(222, 196, 255) end
-	end
-	for _, childName in { "Label", "LabelShadow" } do
-		local child = body and body:FindFirstChild(childName)
-		local hasInnerRing = face and face:FindFirstChild("InnerRing") ~= nil
-		if hasInnerRing and face and childName == "Label" then
-			face.BackgroundColor3 = fromRGB(124, 58, 214)
-			face.BackgroundTransparency = 0.1
-		end
-		if child then
-			child.Text = "Admin"
-			if not hasInnerRing then
-				child.Position = UDim2.new(0, 10, 0, child.Position.Y.Offset)
-				child.Size = UDim2.new(1, -20, 0, child.Size.Y.Offset)
-				child.TextXAlignment = Enum.TextXAlignment.Center
-			end
-		end
-	end
-	local band = face and face:FindFirstChild("Shine") and face.Shine:FindFirstChild("Band")
-	local uiScale = leftRail:FindFirstChildOfClass("UIScale")
-	local size = shop.Size
-	local function apply()
-		local scale = uiScale and uiScale.Scale or 1
-		local v = scale * 0.8
-		local xOffset, yOffset = size.X.Offset * v, size.Y.Offset * v
-		textButton.Size = UDim2.fromOffset(xOffset, yOffset)
-		local offset = shop.AbsolutePosition + shop.AbsoluteSize / 2 - screenGui.AbsolutePosition
-		local x = offset.X + size.X.Offset * scale / 2 + 8 * scale
-		textButton.AnchorPoint = Vector2.new(0, 0.5)
-		textButton.Position = UDim2.fromOffset(math.floor(x + 0.5), math.floor(offset.Y + 0.5))
-	end
-	apply()
-	if uiScale then uiScale:GetPropertyChangedSignal("Scale"):Connect(apply) end
-	local lastOffset = Vector2.zero
-	local renderSteppedConnection
-	renderSteppedConnection = RunService.RenderStepped:Connect(function()
-		if not textButton.Parent or not shop.Parent then
-			renderSteppedConnection:Disconnect()
-			return
-		end
-		local offset = shop.AbsolutePosition + shop.AbsoluteSize / 2 - screenGui.AbsolutePosition
-		if (offset - lastOffset).Magnitude > 0.5 then
-			lastOffset = offset
-			apply()
-		end
-	end)
-	textButton.Text = ""
-	textButton.BackgroundTransparency = 1
-	local uiCorner = textButton:FindFirstChildOfClass("UICorner")
-	if uiCorner then uiCorner:Destroy() end
-	local uiScale2 = Instance.new("UIScale")
-	uiScale2.Scale = 0.8
-	uiScale2.Parent = adminLook
-	adminLook.AnchorPoint = Vector2.new(0.5, 0.5)
-	adminLook.Position = UDim2.fromScale(0.5, 0.5)
-	adminLook.Size = UDim2.fromScale(1.25, 1.25)
-	adminLook.Parent = textButton
-	local function inner2()
-		uiScale2.Scale = 0.8 * (uiScale and uiScale.Scale or 1)
-		adminLook.Size = UDim2.fromOffset(size.X.Offset, size.Y.Offset)
-	end
-	uiScale2.Scale = 0.8 * (uiScale and uiScale.Scale or 1)
-	adminLook.Size = UDim2.fromOffset(size.X.Offset, size.Y.Offset)
-	if uiScale then uiScale:GetPropertyChangedSignal("Scale"):Connect(inner2) end
-	local uiScale3 = Instance.new("UIScale")
-	uiScale3.Parent = textButton
-	textButton.MouseButton1Down:Connect(function() uiScale3.Scale = 0.94 end)
-	textButton.MouseButton1Up:Connect(function() uiScale3.Scale = 1 end)
-	textButton.MouseLeave:Connect(function() uiScale3.Scale = 1 end)
-	if band then
-		task.spawn(function()
-			while textButton.Parent do
-				band.Position = UDim2.fromScale(-0.6, 0)
-				TweenService:Create(band, TweenInfo.new(0.9, Enum.EasingStyle.Quad), {
-					Position = UDim2.fromScale(1.4, 0),
-				}):Play()
-				task.wait(4)
-			end
-		end)
-	end
-end)
-
 local frame = new("Frame", {
 	Name = "Window", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(900, 676),
 	BackgroundColor3 = backgroundColor, Visible = false,
@@ -3452,15 +3296,6 @@ do
 		textLabel7.Text, textLabel7.TextColor3 = textColors[1] .. text2, textColors[2]
 	end)
 end
-task.spawn(function()
-	local adminEventPanel = LocalPlayer.PlayerGui:WaitForChild("AdminEventPanel", 60)
-	local adminEventToggle = adminEventPanel and adminEventPanel:WaitForChild("AdminEventToggle", 20)
-	if not adminEventToggle then return end
-	adminEventToggle.Visible = false
-	adminEventToggle:GetPropertyChangedSignal("Visible"):Connect(function()
-		if adminEventToggle.Visible then adminEventToggle.Visible = false end
-	end)
-end)
 
 do
 	local frame9 = page("Egg Hunt", "🥚")
@@ -5382,11 +5217,6 @@ do
 					local user = selectUser(tostring(item.UserId))
 					if user.ok then
 						fn("Moderation")
-					elseif user.ok then
-						local text2 = (user.queued and "⏳ " or "✓ ") .. "Look up: " .. tostring(user.result or "Done")
-						local textColor = if user.queued then result4 else textColor3
-						textLabel3.Text = text2
-						textLabel3.TextColor3 = textColor or result3
 					else
 						local text2 = "✗ " .. "Look up: " .. tostring(user.reason or "Failed")
 						textLabel3.Text = text2
@@ -6838,7 +6668,7 @@ do
 			},
 			{ "☄", "Raid control", "raid boss celestial admin event", openRaidControl },
 			{ "🐣", "World Egg Hunt", "egg hunt hide eggs worlds", function() fn("Egg Hunt") end },
-			{ "🕺", "Disco party", "disco party music dance giant stille fyo", function() fn("Disco") end },
+			{ "🕺", "Disco party", "disco party music dance giant stille", function() fn("Disco") end },
 			{
 				"💃",
 				"Make somebody dance",
@@ -7146,7 +6976,12 @@ do
 			if currentKind and functions[currentKind] then task.spawn(functions[currentKind]) end
 		end
 	end
-	textButton.Activated:Connect(flip)
+	local launch = Instance.new("BindableEvent")
+	launch.Name = "OpenAdmin"
+	launch.Event:Connect(function()
+		if not frame.Visible then flip() end
+	end)
+	launch.Parent = script
 	textButton2.Activated:Connect(flip)
 end
 do

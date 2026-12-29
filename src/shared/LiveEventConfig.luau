@@ -14,6 +14,17 @@ LiveEventConfig.AdminUserIds = setmetatable({}, {
 	end,
 })
 
+-- ServerMain sets the staff badge before loading the profile. Wait for
+-- replication on a cold join. The server independently checks every action.
+function LiveEventConfig.CanOpenAdmin(player)
+	if OwnerConfig.IsOwnerUserId(player.UserId) then return true end
+	while player:GetAttribute("DataLoaded") ~= true and not player:GetAttribute("StilleRole") do
+		player:GetAttributeChangedSignal("DataLoaded"):Wait()
+	end
+	local role = player:GetAttribute("StilleRole")
+	return role == "Owner" or role == "Admin"
+end
+
 LiveEventConfig.Caps = { Luck = 14000, Money = 4, XP = 4 }
 LiveEventConfig.MaxBoostMinutes = 240
 LiveEventConfig.MaxEventMinutes = 360

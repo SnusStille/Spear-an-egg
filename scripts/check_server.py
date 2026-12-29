@@ -67,6 +67,7 @@ local services={Workspace=workspace,HttpService={GenerateGUID=function() return 
 function game:GetService(k) return services[k] end
 function game:BindToClose(f) self.close=f end
 local mods={
+ PowerConfig={DirectPower=true,PerHitAt=function() return 1 end},
  PlotConfig={ReleasedMax=function() return 6 end},
  ZoneConfig={Zones={{Id="Meadow"},{Id="Forest"},{Id="Future"}}},
  PetConfig={WorldHasRealPets=function(id) return id~="Future" end},
@@ -77,7 +78,7 @@ local mods={
 local function require(k) return mods[k] or {} end
 local factories={}
 """
-for name in 'ThrowConfig ThrowMath ThrowTargeting NumberFormat SpearCatalog TitleConfig DailyRewardConfig QuestConfig HunterGuildConfig FeedbackConfig OwnerConfig ShopBindings RobuxShopConfig LuckySpinConfig VoidSpearConfig OfflineIncomeConfig TrainingBubbleConfig VipConfig ProductCatalog OwnerAuth LiveEventConfig FeedbackService AchievementService DataService ShopService AdminRewards ProgressionService AdminService PlotService ThrowService EventsAndWorldService'.split():
+for name in 'ThrowConfig ThrowMath ThrowTargeting NumberFormat SpearCatalog TitleConfig DailyRewardConfig QuestConfig HunterGuildConfig FeedbackConfig OwnerConfig ShopBindings RobuxShopConfig LuckySpinConfig VoidSpearConfig OfflineIncomeConfig TrainingBubbleConfig VipConfig ProductCatalog OwnerAuth LiveEventConfig FeedbackService AchievementService DataService ShopService AdminRewards ProgressionService AdminService PlotService TrainingService ThrowService EventsAndWorldService'.split():
  path=next(src.glob('**/'+name+'.luau'))
  p+='factories.'+name+'=function()\n'+path.read_text()+'\nend\n'
  if name=="ShopBindings":
@@ -144,8 +145,8 @@ local function check(name,good)
  print(if good then "PASS" else "FAIL",name)
  if not good then fails+=1 end
 end
-local function receipt(id,key)
- return market.ProcessReceipt({PlayerId=101,ProductId=id,PurchaseId=key})
+local function receipt(id,key,spent)
+ return market.ProcessReceipt({PlayerId=101,ProductId=id,PurchaseId=key,CurrencySpent=spent})
 end
 local function reset() ids={} boot("A") end
 reset()
@@ -225,9 +226,10 @@ check("reject invalid stored data",plr.kicked and P.writes==0)
 reset() d=D.Load(plr)
 check("unknown product",receipt(-1,"unknown")=="pending")
 local bubble=mods.ProductCatalog.Get("TrainX50").Id
-check("duplicate receipt memory",receipt(bubble,"a")=="granted" and receipt(bubble,"a")=="granted" and d.TrainBubbleCredit==1)
+check("duplicate receipt memory",receipt(bubble,"a",19)=="granted" and receipt(bubble,"a",19)=="granted" and d.TrainBubbleCredit==1)
 now+=95 boot("B") d=D.Load(plr)
 check("duplicate receipt after reload",receipt(bubble,"a")=="granted" and d.TrainBubbleCredit==1)
+check("confirmed support counted once across reconnect",d.TotalRobuxSpent==19)
 P.failWrite=true
 check("failed receipt save returns pending",receipt(bubble,"b")=="pending")
 check("retry during outage returns pending",receipt(bubble,"b")=="pending")
@@ -279,7 +281,39 @@ factories.FeedbackService().Init()
 for _,key in {"LiveEventAdmin","OwnerAdmin","RealmLaunchAdmin","FeedbackAdmin"} do
  check("non-admin denied "..key,remote[key].OnServerInvoke(plr,"state").reason=="Not authorized")
 end
+local emil={UserId=assert(next(mods.OwnerAuth.ADMIN_USER_IDS)),Name="prinsenEmil"}
+check("one explicit administrator",next(mods.OwnerAuth.ADMIN_USER_IDS,emil.UserId)==nil)
+check("Emil has admin only",mods.OwnerAuth.IsAdmin(emil) and not mods.OwnerAuth.IsOwner(emil))
+check("admin panel open for Emil",remote.LiveEventAdmin.OnServerInvoke(emil,"servers").ok)
+check("name cannot grant admin",not mods.OwnerAuth.IsAdmin({UserId=2,Name="prinsenEmil"}))
 check("admin status",remote.LiveEventAdmin.OnServerInvoke({UserId=mods.OwnerConfig.OWNER_USER_ID},"servers").ok)
+do
+ local reply,kind
+ remote.TrainingBubble={IsA=function(_,t) return t=="RemoteEvent" end,OnServerEvent=signal(),
+  FireClient=function(_,p,k,payload) assert(p==plr) kind,reply=k,payload end}
+ local train=factories.TrainingService()
+ train.Init()
+ local function bubble(expires)
+  train.Bubbles[plr]={id="bubble",mult=3,duration=15,tier="X3",expires=expires}
+ end
+ local event=remote.TrainingBubble.OnServerEvent
+ plr.IsTraining=true
+ bubble(now-1)
+ event.fire(plr,"claim","bubble")
+ check("expired training boost",not train.ActiveMult[plr] and kind=="rejected")
+ bubble(now+3)
+ event.fire(plr,"claim","other")
+ check("wrong training id ignored",not train.ActiveMult[plr])
+ event.fire(plr,"claim","bubble")
+ check("timed training payload",kind=="claimed" and reply.Id=="bubble" and reply.Mult==3 and reply.Duration==15 and reply.Tier=="X3")
+ local first=train.ActiveMult[plr]
+ event.fire(plr,"claim","bubble")
+ check("training replay refused",first.mult==3 and train.ActiveMult[plr]==first)
+ plr.IsTraining=false
+ bubble(now+3)
+ event.fire(plr,"claim","bubble")
+ check("no training boost after leaving",kind=="rejected" and train.ActiveMult[plr]==first)
+end
 local claim=remote.ThrowSlot.OnServerInvoke
 local a=claim(plr,"Claim",0)
 local b=claim({UserId=102},"Claim",0)

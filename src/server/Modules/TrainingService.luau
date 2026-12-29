@@ -153,10 +153,16 @@ function TrainingService.Init()
 		bubbleRemote.OnServerEvent:Connect(function(player, action, bubbleId)
 			local b = TrainingService.Bubbles[player]
 			if not b or b.id ~= bubbleId then return end
-			if action == "claim" then
+			-- SECURITY: an expired or paid bubble cannot be used for a free boost.
+			if os.clock() > b.expires or player:GetAttribute("IsTraining") ~= true then
+				TrainingService.Bubbles[player] = nil
+				bubbleRemote:FireClient(player, "rejected", { Id = b.id })
+				return
+			end
+			if action == "claim" and not b.paid then
 				TrainingService.ActiveMult[player] = { mult = b.mult, untilAt = os.clock() + b.duration }
 				TrainingService.Bubbles[player] = nil
-				bubbleRemote:FireClient(player, "claimed", { id = bubbleId, mult = b.mult, duration = b.duration })
+				bubbleRemote:FireClient(player, "claimed", { Id = b.id, Tier = b.tier, Mult = b.mult, Duration = b.duration })
 			elseif action == "buyPaid" then
 				-- SECURITY: the paid (Rainbow x50) bubble must only be
 				-- granted against a credit issued by ProcessReceipt after
@@ -169,7 +175,7 @@ function TrainingService.Init()
 				pdata.TrainBubbleCredit -= 1
 				TrainingService.ActiveMult[player] = { mult = b.mult, untilAt = os.clock() + b.duration }
 				TrainingService.Bubbles[player] = nil
-				bubbleRemote:FireClient(player, "claimed", { id = bubbleId, mult = b.mult, duration = b.duration })
+				bubbleRemote:FireClient(player, "claimed", { Id = b.id, Tier = b.tier, Mult = b.mult, Duration = b.duration })
 			end
 		end)
 	end
@@ -227,10 +233,11 @@ function TrainingService.Init()
 				bubbleTimer = 0
 				for _, player in ipairs(Players:GetPlayers()) do
 					if player:GetAttribute("IsTraining") == true and TrainingBubbleConfig.Free then
-						local tierInfo = TrainingBubbleConfig.Free[math.random(1, #TrainingBubbleConfig.Free)]
+						local tierInfo = TrainingBubbleConfig.RollFree(math.random())
 						if tierInfo then
 							local id = HttpService:GenerateGUID(false)
 							TrainingService.Bubbles[player] = {
+								expires = os.clock() + TrainingBubbleConfig.Lifetime + TrainingBubbleConfig.ClaimGrace,
 								id = id,
 								tier = tierInfo.Id or "X2",
 								mult = tierInfo.Mult or 2,
@@ -238,10 +245,10 @@ function TrainingService.Init()
 							}
 							if bubbleRemote and bubbleRemote:IsA("RemoteEvent") then
 								bubbleRemote:FireClient(player, "spawn", {
-									id = id,
-									tier = tierInfo.Id or "X2",
-									mult = tierInfo.Mult or 2,
-									duration = tierInfo.Duration or 15,
+									Id = id,
+									Tier = tierInfo.Id,
+									Mult = tierInfo.Mult,
+									Lifetime = TrainingBubbleConfig.Lifetime,
 								})
 							end
 						end

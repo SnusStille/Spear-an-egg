@@ -5,6 +5,14 @@ the migrated codebase, what was fixed, and what remains open. **Do not put
 secrets, keys, or webhook URLs in this repo — ever.** Report suspected
 exploits to Stille privately (info@stilledev.se), not in public issues.
 
+## TEST 08 · Staff and reward changes
+
+- The server-side OwnerAuth list grants prinsenEmil Admin. Staff can run server events, award items to loaded profiles and read filtered feedback. The owner badge and owner-only gear still require the configured owner. Studio trusts local developers, so test production role boundaries on a private server.
+- Settings opens the panel with a local BindableEvent. The replicated badge controls client presentation only. All admin remote handlers still check the caller on the server.
+- Free training bubbles carry server-generated IDs, tier, multiplier and a display lifetime. Claiming requires an unexpired matching bubble during training. A successful claim consumes it and returns the boost duration. Paid training bubbles remain disabled.
+- Top Supporters counts CurrencySpent only in the developer product receipt path with the existing processed-purchase guard. A client cannot submit a score. Rankings cover the current server and reuse the existing profile fields.
+- The recording place is built separately from four cloned pet models. It contains one Studio-only LocalScript, no gameplay remotes and no save or checkout code.
+
 ## Audit method
 
 The original place (1.6M instances, 484 scripts) was parsed read-only with

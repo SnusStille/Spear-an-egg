@@ -527,7 +527,7 @@ return function(data)
 		local difference = v.listW - v.rail
 
 		local yOffset = 14
-		if state.latest then
+		if state.pill then
 			local w = state.pill.w
 			state.pill.f.Position = UDim2.fromOffset(20, yOffset)
 			state.date.l.Position, state.date.l.Size = UDim2.fromOffset(20 + w + 12, yOffset), UDim2.fromOffset(difference - 20 - w - 12 - 14, 26)
@@ -757,7 +757,7 @@ return function(data)
 		)
 		date2.TextWrapped, date2.TextYAlignment, date2.TextTruncate = false, Enum.TextYAlignment.Center, Enum.TextTruncate.AtEnd
 		row.date = { l = date2 }
-		if row.latest then row.pill = pill(head, tostring(window.Latest or "LATEST"), false) end
+		if row.latest and window.Latest ~= "" then row.pill = pill(head, tostring(window.Latest or "LATEST"), false) end
 		row.arrow = box({
 			Name = "Arrow",
 			AnchorPoint = newVector2(0.5, 0.5),
@@ -789,8 +789,15 @@ return function(data)
 		head.SelectionLost:Connect(guard(function()
 			if v then light(false) end
 		end))
+		local hasDetails = (entry.Summary or "") ~= "" or #(entry.Sections or {}) > 0 or #(entry.Codes or {}) > 0
+		if not hasDetails then
+			row.arrow.Visible = false
+			row.open = false
+			head.Selectable = false
+			head.Active = false
+		end
 		head.Activated:Connect(guard(function()
-			if debounce then toggleRow(row) end
+			if hasDetails and debounce then toggleRow(row) end
 		end))
 		if row.open then buildBody(row) end
 		return row

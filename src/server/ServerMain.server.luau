@@ -64,6 +64,7 @@ local function setupPlayer(player)
 	if plot then TrainingService.ApplyMachineModel(plot, data.MachineLevel) end
 	task.defer(function()
 		ProgressionService.PushInitial(player)
+		EventsAndWorldService.UpdateLeaderboards()
 	end)
 	local function onChar(char)
 		task.defer(function()

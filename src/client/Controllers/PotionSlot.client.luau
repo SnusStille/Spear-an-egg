@@ -1,3 +1,8 @@
+-- Keep the standalone rotating 9 Robux offer off the HUD. The shop and
+-- timers for already active boosts are independent of this shortcut.
+local SHOW_POTION_SLOT = false
+if not SHOW_POTION_SLOT then return end
+
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")

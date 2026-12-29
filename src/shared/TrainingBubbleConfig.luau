@@ -109,6 +109,17 @@ TrainingBubbleConfig.Size = 108
 TrainingBubbleConfig.MinSize = 82
 TrainingBubbleConfig.MaxSize = 130
 
+function TrainingBubbleConfig.RollFree(unit)
+	local total = 0
+	for _, tier in ipairs(TrainingBubbleConfig.Free) do total += tier.Chance end
+	local roll = unit * total
+	for _, tier in ipairs(TrainingBubbleConfig.Free) do
+		roll -= tier.Chance
+		if roll < 0 then return tier end
+	end
+	return TrainingBubbleConfig.Free[#TrainingBubbleConfig.Free]
+end
+
 function TrainingBubbleConfig.FreeTier(id: string?)
 	for _, v in ipairs(TrainingBubbleConfig.Free) do
 		if v.Id == id then return v end

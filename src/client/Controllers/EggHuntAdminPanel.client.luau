@@ -5,7 +5,7 @@ local UserInputService = game:GetService("UserInputService")
 local LocalPlayer = Players.LocalPlayer
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local LiveEventConfig = require(Shared:WaitForChild("LiveEventConfig"))
-if not LiveEventConfig.AdminUserIds or not LiveEventConfig.AdminUserIds[LocalPlayer.UserId] then
+if not LiveEventConfig.CanOpenAdmin(LocalPlayer) then
 	return
 end
 

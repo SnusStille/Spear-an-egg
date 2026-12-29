@@ -943,7 +943,7 @@ local function fly(at: Vector2, vector: Vector2, size: number, imageColor: Color
 	end)
 end
 
-local function rewardText(vector: Vector2, xp: number, mult: number, textColor: Color3)
+local function rewardText(vector: Vector2, xp: number, mult: number, textColor: Color3, duration: number?)
 	local hudScale2 = hudScale()
 	local frame = new("Frame", {
 		Name = "BubbleReward",
@@ -963,7 +963,7 @@ local function rewardText(vector: Vector2, xp: number, mult: number, textColor: 
 	local textLabel = new("TextLabel", {
 		Position = UDim2.fromOffset(hudScale2 * 40, 0), Size = UDim2.fromOffset(hudScale2 * 130, hudScale2 * 30), BackgroundTransparency = 1,
 		Font = FredokaOne,
-		Text = "+" .. NumberFormat.Abbreviate(xp), TextSize = hudScale2 * 27, TextColor3 = Color3.fromRGB(255, 226, 120), TextXAlignment = Enum.TextXAlignment.Left,
+		Text = if duration then tostring(duration) .. "s" else "+" .. NumberFormat.Abbreviate(xp), TextSize = hudScale2 * 27, TextColor3 = Color3.fromRGB(255, 226, 120), TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 12,
 	}, frame)
 	new("UIStroke", { Thickness = hudScale2 * 2.6, Color = color }, textLabel)
@@ -1090,7 +1090,8 @@ task.spawn(function()
 					state.at,
 					tonumber(state.payload.XP) or 0,
 					tonumber(state.payload.Mult) or 2,
-					barColors(state.tier)
+					barColors(state.tier),
+					state.payload.Duration
 				)
 			end
 		end
@@ -1129,7 +1130,8 @@ local function claimBubble()
 	}
 	currentState = state
 	statesById[thisValue.id] = state
-	local v = if LocalPlayer:GetAttribute("IsTraining") == true then ctrlEvent("Combo") else nil
+	-- Free bubbles grant a timed multiplier, not an instant XP combo.
+	local v = if thisValue.tier == "Rainbow" then ctrlEvent("Combo") else nil
 	if reduced() then
 		frame.Visible = false
 	else
@@ -1654,7 +1656,7 @@ TrainingBubble.OnClientEvent:Connect(function(kind, payload)
 						local combo = ctrlEvent("Combo")
 						if combo then combo:Fire("reward", state.id, tonumber(payload.XP) or 0) end
 					else
-						rewardText(state.at, tonumber(payload.XP) or 0, tonumber(payload.Mult) or 2, textColor)
+						rewardText(state.at, tonumber(payload.XP) or 0, tonumber(payload.Mult) or 2, textColor, payload.Duration)
 					end
 					deliver(state)
 				else
@@ -1663,7 +1665,8 @@ TrainingBubble.OnClientEvent:Connect(function(kind, payload)
 						v or Vector2.new(absoluteSize.X * 0.36, absoluteSize.Y * 0.42),
 						tonumber(payload.XP) or 0,
 						tonumber(payload.Mult) or 2,
-						textColor
+						textColor,
+						payload.Duration
 					)
 					deliver({
 						id = payload.Id,

@@ -1411,7 +1411,11 @@ local function openMenu(p: string?): boolean
 	end)
 	task.spawn(function()
 		local success, result = pcall(function() return HunterGuild:InvokeServer("State") end)
-		if success then adopt(result) end
+		if success and type(result) == "table" and result.ok then
+			adopt(result)
+		elseif flag then
+			NoticeBanner.Show("HUNTER GUILD", "Couldn't load the contracts. Please reopen the guild.", "warn", 3)
+		end
 		if flag then
 			paint(nil)
 		end
@@ -2078,6 +2082,7 @@ if RunService:IsStudio() then
 end
 
 local currentHunterGuildPrompt
+local promptConnection
 local billboardGui
 local heartbeatConnection
 local function npcModel(): Instance?
@@ -2125,6 +2130,7 @@ local function refreshPrompt()
 	local hunterGuildOn = LocalPlayer:GetAttribute("HunterGuildOn") == true
 
 	if currentHunterGuildPrompt and not currentHunterGuildPrompt:IsDescendantOf(Workspace) then
+		if promptConnection then promptConnection:Disconnect() end
 		currentHunterGuildPrompt = nil
 	end
 	if billboardGui and (not billboardGui.Adornee or not billboardGui.Adornee:IsDescendantOf(Workspace)) then
@@ -2137,8 +2143,11 @@ local function refreshPrompt()
 	end
 	local instance = npcModel()
 	local humanoidRootPart = instance and instance:FindFirstChild("HumanoidRootPart")
-	if hunterGuildOn and humanoidRootPart and not currentHunterGuildPrompt then
-		local hunterGuildPrompt = Instance.new("ProximityPrompt")
+	if humanoidRootPart and not currentHunterGuildPrompt then
+		-- The exported lobby already has a prompt here. A second E prompt
+		-- can win focus while the visible original has no Triggered listener.
+		local hunterGuildPrompt = humanoidRootPart:FindFirstChild("HunterGuildPrompt")
+		if not hunterGuildPrompt then hunterGuildPrompt = Instance.new("ProximityPrompt") end
 		hunterGuildPrompt.Name = "HunterGuildPrompt"
 		hunterGuildPrompt.ActionText = "Hunter Guild"
 		hunterGuildPrompt.ObjectText = "The Ascendant"
@@ -2148,12 +2157,17 @@ local function refreshPrompt()
 		hunterGuildPrompt.MaxActivationDistance = 12
 		hunterGuildPrompt.RequiresLineOfSight = false
 		hunterGuildPrompt.Style = Enum.ProximityPromptStyle.Default
-		hunterGuildPrompt.Triggered:Connect(function() openMenu() end)
+		hunterGuildPrompt.ClickablePrompt = true
+		promptConnection = hunterGuildPrompt.Triggered:Connect(function()
+			if not openMenu("quests") then
+				NoticeBanner.Show("HUNTER GUILD", "Wait for loading or your current throw to finish.", "info", 2)
+			end
+		end)
 		hunterGuildPrompt.Parent = humanoidRootPart
 		currentHunterGuildPrompt = hunterGuildPrompt
 	end
 	if currentHunterGuildPrompt then
-		currentHunterGuildPrompt.Enabled = hunterGuildOn and not sceneBusy()
+		currentHunterGuildPrompt.Enabled = hunterGuildOn and LocalPlayer:GetAttribute("DataLoaded") == true and not sceneBusy()
 	end
 	local head = instance and instance:FindFirstChild("Head")
 	if hunterGuildOn and head and not billboardGui then
@@ -2204,6 +2218,7 @@ task.spawn(function()
 end)
 for _, attributeName in ipairs({
 	"HunterGuildOn",
+	"DataLoaded",
 	"HunterGuildClaimable",
 	"IsThrowing",
 	"InThrowCinematic",

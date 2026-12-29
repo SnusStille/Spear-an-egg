@@ -50,34 +50,9 @@ local function strip(name: string, x: number, xOffset: number)
 				)
 			end
 			instance2.Position = UDim2.new(x, 0, 0.5, -math.floor(v))
-			local starterPack = instance2:FindFirstChild("StarterPack")
-			if starterPack then
-				local sum2 = y / 2 - v + (216 - DESIGN_H / 2) * scale2
-				local v2 = isTouch and sum2 < game:GetService("GuiService").TopbarInset.Height + 2
-
-				local hasLiveEventAdmin = not isTouch
-					and instance.Parent ~= nil
-					and instance.Parent:FindFirstChild("LiveEventAdmin") ~= nil
-				local udim
-				if not isTouch then
-					udim = UDim2.fromOffset(151, if hasLiveEventAdmin then 553 else 357)
-				elseif v2 then
-					udim = UDim2.fromOffset(151, 455)
-				else
-					udim = UDim2.fromOffset(53, 259)
-				end
-				starterPack.Position = udim
-			end
 		end
 	end
-	instance2.ChildAdded:Connect(function(child)
-		if child.Name == "StarterPack" then task.defer(fit) end
-	end)
 	if name == "LeftRail" then
-		game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui").ChildAdded:Connect(function(child)
-			if child.Name == "LiveEventAdmin" then task.defer(fit) end
-		end)
-
 		pcall(function()
 			if not require(Shared:WaitForChild("TouchLayout")).IsTouch() then
 				game:GetService("TextChatService").ChatWindowConfiguration.HeightScale = 0.65
@@ -1671,7 +1646,6 @@ end
 
 local hasShopCart = HudAssets.Icons.ShopCart ~= nil
 local v
-local v2
 local result2, result3, result4, result5
 
 if hasShopCart then
@@ -1716,219 +1690,6 @@ if hasShopCart then
 		local questsApi = questsController and questsController:FindFirstChild("QuestsApi")
 		if questsApi and questsApi:IsA("BindableFunction") then
 			task.spawn(function() questsApi:Invoke("Toggle") end)
-		end
-	end)
-
-	local RunService = game:GetService("RunService")
-	local RobuxShopConfig = require(Shared:WaitForChild("RobuxShopConfig"))
-	local ShopFxAssets = require(Shared:WaitForChild("ShopFxAssets"))
-
-	local options6 = { bg = Color3.fromRGB(10, 10, 22), bgT = 0.2, ring = Color3.new(1, 1, 1), ringT = 0.58 }
-	local refTile3 = refTile(instance2, 53, 259, 86, "StarterPack", "Gift", "Starter Pack", options6, 10)
-	v2 = refTile3
-	local body = refTile3.holder:FindFirstChild("Body", true) or refTile3.holder
-	if refTile3.icon then refTile3.icon.Visible = false end
-
-	local object = new("Frame", {
-		Name = "Bundle",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.4),
-		Size = UDim2.fromOffset(80.83999999999999, 80.83999999999999),
-		BackgroundTransparency = 1,
-		ZIndex = 5,
-	}, body)
-	local function rainbow(limit: number, p: number, value: number?, value2: number?): ColorSequence
-		local colorSequenceKeypoints = {}
-		for i = 0, limit do
-			local time = i / limit
-			table.insert(
-				colorSequenceKeypoints,
-				ColorSequenceKeypoint.new(time, Color3.fromHSV((time + p) % 1, value or 0.62, value2 or 1))
-			)
-		end
-		return ColorSequence.new(colorSequenceKeypoints)
-	end
-	local object2 = new("ImageLabel", {
-		Name = "Halo",
-		BackgroundTransparency = 1,
-		Image = ShopFxAssets.Rays,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(1.08, 1.08),
-		ImageTransparency = 0.45,
-		ZIndex = 5,
-	}, object)
-	local object3 = new("UIGradient", { Color = rainbow(6, 0), Rotation = 0 }, object2)
-
-	local list = {}
-	local function img(image: string, position: UDim2, value: number, rotation: number, zIndex: number)
-		local object4 = new("ImageLabel", {
-			BackgroundTransparency = 1,
-			Image = image,
-			ScaleType = Enum.ScaleType.Fit,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = position,
-			Size = UDim2.fromScale(value, value),
-			Rotation = rotation,
-			ZIndex = zIndex,
-		}, object)
-		table.insert(list, new("UIGradient", { Color = rainbow(6, #list * 0.17, 0.56), Rotation = 30 }, object4))
-		return object4
-	end
-
-	local guiObject3 = new("ImageLabel", {
-		Name = "SpearGlow",
-		BackgroundTransparency = 1,
-		Image = ShopFxAssets.Glow,
-		ImageColor3 = Color3.fromRGB(214, 186, 255),
-		ImageTransparency = 0.18,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.52, 0.42),
-		Size = UDim2.fromScale(0.95, 0.95),
-		ZIndex = 5,
-	}, object)
-	img("rbxassetid://117669271733962", UDim2.fromScale(0.52, 0.42), 0.9, 28, 6)
-	img(ShopFxAssets.Cash4, UDim2.fromScale(0.33, 0.66), 0.56, -8, 7)
-	img("rbxassetid://129999605379344", UDim2.fromScale(0.64, 0.6), 0.42, 10, 7)
-	img("rbxassetid://91888380548629", UDim2.fromScale(0.76, 0.7), 0.46, 14, 8)
-
-	local innerRing = refTile3.holder:FindFirstChild("InnerRing", true)
-	local rim = innerRing and innerRing:FindFirstChild("Rim")
-	local object4
-	if rim then
-		rim.Color = Color3.new(1, 1, 1)
-		rim.Transparency = 0
-		rim.Thickness = 2.8
-		object4 = new("UIGradient", { Color = rainbow(6, 0, 0.7), Rotation = 0 }, rim)
-	end
-	local label = body:FindFirstChild("Label")
-	local uiGradient = if label then label:FindFirstChildOfClass("UIGradient") else nil
-	if label and not uiGradient then uiGradient = new("UIGradient", {}, label) end
-
-	local function onSale(): boolean
-		return RobuxShopConfig.StarterPack.SaleEnabled == true
-			or RunService:IsStudio() and ReplicatedStorage:GetAttribute("DebugStarterPack") == true
-	end
-	local lastVisible = false
-	local renderSteppedConnection
-	local object5 = new("UIScale", { Name = "Bounce" }, body)
-
-	local startTime = os.clock()
-	local done = false
-	local function tip()
-		if done or os.clock() - startTime < 25 or not LocalPlayer:GetAttribute("DataLoaded") then
-			return
-		end
-		done = true
-		local NumberFormat = require(Shared:WaitForChild("NumberFormat"))
-		local texts = {}
-		for _, item in ipairs(RobuxShopConfig.StarterPack.Items or {}) do
-			if item.Kind == "Creature" then
-				table.insert(texts, "1 DRAGON")
-			elseif item.Kind == "Essence" then
-				table.insert(texts, NumberFormat.Abbreviate(tonumber(item.Amount) or 0) .. " ESSENCE")
-			elseif item.Kind == "Money" then
-				table.insert(texts, "$" .. NumberFormat.Abbreviate(tonumber(item.MinAmount) or 0) .. "+")
-			elseif item.Kind == "Boost" then
-				table.insert(texts, item.Boost == "Power" and "x2 POWER" or "x2 LUCK")
-			elseif item.Kind == "VoidCharge" then
-				table.insert(texts, tostring(item.Count) .. " VOID THROWS")
-			end
-		end
-		local instance = new("Frame", {
-			Name = "PackTip",
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(1, 16, 0.5, 0),
-			Size = UDim2.fromOffset(196, #texts * 20 + 24),
-			BackgroundColor3 = Color3.fromRGB(18, 14, 32),
-			BackgroundTransparency = 0.08,
-			ZIndex = 20,
-		}, refTile3.holder)
-		new("UICorner", { CornerRadius = UDim.new(0, 14) }, instance)
-		local object = new(
-			"UIStroke",
-			{ Thickness = 2.5, Color = Color3.new(1, 1, 1), ApplyStrokeMode = Enum.ApplyStrokeMode.Border },
-			instance
-		)
-		new("UIGradient", { Color = rainbow(6, 0, 0.6) }, object)
-		for i, text in ipairs(texts) do
-			local object6 = new("TextLabel", {
-				BackgroundTransparency = 1,
-				Font = Enum.Font.FredokaOne,
-				Text = text,
-				TextSize = 18,
-				TextColor3 = Color3.new(1, 1, 1),
-				TextXAlignment = Enum.TextXAlignment.Left,
-				Position = UDim2.fromOffset(14, 12 + 20 * (i - 1)),
-				Size = UDim2.new(1, -20, 0, 20),
-				ZIndex = 21,
-			}, instance)
-			new("UIStroke", { Thickness = 2, Color = Color3.fromRGB(18, 18, 22) }, object6)
-		end
-		local instance4 = new("UIScale", { Scale = 0.01 }, instance)
-		game:GetService("TweenService"):Create(instance4, TweenInfo.new(0.35, Enum.EasingStyle.Back), {
-			Scale = 1,
-		}):Play()
-		task.delay(9, function()
-			if not instance.Parent then return end
-			local tween = game:GetService("TweenService")
-				:Create(instance4, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-					Scale = 0.01,
-				})
-			tween.Completed:Once(function() instance:Destroy() end)
-			tween:Play()
-		end)
-	end
-	local function sync2()
-		local visible = onSale()
-			and LocalPlayer:GetAttribute("StarterPackOwned") ~= true
-			and LocalPlayer:GetAttribute("StarterPackEligible") == true
-			and (tonumber(LocalPlayer:GetAttribute("TutorialStep")) or 0) <= 0
-
-		refTile3.holder.Visible = visible
-		if visible == lastVisible then return end
-		lastVisible = visible
-		if visible then tip() end
-		if visible and not renderSteppedConnection then
-			local startTime = os.clock()
-			renderSteppedConnection = RunService.RenderStepped:Connect(function()
-				local elapsed = os.clock() - startTime
-				if object4 then object4.Rotation = elapsed * 90 % 360 end
-				object3.Rotation = -(elapsed * 40) % 360
-				object2.Rotation = elapsed * 14 % 360
-				guiObject3.ImageTransparency = math.sin(elapsed * 2.4) * 0.12 + 0.18
-				if uiGradient then uiGradient.Color = rainbow(6, elapsed * 0.22 % 1, 0.55) end
-				for i, item in ipairs(list) do
-					item.Rotation = (30 + elapsed * 70 + i * 50) % 360
-				end
-
-				local v = elapsed % 3 / 0.55
-				if v < 1 then
-					local sin = math.sin(math.pi * math.min(v / 0.7, 1))
-					local sin2 = if v > 0.7 then math.sin(math.pi * (v - 0.7) / 0.3) else 0
-					object5.Scale = sin * 0.09 + 1 - sin2 * 0.04
-					object.Position = UDim2.fromScale(0.5, 0.4 - sin * 0.06)
-				else
-					object5.Scale = 1
-					object.Position = UDim2.fromScale(0.5, 0.4)
-				end
-			end)
-		elseif not visible and renderSteppedConnection then
-			renderSteppedConnection:Disconnect()
-			renderSteppedConnection = nil
-		end
-	end
-	LocalPlayer:GetAttributeChangedSignal("StarterPackOwned"):Connect(sync2)
-	LocalPlayer:GetAttributeChangedSignal("StarterPackEligible"):Connect(sync2)
-	LocalPlayer:GetAttributeChangedSignal("TutorialStep"):Connect(sync2)
-
-	ReplicatedStorage:GetAttributeChangedSignal("DebugStarterPack"):Connect(sync2)
-	sync2()
-	refTile3.button.Activated:Connect(function()
-		local starterPackController = script.Parent:FindFirstChild("StarterPackController")
-		local starterPackApi = starterPackController and starterPackController:FindFirstChild("StarterPackApi")
-		if starterPackApi and starterPackApi:IsA("BindableFunction") then
-			task.spawn(function() starterPackApi:Invoke("Toggle") end)
 		end
 	end)
 
@@ -2005,7 +1766,7 @@ task.spawn(function()
 		{ result2, "PetIndexGui" }, { result3, "RobuxShopGui" }, { result5, "SettingsPanel" },
 		{ result4, "CreaturePanelGui" }, { nil, "SpearShopGui" },
 		{ extras.backpack, "AnimalsGui" }, { extras.daily, "DailyRewardsGui" }, { extras.log, "UpdateLogGui" },
-		{ v, "QuestsGui" }, { v2, "StarterPackGui" },
+		{ v, "QuestsGui" },
 	}) do
 		local childName, childName2 = childNames[1], childNames[2]
 		if childName and childName.setSelected then

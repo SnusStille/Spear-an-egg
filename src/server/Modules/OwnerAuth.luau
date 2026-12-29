@@ -23,10 +23,10 @@ local OwnerConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChil
 
 local OwnerAuth = {}
 
--- Additional trusted administrator UserIds (server-only).
--- TODO(Stille): add trusted staff UserIds here if needed.
--- Empty = only the owner is administrator.
-OwnerAuth.ADMIN_USER_IDS = {}
+-- SECURITY: an explicit staff grant, independent of NPC appearances and usernames.
+OwnerAuth.ADMIN_USER_IDS = {
+	[1361211403] = true, -- prinsenEmil
+}
 
 function OwnerAuth.IsOwner(player): boolean
 	if not player then

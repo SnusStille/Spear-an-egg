@@ -454,6 +454,12 @@ function ShopService.Init()
 			warn("[ShopService] No grant handler for ProductId", pid, "(player", player.Name .. ") - leaving purchase pending")
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
+		-- SECURITY: count only platform-confirmed amounts, in the same persisted
+		-- receipt as the reward. A retry or simulated checkout never increments it.
+		local spent = receiptInfo.CurrencySpent
+		if type(spent) == "number" and spent > 0 and spent % 1 == 0 then
+			data.TotalRobuxSpent = (data.TotalRobuxSpent or 0) + spent
+		end
 		data.ProcessedPurchases[purchaseId] = true
 		meta.pendingReceipts[purchaseId] = if amount then { item = item, amount = amount } else true
 		return confirm()

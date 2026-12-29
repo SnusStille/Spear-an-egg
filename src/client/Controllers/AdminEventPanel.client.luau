@@ -8,7 +8,7 @@ local Workspace = game:GetService("Workspace")
 local LocalPlayer = Players.LocalPlayer
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AdminEventConfig = require(Shared:WaitForChild("AdminEventConfig"))
-if not game:GetService("RunService"):IsStudio() and LocalPlayer.UserId ~= game.CreatorId and LocalPlayer.UserId ~= AdminEventConfig.OwnerUserId then return end
+if not require(Shared:WaitForChild("LiveEventConfig")).CanOpenAdmin(LocalPlayer) then return end
 local UIKit = require(Shared:WaitForChild("UIKit"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local LiveEventAdmin = Remotes:WaitForChild("LiveEventAdmin", 30)
@@ -572,20 +572,8 @@ end
 fit()
 Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 
-local function toggle()
-	frame.Visible = not frame.Visible
-	if frame.Visible then
-		task.spawn(function()
-			poll()
-			pcall(render)
-		end)
-	end
-end
+-- Raid control is available inside the admin menu.
 textButton.Activated:Connect(function() frame.Visible = false end)
-UIKit.Button(screenGui, {
-	name = "AdminEventToggle", text = "EVENT", textSize = 18, colors = UIKit.C.Red, size = UDim2.fromOffset(104, 34),
-	position = UDim2.new(1, -10, 0.3, 42), anchor = Vector2.new(1, 0.5), z = 6, onClick = toggle,
-})
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if not gameProcessed and input.KeyCode == Enum.KeyCode.F8 and frame.Visible then
 		frame.Visible = false
@@ -593,7 +581,6 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 end)
 
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
-local adminEventToggle = screenGui:FindFirstChild("AdminEventToggle")
 
 local textButton10 = new("TextButton", {
 	Name = "AdminRaidMini", Text = "RAID CONTROL", FontFace = font, TextSize = 12, TextColor3 = color6,
@@ -616,7 +603,6 @@ end)
 local flag = false
 local function sync()
 	local adminEventActive = PlayerGui:GetAttribute("AdminEventActive") == true
-	if adminEventToggle then adminEventToggle.Visible = not adminEventActive end
 	textButton10.Visible = adminEventActive
 	if adminEventActive and frame.Visible and not flag then
 		flag = true
