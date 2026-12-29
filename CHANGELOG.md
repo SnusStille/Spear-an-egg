@@ -4,6 +4,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 Dates/releases below are repository events, not necessarily public
 game launches.
 
+## TEST 06 · Private test build
+
+- Profile schema 3 restores preferences, validates destination selection
+  and records perfect throws. Earned titles now populate the existing menu.
+- Corrected quest, daily and guild responses, reward replay checks,
+  spear eligibility, configured equipment bonuses and boost timers.
+- Connected filtered feedback to the same-server admin inbox.
+- See [TEST 06](docs/TEST-06.md) for Studio and private server checks.
+
 ## TEST 02 · Animal Index (private test build)
 
 - Discovered pets now show their existing 3D models with IndexArt framing,

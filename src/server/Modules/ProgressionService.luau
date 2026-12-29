@@ -95,14 +95,31 @@ local function ensureGuild(data)
 			day = day,
 			rr = HunterGuildConfig.Replace.PerDay or 3,
 			contracts = {
-				{ d = "Easy", k = "Throws", n = 15, p = 0, r = 10, s = 1, text = "Complete 15 throws", claimed = false },
-				{ d = "Medium", k = "World", n = 80, p = 0, r = 20, s = 2, text = "Hatch 80 creatures in Meadow", claimed = false },
-				{ d = "Hard", k = "Size", n = 20, p = 0, r = 40, s = 3, text = "Hatch 20 Giant+ creatures", claimed = false },
-				{ d = "Challenge", k = "Giant", n = 6, p = 0, r = 80, s = 4, text = "Help break 6 giant eggs", claimed = false },
+				{ d = "Easy", k = "Throws", n = 15, p = 0, r = 10, s = day * 100 + 1, text = "Complete 15 throws", claimed = false },
+				{ d = "Medium", k = "World", n = 80, p = 0, r = 20, s = day * 100 + 2, text = "Hatch 80 creatures in Meadow", claimed = false },
+				{ d = "Hard", k = "Size", n = 20, p = 0, r = 40, s = day * 100 + 3, text = "Hatch 20 Giant+ creatures", claimed = false },
+				{ d = "Challenge", k = "Giant", n = 6, p = 0, r = 80, s = day * 100 + 4, text = "Help break 6 giant eggs", claimed = false },
 			},
 		}
 	end
 	return data.HunterGuild
+end
+
+local function replaceContract(guild, contract)
+	-- Use the configured minimum time per difficulty and normal throw cycle.
+	-- Keep the slot's reward and require a new sequence for every replacement.
+	local diff = HunterGuildConfig.Diff[contract.d]
+	local cycle = HunterGuildConfig.Cycle
+	local seconds = cycle.Base + cycle.Cinematic
+	local minutes = if contract.d == "Easy" then HunterGuildConfig.FirstEasyMinutes else diff.MinMinutes
+	local count = math.clamp(math.ceil(minutes * 60 / seconds), diff.MinCount, HunterGuildConfig.MaxCount)
+	contract.k = if contract.k == "Throws" then "Tier" else "Throws"
+	contract.a = if contract.k == "Tier" then { tier = "Rare" } else nil
+	contract.n = count
+	contract.p = 0
+	contract.s = guild.day * 100 + 10 + guild.rr
+	contract.text = HunterGuildConfig.Describe(contract)
+	guild.rr -= 1
 end
 
 local function guildPayload(player, data)
@@ -154,6 +171,7 @@ function ProgressionService.TrackProgress(player, kind, extra)
 	if not data then return end
 	local q = ensureQuests(data)
 	local g = ensureGuild(data)
+	local rare = kind == "hatch" and extra and (QuestConfig.RarityOrder[extra.rarity] or 0) >= QuestConfig.RarityOrder.Rare
 	local changed = false
 	for _, item in ipairs(q.items) do
 		if not item.claimed then
@@ -163,7 +181,7 @@ function ProgressionService.TrackProgress(player, kind, extra)
 			elseif kind == "hatch" and item.id == "Hatch" then
 				item.progress = math.min(item.need, item.progress + 1)
 				changed = true
-			elseif kind == "hatch" and item.id == "HatchRare" and extra and extra.rarity ~= "Common" then
+			elseif item.id == "HatchRare" and rare then
 				item.progress = math.min(item.need, item.progress + 1)
 				changed = true
 			end
@@ -171,7 +189,7 @@ function ProgressionService.TrackProgress(player, kind, extra)
 	end
 	for _, c in ipairs(g.contracts) do
 		if not c.claimed then
-			if kind == "throw" and c.k == "Throws" then
+			if (kind == "throw" and c.k == "Throws") or (c.k == "Tier" and rare) then
 				c.p = math.min(c.n, c.p + 1)
 				changed = true
 			elseif kind == "hatch" and c.k == "World" and extra and extra.worldId == "Meadow" then
@@ -186,39 +204,11 @@ function ProgressionService.TrackProgress(player, kind, extra)
 			end
 		end
 	end
-	if data.AchState and data.AchState.a then
-		local a = data.AchState.a
-		local function bump(key, amount)
-			local entry = a[key]
-			if entry then
-				entry.p = math.min(entry.g, (entry.p or 0) + amount)
-				if entry.p >= entry.g and entry.s == "locked" then
-					entry.s = "ready"
-					changed = true
-				end
-			end
-		end
-		if kind == "throw" then
-			bump("Throws100", 1)
-			bump("Throws10K", 1)
-			bump("Throws100K", 1)
-		elseif kind == "hatch" then
-			bump("Hatch10", 1)
-			bump("Hatch1K", 1)
-			bump("Hatch10K", 1)
-			if extra and extra.rarity == "Mythic" then bump("FirstMythic", 1) end
-			if extra and extra.rarity == "Secret" then bump("FirstSecret", 1) end
-			if extra and extra.rarity == "Cosmic" then bump("FirstCosmic", 1) end
-		elseif kind == "giant" then
-			bump("GiantEgg1", 1)
-			bump("GiantEgg10", 1)
-			bump("GiantEgg100", 1)
-		end
+	if kind == "hatch" and extra then
+		DataService.Achievements.RecordHatch(data, extra.rarity)
 	end
-	if changed then
-		DataService.SyncAttributes(player)
-		pushUpdates(player)
-	end
+	DataService.Achievements.Sync(player, data)
+	if changed then pushUpdates(player) end
 end
 
 function ProgressionService.PushInitial(player)
@@ -255,6 +245,7 @@ function ProgressionService.Init()
 				return { ok = true }
 			elseif action == "Claim" then
 				local nextDay = data.DailyClaimed + 1
+				if dayArg ~= nextDay then return { ok = false, msg = "Please reopen Daily Rewards." } end
 				if os.time() < (data.DailyNextAt or 0) then
 					return { ok = false, msg = "Come back tomorrow!" }
 				end
@@ -264,10 +255,17 @@ function ProgressionService.Init()
 				local tpl = DailyRewardConfig.Get(nextDay)
 				if not tpl then return { ok = false, msg = "Invalid day" } end
 				local mps = DataService.ComputeMoneyPerSecond(player)
-				local items = tpl.Items or {}
-				for _, item in ipairs(items) do
+				local rewards = tpl.Items or {}
+				if rewards[1] and rewards[1].Kind == "Spear" and data.OwnedSpears[rewards[1].SpearId] then
+					rewards = DailyRewardConfig.OwnedSpearSubstitute
+				end
+				local items = {}
+				for _, template in ipairs(rewards) do
+					local item = table.clone(template)
+					table.insert(items, item)
 					if item.Kind == "Money" then
 						local amt = DailyRewardConfig.MoneyFor(item.Minutes or 15, mps, data.Level)
+						item.Amount = amt
 						DataService.AddMoney(player, amt)
 					elseif item.Kind == "Boost" then
 						DataService.AddBoost(player, item.Boost, (item.Minutes or 15) * 60)
@@ -374,10 +372,13 @@ function ProgressionService.Init()
 
 	local questsRemote = Remotes:FindFirstChild("Quests")
 	if questsRemote and questsRemote:IsA("RemoteFunction") then
-		questsRemote.OnServerInvoke = function(player, action, slot)
+		questsRemote.OnServerInvoke = function(player, action, slot, day)
 			local data = DataService.Get(player)
 			if not data then return { ok = false } end
 			local q = ensureQuests(data)
+			if (action == "Claim" and day ~= q.day) or (action == "ClaimBonus" and slot ~= q.day) then
+				return { ok = false, state = questPayload(player, data), msg = "Your daily quests have refreshed." }
+			end
 			if action == "State" then
 				return questPayload(player, data)
 			elseif action == "Claim" then
@@ -404,7 +405,7 @@ function ProgressionService.Init()
 				DataService.SyncAttributes(player)
 				local p = questPayload(player, data)
 				pushUpdates(player)
-				return p
+				return { ok = true, state = p, items = target.reward }
 			elseif action == "ClaimBonus" then
 				if q.bonusClaimed then return { ok = false } end
 				for _, item in ipairs(q.items) do
@@ -416,7 +417,7 @@ function ProgressionService.Init()
 				DataService.SyncAttributes(player)
 				local p = questPayload(player, data)
 				pushUpdates(player)
-				return p
+				return { ok = true, state = p, items = p.bonus.reward }
 			end
 			return { ok = false }
 		end
@@ -424,27 +425,35 @@ function ProgressionService.Init()
 
 	local guildRemote = Remotes:FindFirstChild("HunterGuild")
 	if guildRemote and guildRemote:IsA("RemoteFunction") then
-		guildRemote.OnServerInvoke = function(player, action, arg)
+		guildRemote.OnServerInvoke = function(player, action, arg, seq)
 			local data = DataService.Get(player)
 			if not data then return { ok = false } end
 			local g = ensureGuild(data)
 			if action == "State" then
 				return guildPayload(player, data)
-			elseif action == "Claim" then
-				local idx = tonumber(arg)
-				local c = idx and g.contracts[idx]
-				if not c or c.claimed or c.p < c.n then
-					return { ok = false }
+			elseif action == "Claim" or action == "Replace" then
+				local contract
+				for _, candidate in ipairs(g.contracts) do
+					if candidate.d == arg and candidate.s == seq then contract = candidate break end
 				end
-				c.claimed = true
-				data.HunterTokens = (data.HunterTokens or 0) + (c.r or 10)
+				if not contract or contract.claimed then
+					local state = guildPayload(player, data)
+					state.ok, state.reason = false, "stale"
+					return state
+				end
+				local reward = 0
+				if action == "Claim" then
+					if contract.p < contract.n then return { ok = false, reason = "incomplete" } end
+					contract.claimed = true
+					reward = contract.r
+					data.HunterTokens = (data.HunterTokens or 0) + reward
+					player:SetAttribute("HunterTokens", data.HunterTokens)
+				else
+					if (g.rr or 0) <= 0 or contract.p >= contract.n then return { ok = false } end
+					replaceContract(g, contract)
+				end
 				local p = guildPayload(player, data)
-				pushUpdates(player)
-				return p
-			elseif action == "Reroll" then
-				if (g.rr or 0) <= 0 then return { ok = false } end
-				g.rr -= 1
-				local p = guildPayload(player, data)
+				p.reward = reward
 				pushUpdates(player)
 				return p
 			elseif action == "Buy" then
@@ -453,12 +462,13 @@ function ProgressionService.Init()
 				if (data.HunterTokens or 0) < sp.Price then return { ok = false, reason = "tokens" } end
 				if data.OwnedSpears[sp.SpearId] then return { ok = false, reason = "owned" } end
 				data.HunterTokens -= sp.Price
+				player:SetAttribute("HunterTokens", data.HunterTokens)
 				DataService.GrantSpear(player, sp.SpearId)
 				local p = guildPayload(player, data)
 				pushUpdates(player)
 				return p
 			end
-			return guildPayload(player, data)
+			return { ok = false }
 		end
 	end
 
@@ -467,37 +477,7 @@ function ProgressionService.Init()
 		achRemote.OnServerInvoke = function(player, action, arg)
 			local data = DataService.Get(player)
 			if not data then return { ok = false } end
-			if action == "Equip" and type(arg) == "string" then
-				-- Only titles for achievements actually claimed server-side
-				-- may be equipped (previously any string was accepted).
-				local entries = type(data.AchState) == "table" and data.AchState.a
-				local entry = type(entries) == "table" and entries[arg]
-				if not (entry and entry.s == "claimed") then
-					return { ok = false, reason = "unclaimed" }
-				end
-				data.EquippedTitle = arg
-				data.AchState.eq = arg
-				DataService.SyncAttributes(player)
-				return { ok = true, eq = arg }
-			elseif action == "Unequip" then
-				data.EquippedTitle = ""
-				data.AchState.eq = ""
-				DataService.SyncAttributes(player)
-				return { ok = true, eq = "" }
-			elseif action == "Claim" and type(arg) == "string" then
-				local entry = data.AchState.a[arg]
-				if entry and entry.s == "ready" then
-					entry.s = "claimed"
-					DataService.SyncAttributes(player)
-					return { ok = true, state = data.AchState }
-				end
-				return { ok = false }
-			elseif action == "Seen" then
-				data.AchState.seen = true
-				DataService.SyncAttributes(player)
-				return { ok = true }
-			end
-			return { ok = true, state = data.AchState }
+			return DataService.Achievements.Handle(player, data, action, arg)
 		end
 	end
 

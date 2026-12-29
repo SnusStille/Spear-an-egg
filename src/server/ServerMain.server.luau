@@ -7,6 +7,7 @@ local PlotSpot = require(Shared:WaitForChild("PlotSpot"))
 
 local Modules = ServerScriptService:WaitForChild("Modules")
 local OwnerAuth = require(Modules:WaitForChild("OwnerAuth"))
+local AchievementService = require(Modules:WaitForChild("AchievementService"))
 local DataService = require(Modules:WaitForChild("DataService"))
 local PlotService = require(Modules:WaitForChild("PlotService"))
 local TrainingService = require(Modules:WaitForChild("TrainingService"))
@@ -37,7 +38,7 @@ if RunService:IsStudio() then
 	end
 end
 
-DataService.Init()
+DataService.Init(AchievementService)
 PlotService.Init()
 TrainingService.Init()
 ThrowService.Init()
@@ -45,6 +46,7 @@ ShopService.Init()
 ProgressionService.Init()
 EventsAndWorldService.Init()
 SpawnAvatars.Init()
+require(Modules:WaitForChild("FeedbackService")).Init()
 AdminService.Init(require(Modules:WaitForChild("AdminRewards")))
 
 local function setupPlayer(player)

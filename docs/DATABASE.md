@@ -22,7 +22,7 @@ supported way to reset/wedge-fix production data.
 In Studio, DataService runs fully in-memory (no DataStore access) —
 Studio can never touch production data.
 
-## Profile schema (`_schema = 2`)
+## Profile schema (`_schema = 3`)
 
 One table per player. Highlights: `Money`, `Power`, `Level`, `XP`,
 `PlotLevel`, `MachineLevel`, `BackpackCap`, `EquippedSpearId`,
@@ -30,10 +30,16 @@ One table per player. Highlights: `Money`, `Power`, `Level`, `XP`,
 `Uid/PetId/Size/Visual/Income/Locked/T/Fresh/Bonus`), `PlacedPets`,
 `DiscoveredPets`, `MutationIndex`, `IndexClaims`, `IndexPetClaims`, `Hotbar`
 (comma-joined uids), `TutorialStep`, `LuckCharges`, `SpinTickets`,
-`Daily*`, `HunterTokens`, `GiantEggsBroken`, `TotalThrows`, `TotalHatches`,
+`Daily*`, `HunterTokens`, `GiantEggsBroken`, `TotalThrows`, `TotalPerfectThrows`, `TotalHatches`,
 `Boosts`, `AchState`, `Settings`, `OwnedPasses`,
 `ProcessedPurchases` (PurchaseId → true), `TrainBubbleCredit`,
 `TotalRobuxSpent`.
+
+Version 3 normalizes legacy numeric booleans and audio levels, validates
+the throw target against current power and fills missing preference keys.
+Old profiles start with zero recorded perfect throws. Standard titles use
+server counters and eligible prior progress. The server derives the list of
+available titles at runtime. Feedback stays in server memory only.
 
 Evolution rules:
 

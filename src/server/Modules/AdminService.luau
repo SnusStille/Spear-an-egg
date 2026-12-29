@@ -30,7 +30,6 @@ AdminService.EggHunt = {
 	rarity = "Rare",
 	endAt = 0,
 }
-AdminService.FeedbackItems = {}
 
 -- Authorization is centralized in OwnerAuth (ServerScriptService/Modules).
 -- Previously this checked a hardcoded former-owner UserId embedded in
@@ -399,56 +398,6 @@ function AdminService.Init(adminRewards)
 		end
 	end
 
-	local feedbackAdmin = Remotes:FindFirstChild("FeedbackAdmin")
-	if feedbackAdmin and feedbackAdmin:IsA("RemoteFunction") then
-		feedbackAdmin.OnServerInvoke = function(player, action, opts)
-			if not isAdmin(player) then
-				return { ok = false, reason = "Not authorized" }
-			end
-			opts = if type(opts) == "table" then opts else {}
-			if action == "list" or action == "List" then
-				return {
-					ok = true,
-					items = AdminService.FeedbackItems,
-					counts = { all = #AdminService.FeedbackItems, new = #AdminService.FeedbackItems },
-				}
-			elseif action == "mark" or action == "Mark" then
-				for _, item in ipairs(AdminService.FeedbackItems) do
-					if item.id == opts.id then
-						item.status = opts.status or "read"
-					end
-				end
-				return { ok = true }
-			end
-			return { ok = false, reason = "Feedback action unavailable" }
-		end
-	end
-
-	local feedbackRemote = Remotes:FindFirstChild("Feedback")
-	if feedbackRemote and feedbackRemote:IsA("RemoteFunction") then
-		feedbackRemote.OnServerInvoke = function(player, action, body)
-			if action == "Status" then
-				return { ok = true, open = true, canSend = true }
-			elseif action == "Submit" then
-				body = if type(body) == "table" then body else { msg = tostring(body or "") }
-				table.insert(AdminService.FeedbackItems, 1, {
-					id = HttpService:GenerateGUID(false),
-					userId = player.UserId,
-					name = player.DisplayName or player.Name,
-					cat = tostring(body.cat or "Feedback"):sub(1, 32),
-					msg = tostring(body.msg or ""):sub(1, 500),
-					status = "new",
-					at = os.time(),
-				})
-				-- Bound in-memory feedback retention (oldest dropped).
-				while #AdminService.FeedbackItems > 200 do
-					table.remove(AdminService.FeedbackItems)
-				end
-				return { ok = true, msg = "Thanks for your feedback!" }
-			end
-			return { ok = true, msg = "Thanks for your feedback!" }
-		end
-	end
 end
 
 return AdminService

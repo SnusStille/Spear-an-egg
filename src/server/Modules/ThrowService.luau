@@ -509,6 +509,9 @@ function ThrowService.Init()
 			local holdTime = HatchConfig.HoldTime(bestOpt.Tier, bestOpt.Cinematic, false)
 
 			data.TotalThrows = (data.TotalThrows or 0) + 1
+			if isPerfect and not usedVoid then
+				data.TotalPerfectThrows = (data.TotalPerfectThrows or 0) + 1
+			end
 			local payload = {
 				ThrowId = throwId,
 				UserId = player.UserId,

@@ -12,15 +12,15 @@ local function copy(t)
 end
 local function warn(...) end
 local function nop() end
-local workspace={FindFirstChild=nop}
+local workspace={FindFirstChild=nop,GetAttribute=nop,GetServerTimeNow=function() return now end}
 local Random={new=nop}
 local remote={}
-for _,name in {"LiveEventAdmin","OwnerAdmin","RealmLaunchAdmin","FeedbackAdmin","Purchase","PetInventory","ThrowSlot","EggEncounterPick","TutorialEggPick"} do
+for _,name in {"Feedback","SpearShop","DailyReward","Quests","HunterGuild","Achievements","LiveEventAdmin","OwnerAdmin","RealmLaunchAdmin","FeedbackAdmin","Purchase","PetInventory","ThrowSlot","EggEncounterPick","TutorialEggPick"} do
  remote[name]={IsA=function(_,kind) return kind=="RemoteFunction" end}
 end
 local config={SnowGate=true}
 local node={FindFirstChild=nop,SetAttribute=function(self,k,v) self[k]=v end,GetAttribute=function(self,k) return self[k] or config[k] end}
-local remotes={FindFirstChild=function(_,key) return remote[key] end}
+local remotes={WaitForChild=function(_,key) return assert(remote[key]) end,FindFirstChild=function(_,key) return remote[key] end}
 function node:WaitForChild(k) if k=="Remotes" then return remotes elseif k=="Shared" then return self else return k end end
 node.Shared={ThrowConfig="ThrowConfig"}
 local vectorMetatable={__unm=function(v) return v end,__add=function(v) return v end,__index={Cross=nop}}
@@ -40,6 +40,9 @@ end
 remote.GiantEggJoin={IsA=function(_,kind) return kind=="RemoteFunction" end}
 remote.GiantEggAct={IsA=function(_,kind) return kind=="RemoteEvent" end,OnServerEvent=signal()}
 local plr
+remote.SetSetting={IsA=function() return true end,OnServerEvent=signal()}
+local toast
+remote.TitleUnlocked={FireClient=function(_,_,list) toast=list end}
 local ids={}
 function db:GetDataStore(name)
  if not ids[name] then
@@ -63,11 +66,18 @@ local game={CreatorType="User",CreatorId=0,GameId=10796398333}
 local services={Workspace=workspace,HttpService={GenerateGUID=function() return "offline" end},ReplicatedStorage=node,DataStoreService=db,Players=players,MarketplaceService=market,RunService={IsStudio=function() return not live end}}
 function game:GetService(k) return services[k] end
 function game:BindToClose(f) self.close=f end
-local mods={SpearCatalog={Economy={},Get=nop},PlotConfig={},ZoneConfig={Zones={}},EconomyConfig={PlotIncomeMultiplier=function() return 1 end},IndexConfig={LuckMultiplier=function() return 1 end}}
+local mods={
+ PlotConfig={ReleasedMax=function() return 6 end},
+ ZoneConfig={Zones={{Id="Meadow"},{Id="Forest"},{Id="Future"}}},
+ PetConfig={WorldHasRealPets=function(id) return id~="Future" end},
+ EconomyConfig={PlotIncomeMultiplier=function() return 1 end,Machine={MaxLevel=18},XPToNext=function() return 10 end,
+  WorldUnlockPower=function(id) return if id=="Meadow" then 0 else 100 end},
+ IndexConfig={LuckMultiplier=function() return 1 end,IsClaimableWorld=nop,DiscoveryCashFor=function() return 0 end},
+}
 local function require(k) return mods[k] or {} end
 local factories={}
 """
-for name in 'ThrowConfig ThrowMath OwnerConfig ShopBindings RobuxShopConfig LuckySpinConfig VoidSpearConfig OfflineIncomeConfig TrainingBubbleConfig VipConfig ProductCatalog OwnerAuth LiveEventConfig DataService ShopService AdminRewards ProgressionService AdminService PlotService ThrowService EventsAndWorldService'.split():
+for name in 'ThrowConfig ThrowMath ThrowTargeting NumberFormat SpearCatalog TitleConfig DailyRewardConfig QuestConfig HunterGuildConfig FeedbackConfig OwnerConfig ShopBindings RobuxShopConfig LuckySpinConfig VoidSpearConfig OfflineIncomeConfig TrainingBubbleConfig VipConfig ProductCatalog OwnerAuth LiveEventConfig FeedbackService AchievementService DataService ShopService AdminRewards ProgressionService AdminService PlotService ThrowService EventsAndWorldService'.split():
  path=next(src.glob('**/'+name+'.luau'))
  p+='factories.'+name+'=function()\n'+path.read_text()+'\nend\n'
  if name=="ShopBindings":
@@ -113,9 +123,9 @@ function market:UserOwnsGamePassAsync(uid,id) return id==mods.ShopBindings.Passe
 function market:PromptGamePassPurchase(player,id) table.insert(prompted,id) end
 function market:GetProductInfoAsync(id,kind) return {IsForSale=true,Creator={CreatorTargetId=owner}} end
 """
- if name not in ('DataService' ,'ShopService','AdminRewards','ProgressionService','AdminService','PlotService','ThrowService','EventsAndWorldService'): p+='mods.'+name+'=factories.'+name+'()\n'
+ if name not in ('FeedbackService','AchievementService','DataService' ,'ShopService','AdminRewards','ProgressionService','AdminService','PlotService','ThrowService','EventsAndWorldService'): p+='mods.'+name+'=factories.'+name+'()\n'
 p+="""
-local D,P,L
+local D,P,L,realSync
 local function boot(job)
  game.JobId=job
  players.PlayerAdded=signal() players.PlayerRemoving=signal()
@@ -123,8 +133,9 @@ local function boot(job)
  function plr:Kick() self.kicked=true end
  D=factories.DataService()
  mods.DataService=D
+ realSync=D.SyncAttributes
  D.SyncAttributes=nop
- D.Init()
+ D.Init(factories.AchievementService())
  factories.ShopService().Init()
  P=D.Store L=D.SessionStore
 end
@@ -250,7 +261,7 @@ for _,i in mods.ProductCatalog.Items do
  print("ITEM",i.Key,i.Kind,i.Id,i.Robux,i.Random==true,i.Retired==true,decision)
 end
 reset() d=D.Load(plr)
-mods.PetConfig={List={{Id="Meadow_1",DisplayName="Mouse"}},Get=function() return {DisplayName="Mouse"} end,GetMoneyPerSecond=function() return 4 end}
+mods.PetConfig={WorldHasRealPets=mods.PetConfig.WorldHasRealPets,List={{Id="Meadow_1",DisplayName="Mouse"}},Get=function() return {DisplayName="Mouse"} end,GetMoneyPerSecond=function() return 4 end}
 mods.MutationConfig={IsSize=nop,IsVisual=nop,Apply=function(income) return income end,ShouldAutoLock=nop}
 reset() d=D.Load(plr)
 mods.PlotService=factories.PlotService()
@@ -259,9 +270,12 @@ mods.PlotService.Init() mods.ThrowService.Init()
 mods.AdminRewards=factories.AdminRewards()
 mods.CommunityChestConfig={GroupId=5,Cash=5000,PetPool={"Meadow_1"}}
 services.GroupService={GetGroupsAsync=function() return {} end}
-factories.ProgressionService().Init()
+local progression=factories.ProgressionService()
+progression.Init()
 local panel=factories.AdminService()
 panel.Init(mods.AdminRewards)
+services.TextService={}
+factories.FeedbackService().Init()
 for _,key in {"LiveEventAdmin","OwnerAdmin","RealmLaunchAdmin","FeedbackAdmin"} do
  check("non-admin denied "..key,remote[key].OnServerInvoke(plr,"state").reason=="Not authorized")
 end
@@ -350,6 +364,135 @@ now+=45 delayed[48]()
 check("timeout no reward",node.GiantEgg.phase=="gone" and d.GiantEggsBroken==broken+1)
 players.PlayerRemoving.fire(plr)
 check("giant egg clears player on disconnect",world.EggState.players[plr]==nil)
+-- End-to-end remote checks with the UI argument order and in-memory profile store.
+do
+ reset()
+ P.rows["101"]={_schema=2,Power=100,Settings={ShowMyPets=0,ShowOtherPets=1,ThrowTarget=3,
+  AutoSkipOn=1,SfxVolume=3,MusicVolume="bad",StilleRole="Owner"},TotalHatches=10,TotalThrows=99,
+  EquippedSpearId="Starpiercer_Owner",OwnedSpears={Master_Spear=true,Starpiercer_Owner=true},
+  AchState={eq="Hatch10",a={Hatch10={s="ready",p=10,g=10},Owner={s="claimed",p=1,g=1}}}}
+ D.SyncAttributes=realSync
+ d=D.Load(plr)
+ local function initProgression()
+  mods.ThrowService=factories.ThrowService()
+  progression=factories.ProgressionService()
+  progression.Init()
+ end
+ initProgression()
+ check("schema 3 normalizes numeric toggles",d._schema==3 and plr.ShowMyPets==false and plr.ShowOtherPets==true)
+ check("bad audio and target restored to safe defaults",plr.MusicVolume==1 and plr.SfxVolume==1 and plr.ThrowTarget==0)
+ check("private attributes cannot be set by old preferences",plr.StilleRole==nil and plr.AutoSkipOn==false)
+ check("old exclusive spear cannot stay equipped",plr.EquippedSpearId=="Master_Spear")
+ local set=remote.SetSetting.OnServerEvent.fire
+ set(plr,"ThrowTarget",2)
+ check("valid world accepted",plr.ThrowTarget==2)
+ for _,value in {1.5,0/0,math.huge,"1",-1,3,false} do set(plr,"ThrowTarget",value) end
+ check("invalid target ignored",plr.ThrowTarget==2 and d.Settings.ThrowTarget==2)
+ set(plr,"Music",0.35) set(plr,"Sound",0)
+ set(plr,"Music",0/0) set(plr,"Sound","1")
+ set(plr,"ShowOtherPets",0) set(plr,"PadVibration",0)
+ set(plr,"PerfAuto",0.5) set(plr,"PerformanceMode",0) set(plr,"PerfAuto",1)
+ check("audio slider aliases and malformed values",plr.MusicVolume==0.35 and plr.SfxVolume==0)
+ check("mobile hint and explicit override",plr.PerfAuto=="M" and plr.PerfSet and plr.PerformanceMode==false)
+ set(plr,"AutoSkip",1) set(plr,"AutoSkipOn",1) set(plr,"AutoTrainOn",1) set(plr,"StilleRole","Owner")
+ check("settings cannot bypass pass or role gates",not plr.AutoSkipOn and not plr.AutoTrainOn and not plr.StilleRole)
+ local ach=remote.Achievements.OnServerInvoke
+ check("legacy achievement becomes equippable without notification",plr.Title=="Collector" and table.find(plr.AchState.t,"Collector") and not toast)
+ check("unearned and staff titles denied",not ach(plr,"Equip","Thrower").ok and not ach(plr,"Equip","Owner").ok and not plr.AchState.a.Owner)
+ d.TotalThrows+=1
+ progression.TrackProgress(plr,"throw")
+ check("title unlocked exactly at goal",plr.AchievementsClaimable==1 and toast and toast[1]=="Thrower")
+ toast=nil
+ check("equip using title name",ach(plr,"Equip","Thrower").ok and plr.Title=="Thrower" and plr.AchState.eq=="Thrower")
+ check("seen clears notification",ach(plr,"Seen").ok and plr.AchievementsClaimable==0 and not toast)
+ check("look and walk",ach(plr,"Look","Classic").ok and ach(plr,"Walk","Off").ok and not ach(plr,"Face","unknown").ok)
+ d.TotalPerfectThrows=25
+ D.SyncAttributes(plr)
+ check("perfect throw title",plr.AchState.a.Perfect25.s=="claimed")
+ D.AddBoost(plr,"Power",60)
+ check("boost end matches HUD",plr.BoostEnd_Power==now+60 and plr.BoostPowerLeft==60)
+ players.PlayerRemoving.fire(plr)
+ boot("B") D.SyncAttributes=realSync d=D.Load(plr)
+ initProgression()
+ check("new server retains title and settings",plr.Title=="Thrower" and not plr.TitleWalk and plr.TitleLook=="Classic" and not plr.ShowOtherPets and not plr.PadVibration and plr.ThrowTarget==2 and plr.MusicVolume==0.35 and plr.SfxVolume==0)
+ check("unequip",remote.Achievements.OnServerInvoke(plr,"Unequip").ok and plr.Title=="")
+ set(plr,"ThrowTarget",0)
+ check("back to max range",plr.ThrowTarget==0)
+ local shop=remote.SpearShop.OnServerInvoke
+ check("owner equip denied for old grant",not shop(plr,"Equip","Starpiercer_Owner").ok and not shop(plr,"Buy","Starpiercer_Owner").ok)
+ for _,limited in mods.SpearCatalog.LimitedList do
+  check("no cash purchase of "..limited.Id,not shop(plr,"Buy",limited.Id).ok)
+ end
+ shop(plr,"Seen","not_an_item")
+ check("no arbitrary Seen keys",not d.PurchasedSpearsSeen.not_an_item)
+ local sp=mods.SpearCatalog.List[2]
+ d.Money=sp.Price
+ check("cash spear charged once",shop(plr,"Buy",sp.Id).ok and d.Money==0 and shop(plr,"Buy",sp.Id).ok and d.Money==0)
+ local guild=remote.HunterGuild.OnServerInvoke
+ local initial=guild(plr,"State")
+ local seq=initial.contracts[1].s
+ check("guild incomplete rejected",not guild(plr,"Claim","Easy",seq).ok)
+ for i=1,24 do progression.TrackProgress(plr,"throw") end
+ local result=guild(plr,"Claim","Easy",seq)
+ check("claim by contract and sequence",result.ok and result.reward==10 and result.tokens==10)
+ check("claim once",not guild(plr,"Claim","Easy",seq).ok and d.HunterTokens==10)
+ local mid=initial.contracts[2].s
+ local replace=guild(plr,"Replace","Medium",mid)
+ check("replace actually updates contract",replace.ok and replace.rr==initial.rr-1 and replace.contracts[2].k=="Throws" and replace.contracts[2].s~=mid)
+ check("stale replacement rejected",not guild(plr,"Replace","Medium",mid).ok and d.HunterGuild.rr==replace.rr)
+ local nextSpear=mods.HunterGuildConfig.Current()[1]
+ d.HunterTokens=nextSpear.Price
+ local mult=D.ComputeTrainMult(plr)
+ check("token purchase once",guild(plr,"Buy",nextSpear.Key).ok and not guild(plr,"Buy",nextSpear.Key).ok and d.HunterTokens==0)
+ check("guild equipment uses real bonuses",shop(plr,"Equip",nextSpear.SpearId).ok and D.ComputeLuck(plr)>sp.Luck and D.ComputeTrainMult(plr)>mult)
+ local quests=remote.Quests.OnServerInvoke
+ local q=quests(plr,"State")
+ check("reject stale day",not quests(plr,"Claim",3,q.day-1).ok)
+ local q3=quests(plr,"Claim",3,q.day)
+ check("quest UI receives items and new state",q3.ok and q3.state.quests[3].claimed and q3.items[1].Amount==25000)
+ check("quest pays once",not quests(plr,"Claim",3,q.day).ok and d.Money==25000)
+ progression.TrackProgress(plr,"hatch",{})
+ check("unknown rarity is not rare",d.Quests.items[2].progress==0)
+ for i=1,3 do progression.TrackProgress(plr,"hatch",{rarity="Divine"}) end
+ check("first hatch title for Divine",plr.AchState.a.FirstDivine.s=="claimed" and plr.AchState.a.FirstSecret.s=="locked")
+ check("claim 2 remaining quests",quests(plr,"Claim",1,q.day).ok and quests(plr,"Claim",2,q.day).state.bonus.ready)
+ local bonus=quests(plr,"ClaimBonus",q.day)
+ check("bonus once",bonus.ok and bonus.state.bonus.claimed and #bonus.items==2 and not quests(plr,"ClaimBonus",q.day).ok)
+ local daily=remote.DailyReward.OnServerInvoke
+ local before=d.Money
+ check("wrong day blocked",not daily(plr,"Claim",2).ok)
+ local award=daily(plr,"Claim",1)
+ check("daily UI matches amount paid",award.ok and award.items[1].Amount==d.Money-before and d.Money>before and not mods.DailyRewardConfig.Get(1).Items[1].Amount)
+ check("daily cannot be replayed",not daily(plr,"Claim",1).ok and not daily(plr,"Claim",2).ok)
+ d.OwnedSpears.Elemental_Twins=true d.DailyNextAt=0 d.DailyClaimed=7
+ local charges=d.LuckCharges
+ check("day 8 owned spear substitute",daily(plr,"Claim",8).items[1].Amount>0 and d.LuckCharges==charges+5)
+end
+do
+ local inbox=remote.FeedbackAdmin.OnServerInvoke
+ local feedback=remote.Feedback.OnServerInvoke
+ local body={cat="Bugs",msg="Original player message"}
+ check("closed when filter unavailable",feedback(plr,"Submit",body).reason=="filter" and inbox(admin,"View").found==0)
+ now+=3
+ services.TextService.FilterStringAsync=function(_,text,uid)
+  assert(uid==plr.UserId)
+  return {GetNonChatStringForBroadcastAsync=function() return if text==body.msg then "Filtered result" else "##### " end}
+ end
+ function workspace:GetAttribute() return nil end
+ local sent=feedback(plr,"Submit",body)
+ check("feedback gives receipt id",sent.ok and type(sent.id)=="string" and feedback(plr,"Status").wait==60)
+ check("inbox not public",not inbox(plr,"View").ok and not inbox(plr,"SetState",{id=sent.id,st="resolved"}).ok)
+ local view=inbox(admin,"View",{tab="r1",cat="Bugs",st="new",q="RESULT"})
+ check("filtered inbox matches UI",view.loaded and view.found==1 and view.counts.all[1]==1 and view.items[1].msg=="Filtered result")
+ check("counts only",#inbox(admin,"View",{n=0}).items==0)
+ check("read, resolve, filter",inbox(admin,"ReadAll",{}).n==1 and inbox(admin,"SetState",{id=sent.id,st="resolved"}).item.st=="resolved" and inbox(admin,"SetSpam",{id=sent.id,spam=true}).counts.spam[2]==1)
+ check("restore filtered message",inbox(admin,"View").found==0 and inbox(admin,"SetSpam",{id=sent.id,spam=false}).counts.all[2]==1)
+ check("reject rapid feedback",feedback(plr,"Submit",body).reason=="cooldown")
+ now+=61
+ check("reject repeat",feedback(plr,"Submit",body).reason=="duplicate")
+ now+=3
+ check("fully censored message blocked",feedback(plr,"Submit",{cat="Feedback",msg="Another message"}).reason=="blocked" and inbox(admin,"View").found==1)
+end
 print("TOTAL_FAILED",fails)
 assert(fails==0,"see failed tests")
 """

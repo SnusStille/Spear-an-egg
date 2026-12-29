@@ -5989,7 +5989,7 @@ do
 							textLabel3.Text = "Inbox: " .. data.err
 							textLabel3.TextColor3 = result4 or result3
 						else
-							local text2 = ("Inbox: %d messages%s"):format(
+							local text2 = ("This server: %d messages%s"):format(
 								(data.counts.all[2] or 0) + (data.counts.spam[2] or 0),
 								if (data.counts.none or 0) > 0 then (", %d from an unknown realm"):format(data.counts.none) else ""
 							)

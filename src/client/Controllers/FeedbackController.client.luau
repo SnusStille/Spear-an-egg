@@ -673,10 +673,7 @@ local function showResult(id: string)
 	local category = FeedbackConfig.Categories[lastKey or "Feedback"]
 	guiObject9.Image = FeedbackConfig.Icons[lastKey or "Feedback"]
 	guiObject8.ImageColor3 = category.Top
-	guiObject10.Text = lastKey == "Bugs" and "Your bug report was saved. Thanks for helping us fix it!"
-		or lastKey == "Reports" and "Your report was saved for our team to review."
-		or "Your feedback was saved. Thanks for helping us improve the game!"
-
+	guiObject10.Text = "Thanks! Your message is in this server's inbox until the server closes or the inbox fills up."
 	guiObject11.Text = "Reference: " .. id
 	object20.Color = ColorSequence.new(fromRGB(206, 255, 150), fromRGB(96, 214, 70))
 	guiObject7.Visible = true

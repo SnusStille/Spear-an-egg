@@ -1186,11 +1186,11 @@ local function paintRow(state, flag: boolean)
 	state.fillGrad.Color = if state.done
 		then ColorSequence.new(rgb(170, 245, 110), rgb(70, 190, 60))
 		else ColorSequence.new(entry.Top, entry.Bot)
-	state.count.Text = state.done and "COMPLETE" or fmt(state.p) .. " / " .. fmt(state.n)
+	state.count.Text = if contract and contract.claimed then "CLAIMED" elseif state.done then "COMPLETE" else fmt(state.p) .. " / " .. fmt(state.n)
 	state.count.TextColor3 = if state.done then color4 else rgb(226, 222, 240)
 	state.count.Position = UDim2.new(1, if state.done then -26 else 0, 0, state.count.Position.Y.Offset)
 	state.check.Visible = state.done
-	state.claim.holder.Visible = state.done
+	state.claim.holder.Visible = state.done and not contract.claimed
 	state.refresh.Visible = contract ~= nil and not state.done
 	state.stroke.Color = if state.done then rgb(120, 220, 110) else rgb(70, 66, 90)
 	state.stroke.Transparency = if state.done then 0.1 else 0.35
@@ -1792,7 +1792,7 @@ local function readyList()
 	local keys = {}
 	for key in pairs(set) do
 		local contract = contractOf(key)
-		if contract and (tonumber(contract.p) or 0) >= (tonumber(contract.n) or 1) then
+		if contract and not contract.claimed and (tonumber(contract.p) or 0) >= (tonumber(contract.n) or 1) then
 			table.insert(keys, key)
 		end
 	end

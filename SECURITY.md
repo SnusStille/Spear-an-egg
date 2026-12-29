@@ -39,9 +39,12 @@ exposed keys. URLs in code are `roblox.com/asset` / asset-delivery only.
 | 12 | Giant-egg damage: no membership check, no rate limit, client-chosen kind (`"perfect"` = fixed max damage) | Membership required, 5 hits/s cap per player, kind whitelisted to the legit client set (`hit/rush/f/r/a/s`). |
 | 13 | Achievement titles equippable without earning them | Equip requires the achievement's server state to be `claimed`. |
 | 14 | DimensionCrossing `Request` issued hardcoded `studio-ticket` to any caller | Denied by default (admins get `unavailable` — the feature isn't implemented server-side yet). |
-| 15 | Feedback spam surface: unbounded in-memory list | Category truncated to 32 chars; inbox bounded to 200 entries. |
+| 15 | Feedback spam surface: unbounded in-memory list | Only configured categories accepted. Roblox broadcast filtering fails closed. Per-server cooldown and daily quota. Only admins can read or moderate the last 200 filtered entries. |
 | 16 | Weak admin fallbacks (`UserId == game.CreatorId`) in stub handlers | All admin checks delegate to `OwnerAuth.IsAdmin`. |
 | 17 | No autosave — server crash rolled everyone back to join-time state | Autosave every 180 s (+ save retries, session heartbeat/release). |
+| 18 | Reward spears exposed through the cash shop | New cash purchases require membership in the standard spear catalog. Owner equipment requires OwnerAuth. |
+| 19 | Preference aliases could bypass paid settings | Server validates each control and mirrors only known attributes. Stored pass flags cannot be toggled directly. |
+| 20 | Stale quest or guild actions | Claims require the correct day or contract sequence and an unclaimed objective. |
 
 ## Open items (must-fix before public launch)
 

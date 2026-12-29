@@ -15,6 +15,8 @@ local SpearCatalog = require(Shared:WaitForChild("SpearCatalog"))
 local PlotConfig = require(Shared:WaitForChild("PlotConfig"))
 local ZoneConfig = require(Shared:WaitForChild("ZoneConfig"))
 local IndexConfig = require(Shared:WaitForChild("IndexConfig"))
+local ThrowTargeting = require(Shared:WaitForChild("ThrowTargeting"))
+local OwnerAuth = require(script.Parent:WaitForChild("OwnerAuth"))
 local DailyRewardConfig = require(Shared:WaitForChild("DailyRewardConfig"))
 local ProductCatalog = require(Shared:WaitForChild("ProductCatalog"))
 local VipConfig = require(Shared:WaitForChild("VipConfig"))
@@ -24,7 +26,7 @@ local VipConfig = require(Shared:WaitForChild("VipConfig"))
 -- =====================================================================
 -- Schema: profile tables carry `_schema`. Bump SCHEMA_VERSION when the
 -- shape changes and teach migrateProfile() below to upgrade old saves.
-local SCHEMA_VERSION = 2
+local SCHEMA_VERSION = 3
 local LOAD_MAX_ATTEMPTS = 4
 local SAVE_MAX_ATTEMPTS = 3
 local AUTOSAVE_INTERVAL_SECONDS = 180
@@ -59,39 +61,33 @@ DataService.Callbacks = {
 	OnStatsChanged = {},
 }
 
+local settingDefaults = {
+	AutoTrainOn = false,
+	AutoSkipOn = false,
+	AutoSkipKeepRare = true,
+	SpearAutoEquipped = true,
+	ShowMyPets = true,
+	ShowOtherPets = true,
+	FullCreatureSize = true,
+	CreatureGifts = true,
+	MusicVolume = 1,
+	SfxVolume = 1,
+	PerformanceMode = false,
+	QHKeep_Divine = true,
+	QHKeep_Secret = true,
+	QHKeep_Titan = false,
+	QHKeep_Universe = false,
+	PadVibration = true,
+	ThrowTarget = 0,
+	TitleWalk = true,
+	TitleFace = true,
+	TitleLook = "Throne",
+	PerfSet = false,
+	PerfAuto = "",
+}
+
 local function defaultAchState()
-	local goals = {
-		Throws100 = 100,
-		Throws10K = 10000,
-		Throws100K = 100000,
-		Hatch10 = 10,
-		Hatch1K = 1000,
-		Hatch10K = 10000,
-		World5 = 5,
-		World15 = 12,
-		MaxTrainer = 18,
-		FullIndex = 96,
-		AllSpears = 25,
-		FirstMythic = 1,
-		FirstSecret = 1,
-		FirstCosmic = 1,
-		CelestialSpear = 1,
-		GiantEgg1 = 1,
-		GiantEgg10 = 10,
-		GiantEgg100 = 100,
-		Play1 = 1,
-		Play25 = 25,
-		Play50 = 50,
-		Play100 = 100,
-		Play250 = 250,
-		VIP = 1,
-		Champion = 1,
-	}
-	local a = {}
-	for k, g in pairs(goals) do
-		a[k] = { p = if k == "AllSpears" then 1 else 0, s = "locked", g = g }
-	end
-	return { a = a, eq = "", seen = true }
+	return { a = {}, eq = "", seen = true }
 end
 
 local function createDefaultData()
@@ -125,6 +121,7 @@ local function createDefaultData()
 		GiantEggsBroken = 0,
 		GiantEggGoldIn = 10,
 		TotalThrows = 0,
+		TotalPerfectThrows = 0,
 		TotalHatches = 0,
 		BestLuck = 1,
 		PlaytimeSeconds = 0,
@@ -138,23 +135,7 @@ local function createDefaultData()
 		EquippedTitle = "",
 		HunterGuild = nil,
 		Quests = nil,
-		Settings = {
-			AutoTrainOn = false,
-			AutoSkipOn = false,
-			AutoSkipKeepRare = true,
-			SpearAutoEquipped = true,
-			ShowMyPets = true,
-			ShowOtherPets = true,
-			FullCreatureSize = true,
-			CreatureGifts = true,
-			MusicVolume = 1,
-			SfxVolume = 1,
-			PerformanceMode = false,
-			QHKeep_Divine = true,
-			QHKeep_Secret = true,
-			QHKeep_Titan = false,
-			QHKeep_Universe = false,
-		},
+		Settings = table.clone(settingDefaults),
 		OwnedPasses = {},
 		PurchasedSpearsSeen = {},
 		-- MarketplaceService PurchaseIds already granted (ProcessReceipt
@@ -207,7 +188,9 @@ function DataService.ComputeLuck(player)
 	local data = DataService.Profiles[player]
 	if not data then return 1 end
 	local spear = SpearCatalog.Get(data.EquippedSpearId)
-	local spearLuck = if spear and tonumber(spear.Luck) then spear.Luck else 1
+	local spearLuck = SpearCatalog.LuckFor(spear, function(id)
+		return data.OwnedSpears[id] == true
+	end) or 1
 	local claimedWorlds = {}
 	for w, ok in pairs(data.IndexClaims) do
 		if ok then table.insert(claimedWorlds, w) end
@@ -248,7 +231,7 @@ end
 function DataService.ComputeTrainMult(player)
 	local data = DataService.Profiles[player]
 	if not data then return 1 end
-	local mult = 1
+	local mult = SpearCatalog.TrainingPowerMult(data.EquippedSpearId)
 	if (tonumber(data.Boosts.Power) or 0) > 0 then
 		mult *= 2
 	end
@@ -383,16 +366,15 @@ function DataService.SyncAttributes(player)
 	player:SetAttribute("DataLoaded", true)
 	player:SetAttribute("RiftRefIncome", 4)
 	player:SetAttribute("RiftRefPet", "Meadow_1")
-	player:SetAttribute("BoostLuckLeft", math.max(0, math.floor(data.Boosts.Luck or 0)))
-	player:SetAttribute("BoostMoneyLeft", math.max(0, math.floor(data.Boosts.Money or 0)))
-	player:SetAttribute("BoostPowerLeft", math.max(0, math.floor(data.Boosts.Power or 0)))
-	player:SetAttribute("EquippedTitle", data.EquippedTitle or "")
-	local ok, encoded = pcall(HttpService.JSONEncode, HttpService, data.AchState or defaultAchState())
-	if ok then
-		player:SetAttribute("AchState", encoded)
+	local now = os.time()
+	for _, name in ipairs({ "Luck", "Money", "Power" }) do
+		local left = math.max(0, math.ceil(data.Boosts[name] or 0))
+		player:SetAttribute("Boost" .. name .. "Left", left)
+		player:SetAttribute("BoostEnd_" .. name, if left > 0 then now + left else 0)
 	end
-	for k, v in pairs(data.Settings or {}) do
-		player:SetAttribute(k, v)
+	DataService.Achievements.Sync(player, data)
+	for key in pairs(settingDefaults) do
+		player:SetAttribute(key, data.Settings[key])
 	end
 	DataService.SyncLeaderstats(player)
 end
@@ -586,10 +568,35 @@ end
 
 -- Upgrade an older saved profile in-place. Called on load with the schema
 -- version found in the save. Extend this when SCHEMA_VERSION changes.
+local function validTarget(data, value)
+	return type(value) == "number" and value % 1 == 0
+		and (value == 0 or ThrowTargeting.IsValidTarget(data.Power, value))
+end
+
+local function volume(value)
+	if type(value) == "number" and math.abs(value) < math.huge then
+		return math.clamp(value, 0, 1)
+	end
+	return nil
+end
+
 local function migrateProfile(data, fromVersion)
 	if type(data.AchState) ~= "table" or type(data.AchState.a) ~= "table" then
 		data.AchState = defaultAchState()
 	end
+	-- v2 -> v3. Old toggles were saved as numbers. In Luau even 0 is truthy.
+	local settings = data.Settings
+	for key, default in pairs(settingDefaults) do
+		local value = settings[key]
+		if type(default) == "boolean" and type(value) ~= "boolean" then
+			settings[key] = if value == 0 or value == 1 then value == 1 else default
+		end
+	end
+	settings.MusicVolume = volume(settings.MusicVolume) or 1
+	settings.SfxVolume = volume(settings.SfxVolume) or 1
+	if not validTarget(data, settings.ThrowTarget) then settings.ThrowTarget = 0 end
+	if settings.TitleLook ~= "Classic" then settings.TitleLook = "Throne" end
+	if not table.find({ "M", "D", "MD", "DM" }, settings.PerfAuto) then settings.PerfAuto = "" end
 	if fromVersion >= SCHEMA_VERSION then
 		return
 	end
@@ -777,6 +784,14 @@ function DataService.Load(player)
 	end
 	DataService.Profiles[player] = data
 	syncPasses(player, data)
+	if not DataService.IsStudio then
+		if not data.OwnedPasses.AutoTrain then data.Settings.AutoTrainOn = false end
+		if not data.OwnedPasses.AutoSkip then data.Settings.AutoSkipOn = false end
+	end
+	local equipped = SpearCatalog.Get(data.EquippedSpearId)
+	if equipped and equipped.Source == "Owner" and not OwnerAuth.IsOwner(player) then
+		data.EquippedSpearId = SpearCatalog.Economy.StarterSpearId
+	end
 
 	local ls = ensureFolder(player, "leaderstats")
 	ensureStringValue(ls, "Money", "0")
@@ -803,7 +818,7 @@ function DataService.Load(player)
 		DataService.CreatePetInstance(player, uid, pet)
 	end
 
-	player:SetAttribute("ThrowTarget", 0)
+	player:SetAttribute("ThrowTarget", data.Settings.ThrowTarget)
 	player:SetAttribute("ThrowWorld", 0)
 	player:SetAttribute("ThrowMode", "idle")
 	player:SetAttribute("IsThrowing", false)
@@ -871,42 +886,46 @@ local function finishSession(player)
 	meta.finished = true
 end
 
-function DataService.Init()
+function DataService.Init(achievements)
+	DataService.Achievements = achievements
 	local setSetting = Remotes:FindFirstChild("SetSetting")
 	if setSetting and setSetting:IsA("RemoteEvent") then
 		setSetting.OnServerEvent:Connect(function(player, key, value)
 			local data = DataService.Profiles[player]
 			if not data or type(key) ~= "string" then return end
-			-- AutoTrain / AutoSkip are paid features: require verified pass
-			-- ownership server-side (synced in Load / via ProcessReceipt).
-			-- Previously anyone could enable them through this remote.
-			if key == "AutoTrain" then
-				if not DataService.IsStudio and not (data.OwnedPasses and data.OwnedPasses["AutoTrain"]) then return end
-				local on = value == 1 or value == true
-				data.Settings.AutoTrainOn = on
-				player:SetAttribute("AutoTrainOn", on)
-				return
-			end
-			if key == "AutoSkip" then
-				if not DataService.IsStudio and not (data.OwnedPasses and data.OwnedPasses["AutoSkip"]) then return end
-				local on = value == 1 or value == true
-				data.Settings.AutoSkipOn = on
-				player:SetAttribute("AutoSkipOn", on)
-				return
-			end
-			if key == "PerfAuto" then
-				data.Settings.PerformanceMode = value == 1 or value == true
-				player:SetAttribute("PerformanceMode", data.Settings.PerformanceMode)
-				return
-			end
-			if data.Settings[key] ~= nil then
-				local vt = type(value)
-				if vt ~= "boolean" and vt ~= "number" and vt ~= "string" then
+			-- SECURITY: accept only the keys and value types used by the controls.
+			-- In particular, never accept the stored AutoTrainOn / AutoSkipOn aliases.
+			local settings = data.Settings
+			if key == "Music" or key == "Sound" or key == "MusicVolume" or key == "SfxVolume" then
+				if key == "Music" then key = "MusicVolume" end
+				if key == "Sound" then key = "SfxVolume" end
+				value = volume(value)
+				if value == nil then return end
+			elseif key == "ThrowTarget" then
+				if not validTarget(data, value) then return end
+			elseif key == "PerfAuto" then
+				if settings.PerfSet or (value ~= 0.5 and value ~= 1) then return end
+				local device = if value == 0.5 then "M" else "D"
+				if string.find(settings.PerfAuto, device, 1, true) then return end
+				value = settings.PerfAuto .. device
+			else
+				if type(value) ~= "boolean" and value ~= 0 and value ~= 1 then return end
+				value = value == true or value == 1
+				if key == "AutoTrain" or key == "AutoSkip" then
+					if not DataService.IsStudio and data.OwnedPasses[key] ~= true then return end
+					key ..= "On"
+				elseif key == "PerformanceMode" then
+					settings.PerfSet = true
+					player:SetAttribute("PerfSet", true)
+				elseif not table.find({
+					"ShowMyPets", "ShowOtherPets", "FullCreatureSize", "CreatureGifts", "AutoSkipKeepRare",
+					"SpearAutoEquipped", "PadVibration", "QHKeep_Divine", "QHKeep_Secret", "QHKeep_Titan", "QHKeep_Universe",
+				}, key) then
 					return
 				end
-				data.Settings[key] = value
-				player:SetAttribute(key, value)
 			end
+			settings[key] = value
+			player:SetAttribute(key, value)
 		end)
 	end
 
@@ -1012,14 +1031,20 @@ function DataService.Init()
 						data.Money = math.min(1e300, data.Money + mps)
 						player:SetAttribute("Money", data.Money)
 					end
+					local expired = false
 					for bName, left in pairs(data.Boosts) do
 						if left > 0 then
 							data.Boosts[bName] = math.max(0, left - 1)
+							if data.Boosts[bName] == 0 then expired = true end
 							player:SetAttribute("Boost" .. bName .. "Left", data.Boosts[bName])
 						end
 					end
-					player:SetAttribute("MoneyPerSecond", mps)
-					DataService.SyncLeaderstats(player)
+					if expired or data.PlaytimeSeconds % 3600 == 0 then
+						DataService.SyncAttributes(player)
+					else
+						player:SetAttribute("MoneyPerSecond", mps)
+						DataService.SyncLeaderstats(player)
+					end
 				end
 			end
 		end

@@ -12,6 +12,7 @@ local VoidSpearConfig = require(Shared:WaitForChild("VoidSpearConfig"))
 local LuckySpinConfig = require(Shared:WaitForChild("LuckySpinConfig"))
 local ProductCatalog = require(Shared:WaitForChild("ProductCatalog"))
 
+local OwnerAuth = require(script.Parent:WaitForChild("OwnerAuth"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 
 local ShopService = {}
@@ -201,13 +202,20 @@ function ShopService.Init()
 		spearShop.OnServerInvoke = function(player, action, arg)
 			local data = DataService.Get(player)
 			if not data then return { ok = false, reason = "no_data" } end
+			local sp = SpearCatalog.Get(arg)
+			if sp and sp.Source == "Owner" and not OwnerAuth.IsOwner(player) then
+				return { ok = false, reason = "locked" }
+			end
 			if action == "Buy" then
-				local sp = SpearCatalog.Get(arg)
 				if not sp then return { ok = false, reason = "missing" } end
 				if data.OwnedSpears[sp.Id] then
 					data.EquippedSpearId = sp.Id
 					DataService.SyncAttributes(player)
 					return { ok = true, spearId = sp.Id, equipped = sp.Id }
+				end
+				-- SECURITY: reward spears have display price zero, but are never sold for cash.
+				if sp.Limited or sp.Retired or sp.Exclusive or not table.find(SpearCatalog.List, sp) then
+					return { ok = false, reason = "locked" }
 				end
 				local price = tonumber(sp.Price)
 				if not price or price < 0 then
@@ -234,7 +242,7 @@ function ShopService.Init()
 			elseif action == "BuyBest" then
 				return buyBestSpear(player)
 			elseif action == "Seen" then
-				if type(arg) == "string" then
+				if sp and data.OwnedSpears[arg] then
 					data.PurchasedSpearsSeen[arg] = true
 				end
 				return { ok = true }
