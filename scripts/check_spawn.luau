@@ -106,6 +106,7 @@ end
 function players:CreateHumanoidModelFromDescriptionAsync(desc, kind)
 	local body = rig("Body", kind)
 	body.sourced = desc.Name
+	body.Head.Size = { Y = 1.25 }
 	node("BaseScript", "Animate", body)
 	return body
 end
@@ -149,9 +150,10 @@ local module = luau.load(
 )()
 module.Init()
 for _, r in { tired, shop, guild, host } do
-	local id = if r == host or r == shop then 1 else 2
+	local id = if r == tired or r == shop then 1 else 2
 	assert(r.SpawnAvatarUserId == id and r.StilledevSkin.sourced == tostring(id))
 	assert(r.Head.Transparency == 1 and r.Head.face.Transparency == 1 and r.Old.Handle.Transparency == 1)
+	assert(r.StilledevSkin.Head.Size.Y == 1.25 and r.StilledevSkin.appliedScale == 0.8)
 	assert(r.StilledevSkin.Head.CanCollide == false and r.StilledevSkin.Head.Massless)
 	assert(r.StilledevSkin.Head.Motor.deleted and r.StilledevSkin.Animate.deleted)
 	assert(not r.Head.Motor.deleted and r.StilledevSkin.Humanoid.RigType == r.Humanoid.RigType)

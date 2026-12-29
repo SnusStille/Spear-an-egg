@@ -261,7 +261,7 @@ local function showOffline(amount: number, callback)
 end
 
 local count2 = 0
-local flag = false
+local flag = CommunityChestConfig.GroupId == 0
 local set = {}
 
 local function showInvite(callback)
@@ -703,7 +703,7 @@ local function tick()
 	then
 		local state = invoke(CommunityChest, "State")
 
-		local flag7 = state ~= nil and state.member ~= true and state.known == false
+		local flag7 = state ~= nil and (state.claimed or state.ok ~= true or state.known == false)
 		local flag8 = LocalPlayer.UserId <= 0
 		if
 			state

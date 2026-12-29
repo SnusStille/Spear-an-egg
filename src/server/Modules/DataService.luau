@@ -38,6 +38,7 @@ local SESSION_STALE_SECONDS = 90
 local SESSION_ACQUIRE_TIMEOUT_SECONDS = 45
 
 local DataService = {}
+DataService.EventBoosts = { Luck = 1, Money = 1, XP = 1 }
 DataService.Profiles = {}
 -- Per-player persistence metadata (kept OUT of the saved profile table):
 -- { loadedOK = bool, poisoned = bool } — poisoned profiles (failed load /
@@ -219,7 +220,7 @@ function DataService.ComputeLuck(player)
 	if data.OwnedPasses and data.OwnedPasses["2xLuck"] then
 		total *= 2
 	end
-	return total, indexLuck
+	return total * DataService.EventBoosts.Luck, indexLuck
 end
 
 function DataService.ComputeMoneyPerSecond(player)
@@ -241,7 +242,7 @@ function DataService.ComputeMoneyPerSecond(player)
 	if data.OwnedPasses and data.OwnedPasses["2xMoney"] then
 		total *= 2
 	end
-	return total
+	return total * DataService.EventBoosts.Money
 end
 
 function DataService.ComputeTrainMult(player)
@@ -546,7 +547,7 @@ function DataService.AddXP(player, amount)
 	if not data then return end
 	amount = tonumber(amount) or 0
 	if amount <= 0 then return end
-	data.XP += amount
+	data.XP += amount * DataService.EventBoosts.XP
 	local leveled = false
 	while data.XP >= EconomyConfig.XPToNext(data.Level) do
 		data.XP -= EconomyConfig.XPToNext(data.Level)

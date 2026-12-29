@@ -56,3 +56,8 @@ script for attribution/licensing markers. Results:
 | zstandard / lz4 (Python) | BSD / BSD | `.rbxl` parsing tooling (dev-time only) |
 
 None of these are distributed inside the game experience.
+
+
+## Overhead Tags
+
+UI by UIverse. RoleBadge.luau adapts the text badge from the supplied Tag pack for in-game use. Keep the UIverse credit. Do not resell or reupload the pack.

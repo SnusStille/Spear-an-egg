@@ -4698,9 +4698,9 @@ local function approved(kind: string): boolean
 	return true
 end
 if approved("StarterPack") and not v.Active() then starterPack() end
-divider(v.Active() and "Void Essence Packs" or "Cash Packs", "Cash", v.Active() and "FOR REALM II" or nil)
+divider(v.Active() and "Void Essence Packs" or "Cash Packs", "Cash", v.Active() and "FOR REALM II" or "BASED ON BALANCE AT DELIVERY")
 packRow(RobuxShopConfig.CashPacks, "Cash")
-divider("Power Packs", "Power", "IN BOTH REALMS")
+divider("Power Packs", "Power", "BASED ON POWER AT DELIVERY")
 packRow(RobuxShopConfig.PowerPacks, "Power")
 divider("Potions", "Potions", "IN BOTH REALMS")
 potionRow()

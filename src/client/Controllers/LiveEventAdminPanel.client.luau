@@ -450,7 +450,7 @@ local textLabel = text(frame4, "Home", 26, color2, {
 new("UITextSizeConstraint", { MaxTextSize = 27, MinTextSize = 13 }, textLabel)
 local textLabel2 = new("TextLabel", {
 	AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -54, 0.5, 0), Size = UDim2.fromOffset(128, 28), BackgroundColor3 = fromRGB(24, 60, 38),
-	Text = "ALL SERVERS",
+	Text = "THIS SERVER",
 	FontFace = font, TextSize = 12, TextColor3 = textColor3,
 }, frame4)
 
@@ -853,7 +853,7 @@ local names = {
 	{ "Home", "🏠", { "Home" }, textColor5 },
 	{ "Events", "✨", { "Events", "Giant Egg", "Blizzard", "Raid", "Awakening", "Egg Hunt", "Disco", "Dance" }, result5 },
 	{ "Announce", "📢", { "Announce" }, color3 },
-	{ "Realm II", "🔮", { "Realm II" }, fromRGB(150, 70, 230) }, { "Give", "🎁", { "Boosts", "Rewards" }, textColor3 },
+	{ "Realm II", "🔮", { "Realm II", "Realm players" }, fromRGB(150, 70, 230) }, { "Give", "🎁", { "Boosts", "Rewards" }, textColor3 },
 	{ "People", "👥", { "Players", "Moderation", "Security" }, backgroundColor5 },
 	{ "Inbox", "✉", { "Inbox" }, textColor5 },
 }
@@ -1195,7 +1195,7 @@ local function eggState(p, p2)
 end
 local function dropEgg()
 	textLabel5.Text = "Drop a giant egg now?"
-	textLabel6.Text = "One lands in ALL servers in about 6 seconds. Everyone who hits it gets one animal when it breaks. If the time runs out first, nobody does."
+	textLabel6.Text = "One lands in this server in about 3 seconds. Everyone who hits it gets one animal when it breaks. If the time runs out first, nobody does."
 	textButton4.Text = "Drop it"
 	textButton4.BackgroundColor3 = result5
 	v2 = function() send("egg", { op = "start" }, "Giant egg", true) end
@@ -1204,7 +1204,7 @@ local function dropEgg()
 end
 local function startSnow()
 	textLabel5.Text = "Start the Blizzard now?"
-	textLabel6.Text = "Starts a 20 min snowfall with x2 Luck in ALL servers right now."
+	textLabel6.Text = "Starts a 20 min snowfall with x2 Luck in this server right now."
 	textButton4.Text = "Start"
 	textButton4.BackgroundColor3 = backgroundColor5
 	v2 = function() send("snow", { op = "start" }, "Start Blizzard", true) end
@@ -1269,7 +1269,7 @@ do
 				if type(raid.deadline) == "number" then "Starts in " .. mmss(raid.deadline - p2) else ""
 		end
 		if stage == "raid" and p2 < (tonumber(raid.startAt) or 0) + 240 then
-			return "RUNNING", textColor3, "In every server"
+			return "RUNNING", textColor3, "In this server"
 		end
 		if stage == "stopped" then return "STOPPED", textColor4, "" end
 		return "READY", color2, "The big admin event"
@@ -1902,7 +1902,7 @@ do
 			end
 		end
 
-		text(frame9, "GIFT EVERYONE  •  they see it full screen", 13, result3, {
+		text(frame9, "GIVE A REWARD  •  this server or one player", 13, result3, {
 			FontFace = font,
 			LayoutOrder = ord(),
 			Size = UDim2.new(1, 0, 0, 15),
@@ -1921,16 +1921,16 @@ do
 					flag and "essence" or icons.Cash,
 					if flag then fromRGB(96, 80, 200) else fromRGB(48, 140, 70),
 				},
-				{ "riftegg", "Rift Egg", icons.Paw, fromRGB(196, 62, 160) },
+				{ "power", "Power", icons.Power, fromRGB(196, 62, 160) },
 				{ nil, "Animal", icons.IndexBook, fromRGB(214, 130, 40), "Creatures" },
 				{ nil, "More…", icons.Gift, backgroundColor4, "All" },
 			}
 			for _, images in ipairs(list5) do
 				local textButton5 = button(frame10, "", images[4], UDim2.new(1 / #list5, -8, 1, 0), function()
 					if images[1] then
-						v3.gift(images[1], "global")
+						v3.gift(images[1], "server")
 					else
-						v3.scope("global")
+						v3.scope("server")
 						v3.open(if flag then 2 else 1, images[5])
 					end
 				end)
@@ -2050,7 +2050,7 @@ do
 			guiObject = field(frame10, "15", "15", UDim2.new(0.105, -6, 1, 0), "min")
 			button(frame10, "STOP", textColor4, UDim2.new(0.12, -6, 1, 0), function()
 				textLabel5.Text = "Stop the event?"
-				textLabel6.Text = "Ends the event, its phases and all boosts in ALL servers right now. Everyone returns to the normal world."
+				textLabel6.Text = "Ends the event, its phases and all boosts in this server right now. Everyone returns to the normal world."
 				textButton4.Text = "Stop event"
 				textButton4.BackgroundColor3 = textColor4
 				v2 = function() send("stop", {}, "Stop event", true) end
@@ -2199,7 +2199,10 @@ do
 					local count, count2, _, _, sum = counts()
 					local seconds = (s.countdown or 0) - (s.now or 0)
 					local _state = s.state
-					if s.paused then
+					if (s.place or 0) == 0 then
+						textLabel7.Text, textLabel7.TextColor3 = "REALM II NOT CONNECTED", result4
+						textLabel8.Text = "Local gate • " .. tostring(s.state) .. "  |  Travel needs a destination place."
+					elseif s.paused then
 						textLabel7.Text, textLabel7.TextColor3, textLabel8.Text = "PAUSED", result4, "Nobody new can enter. Players inside keep playing."
 					elseif s.released then
 						textLabel7.Text, textLabel7.TextColor3, textLabel8.Text = "REALM II IS OPEN", textColor3, ("Open in %d of %d servers"):format(count2, count)
@@ -2237,7 +2240,7 @@ do
 					end
 				end
 				button(frame12, "CHECK SERVERS", backgroundColor5, UDim2.new(1 / 3, -7, 1, 0), function()
-					textLabel3.Text = "Asking every server..."
+					textLabel3.Text = "Checking this server..."
 					textLabel3.TextColor3 = result4 or result3
 
 					local result = ask("check")
@@ -2303,7 +2306,7 @@ do
 						local result = ask("pause", { on = on })
 						local text5
 						if result.ok then
-							text5 = on and "✓ Paused in all servers" or "✓ Open again in all servers"
+							text5 = on and "✓ Paused in this server" or "✓ Open again in this server"
 						else
 							text5 = "✗ " .. tostring(result.reason)
 						end
@@ -2361,7 +2364,7 @@ do
 							textLabel3.TextColor3 = result4 or result3
 
 							local result = ask("teaser")
-							local text2 = result.ok and "✓ The teaser plays in every server in a few seconds"
+							local text2 = result.ok and "✓ The teaser plays in this server in a few seconds"
 								or "✗ " .. tostring(result.reason)
 							local textColor = if result.ok then textColor3 else textColor4
 							textLabel3.Text = text2
@@ -2651,7 +2654,7 @@ do
 		).TextSize = 15
 		button(frame10, "Turn OFF", textColor4, UDim2.new(0.25, -7, 1, 0), function()
 			textLabel5.Text = "Turn the giant egg off?"
-			textLabel6.Text = "None comes by itself any more, in ALL servers. One that is already there is still broken and paid. Drop one now still works."
+			textLabel6.Text = "None comes by itself any more, in this server. One that is already there is still broken and paid. Drop one now still works."
 			textButton4.Text = "Turn off"
 			textButton4.BackgroundColor3 = textColor4
 			v2 = function() send("egg", { op = "disable" }, "Giant egg off", true) end
@@ -2808,7 +2811,7 @@ do
 			end)
 			local frame12 = box(frame9, 42)
 			list(frame12, 8, true)
-			button(frame12, "Send to every server", textColor5, UDim2.new(1, -128, 1, 0), function()
+			button(frame12, "Send to this server", textColor5, UDim2.new(1, -128, 1, 0), function()
 				if textBox.Text:gsub("%s", "") == "" then
 					textLabel3.Text = "Type a message first"
 					textLabel3.TextColor3 = result4 or result3
@@ -2828,7 +2831,7 @@ do
 		local textColor6 = result3
 		layoutOrder += 1
 
-		text(frame9, "RECENT  •  filtered by Roblox, shown in every server within a few seconds", 12, textColor6, {
+		text(frame9, "RECENT  •  filtered by Roblox, shown in this server within a few seconds", 12, textColor6, {
 			FontFace = font,
 			LayoutOrder = layoutOrder,
 			Size = UDim2.new(1, 0, 0, 16),
@@ -2882,7 +2885,7 @@ do
 		})
 		button(frame10, "Start event", textColor3, UDim2.new(1, 0, 0, 40), function()
 			local text2 = "Start " .. CelestialAwakening.Name .. "?"
-			local text3 = ("Runs for %s min in ALL servers%s."):format(
+			local text3 = ("Runs for %s min in this server%s."):format(
 				textBox.Text,
 				if (tonumber(textBox2.Text) or 0) > 0 then " starting in " .. textBox2.Text .. " min" else ", starting now"
 			)
@@ -2903,7 +2906,7 @@ do
 	end
 	button(frame10, "STOP EVENT", textColor4, UDim2.new(1, 0, 0, 40), function()
 		textLabel5.Text = "Stop the event?"
-		textLabel6.Text = "Ends the event, its phases and all boosts in ALL servers right now."
+		textLabel6.Text = "Ends the event, its phases and all boosts in this server right now."
 		textButton4.Text = "Stop event"
 		textButton4.BackgroundColor3 = textColor4
 		v2 = function() send("stop", {}, "Stop event", true) end
@@ -2914,7 +2917,7 @@ do
 		local textColor6 = result3
 		layoutOrder += 1
 
-		text(frame11, "VISUAL PHASES  •  switch for all servers", 12, textColor6, {
+		text(frame11, "VISUAL PHASES  •  switch for this server", 12, textColor6, {
 			FontFace = font,
 			LayoutOrder = layoutOrder,
 			Size = UDim2.new(1, 0, 0, 16),
@@ -3024,7 +3027,7 @@ do
 		}, frame9)
 		list(frame11, 6)
 		local frame12 = card(frame10, UDim2.new(1, 0, 0, 104))
-		text(frame12, "🦀  STILLE'S DISCO PARTY  •  all servers", 12, result3, {
+		text(frame12, "🦀  STILLE'S DISCO PARTY  •  this server", 12, result3, {
 			FontFace = font,
 			Position = UDim2.fromOffset(14, 10),
 			Size = UDim2.new(1, -28, 0, 16),
@@ -3073,7 +3076,7 @@ do
 				disco.MaxSeconds
 			)
 
-			local text2 = ("Runs for %d s in ALL servers, starting %d s after you confirm. Stop ends it everywhere at once."):format(
+			local text2 = ("Runs for %d s in this server, starting %d s after you confirm. Stop ends it here."):format(
 				seconds,
 				disco.Lead
 			)
@@ -3230,7 +3233,7 @@ do
 				uiGradient.Color = ColorSequence.new(colorSequenceKeypoints)
 				local discoAt, seconds, seconds2, v = LiveEventConfig.DiscoAt(p, p2)
 				if v and v.stoppedAt then
-					textLabel7.Text, textLabel7.TextColor3, textLabel8.Text = "STOPPED", textColor4, "Stopped in every server"
+					textLabel7.Text, textLabel7.TextColor3, textLabel8.Text = "STOPPED", textColor4, "Stopped in this server"
 				elseif discoAt then
 					textLabel7.Text, textLabel7.TextColor3, textLabel8.Text = "PARTY ON  " .. mmss(seconds2), textColor3, ("Running %s of %ds"):format(mmss(seconds), v.seconds or 0)
 				elseif v and p2 < (v.startAt or 0) then
@@ -3407,7 +3410,7 @@ do
 	local frame9 = page("Raid", "☄")
 	list(frame9, 10)
 	local frame10 = card(frame9, UDim2.new(1, 0, 0, 150))
-	text(frame10, "☄  CELESTIAL RAID  •  all servers", 12, result3, {
+	text(frame10, "☄  CELESTIAL RAID  •  this server", 12, result3, {
 		FontFace = font,
 		Position = UDim2.fromOffset(14, 10),
 		Size = UDim2.new(1, -28, 0, 16),
@@ -3546,7 +3549,7 @@ do
 		local frame11 = box(frame9, 40)
 		list(frame11, 8, true)
 		local textBox = field(frame11, "30", "30", UDim2.new(0.25, -6, 1, 0), "min")
-		button(frame11, "Apply boosts to every server", textColor3, UDim2.new(0.5, -6, 1, 0), function()
+		button(frame11, "Apply boosts to this server", textColor3, UDim2.new(0.5, -6, 1, 0), function()
 			send("boosts", {
 				luck = tonumber(guiObjects2.Luck.Text),
 				money = tonumber(guiObjects2.Money.Text),
@@ -3621,7 +3624,7 @@ do
 	list(frame10, 8, true)
 	button(frame10, "Start now", textColor3, UDim2.new(1 / 3, -6, 1, 0), function()
 		textLabel5.Text = "Start the Blizzard now?"
-		textLabel6.Text = "Starts a 20 min snowfall with x2 Luck in ALL servers right now."
+		textLabel6.Text = "Starts a 20 min snowfall with x2 Luck in this server right now."
 		textButton4.Text = "Start"
 		textButton4.BackgroundColor3 = textColor3
 		v2 = function() send("snow", { op = "start" }, "Start Blizzard", true) end
@@ -3637,7 +3640,7 @@ do
 	)
 	button(frame10, "Disable", textColor4, UDim2.new(1 / 3, -4, 1, 0), function()
 		textLabel5.Text = "Disable the Blizzard?"
-		textLabel6.Text = "Stops the snowfall cycle and its x2 Luck in ALL servers right now."
+		textLabel6.Text = "Stops the snowfall cycle and its x2 Luck in this server right now."
 		textButton4.Text = "Disable"
 		textButton4.BackgroundColor3 = textColor4
 		v2 = function() send("snow", { op = "disable" }, "Disable Blizzard", true) end
@@ -3684,12 +3687,12 @@ do
 	list(frame9, 10)
 	do
 		local frame10 = card(frame9, UDim2.new(1, 0, 0, 84))
-		text(frame10, "🎁  Gift EVERYONE online in every server", 16, color2, {
+		text(frame10, "🎁  Gift EVERYONE online in this server", 16, color2, {
 			FontFace = font,
 			Position = UDim2.fromOffset(14, 10),
 			Size = UDim2.new(1, -28, 0, 20),
 		})
-		text(frame10, "Each player online during the window receives it once (saved, never twice).", 13, result3, {
+		text(frame10, "One reward per player in this server while the window is open.", 13, result3, {
 			Position = UDim2.fromOffset(14, 36),
 			Size = UDim2.new(1, -28, 0, 36),
 			TextWrapped = true,
@@ -3712,7 +3715,7 @@ do
 
 				return
 			end
-			local text2 = ("+%d Lucky Spins and +%d Void Spears to every player in ALL servers during the next %d min. This can't be undone."):format(
+			local text2 = ("+%d Lucky Spins and +%d Void Spears to every player in this server during the next %d min. This can't be undone."):format(
 				spins,
 				charges,
 				minutes
@@ -3722,7 +3725,7 @@ do
 			textButton4.Text = "Grant"
 			textButton4.BackgroundColor3 = result4
 			v2 = function()
-				send("reward", { spins = spins, charges = charges, minutes = minutes }, "Global reward", false)
+				send("reward", { spins = spins, charges = charges, minutes = minutes }, "Server reward", false)
 			end
 
 			textButton3.Visible = true
@@ -3806,8 +3809,6 @@ local function targetCard(frame)
 	table.insert(list5, function()
 		if state.scope == "server" then
 			textLabel.Text, textLabel7.Text, imageLabel.Image = "Everyone in this server", ("%d players"):format(#Players:GetPlayers()), ""
-		elseif state.scope == "global" then
-			textLabel.Text, textLabel7.Text, imageLabel.Image = "Everyone online (all servers)", "Each player online right now receives it once", ""
 		elseif state.userId then
 			textLabel.Text = ("%s  •  %d"):format(state.name or "?", state.userId)
 			textLabel7.Text = state.statsText or ""
@@ -3940,13 +3941,7 @@ do
 				item()
 			end
 		end),
-		global = button(frame12, "Everyone", backgroundColor4, UDim2.new(1 / 3, -4, 1, 0), function()
-			state.scope = "global"
 
-			for _, item in ipairs(list5) do
-				item()
-			end
-		end),
 	}
 	table.insert(list5, function()
 		for scope, guiObject in pairs(guiObjects2) do
@@ -3958,7 +3953,7 @@ end
 do
 	local frame12 = box(frame10, 34)
 	list(frame12, 6, true)
-	local textBox = field(frame12, "Username / UserId (offline OK)", "", UDim2.new(1, -86, 1, 0))
+	local textBox = field(frame12, "Username / UserId here", "", UDim2.new(1, -86, 1, 0))
 	button(frame12, "Find", textColor5, UDim2.new(0, 80, 1, 0), function()
 		local user = selectUser(textBox.Text)
 		if not user.ok then
@@ -4200,7 +4195,7 @@ local function fn4(a, b)
 end
 task.spawn(function()
 	local result = ask("catalog", {})
-	if result.ok then
+	if result.ok and type(result.rewards) == "table" then
 		rewards = result.rewards
 		v3.rewards = rewards
 		for _, reward in ipairs(rewards) do
@@ -4238,7 +4233,7 @@ button(frame11, "Grant reward…", textColor3, UDim2.new(1, 0, 0, 38), function(
 		return
 	end
 	local v = state.scope == "server" and "EVERYONE in this server"
-		or state.scope == "global" and "EVERYONE online in ALL servers"
+		or state.scope == "global" and "EVERYONE online in this server"
 		or state.name
 	local function go()
 		textLabel3.Text = "Granting …"
@@ -4325,7 +4320,7 @@ if result2 then
 			return if zone then Realm2Catalog.WorldName(zone.Id, 2, zone.DisplayName or zone.Id) else "World " .. key
 		end
 	end
-	local frame13 = page("Realm II", "🔮")
+	local frame13 = page("Realm players", "🔮")
 	list(frame13, 10)
 	do
 		local function live(): Player?
@@ -4929,7 +4924,7 @@ if result2 then
 		textLabel14.Text = text5
 	end)
 
-	functions["Realm II"] = function()
+	functions["Realm players"] = function()
 		if state.scope == "player" and not state.userId then
 			selectUser(tostring(LocalPlayer.UserId))
 			return
@@ -5079,7 +5074,7 @@ do
 			end
 
 			textLabel5.Text = "Unban " .. tostring(state.name) .. "?"
-			textLabel6.Text = "Lifts their ban in every server."
+			textLabel6.Text = "Lifts their ban in this server."
 			textButton4.Text = "Unban"
 			textButton4.BackgroundColor3 = textColor3
 			v2 = function()
@@ -5155,7 +5150,7 @@ do
 
 				textButton.Activated:Connect(function()
 					textLabel5.Text = "Unban " .. tostring(ban.Name) .. "?"
-					textLabel6.Text = "Lifts their ban in every server."
+					textLabel6.Text = "Lifts their ban in this server."
 					textButton4.Text = "Unban"
 					textButton4.BackgroundColor3 = textColor3
 					v2 = function()
@@ -6344,7 +6339,7 @@ local function update()
 		pcall(callback, state, now)
 	end
 	local productionEnabled = LiveEventConfig.ProductionEnabled or RunService:IsStudio()
-	textLabel2.Text = productionEnabled and "ALL SERVERS" or "LIVE GATE CLOSED"
+	textLabel2.Text = productionEnabled and "THIS SERVER" or "LIVE GATE CLOSED"
 	textLabel2.TextColor3 = if productionEnabled then textColor3 else result4
 	textLabel2.BackgroundColor3 = if productionEnabled then fromRGB(24, 60, 38) else fromRGB(70, 52, 18)
 end
@@ -6428,7 +6423,7 @@ do
 		local frame14 = row(158, 46)
 		local frame15 = row(214, 40)
 		local currentFoundReward, v6
-		local kind = "global"
+		local kind = "server"
 		local guiObject
 
 		do
@@ -6499,18 +6494,17 @@ do
 						.. (if kind == "global" then "EVERYONE" elseif kind == "server" then "THIS SERVER" elseif guiObject2.Text ~= "" then guiObject2.Text:upper() else "…")
 				end
 				for _, v7 in ipairs({
-					{ "global", "Everyone" },
 					{ "server", "This server" },
 					{ "player", "One player" },
 				}) do
-					local textButton7 = button(frame14, v7[2], backgroundColor4, UDim2.new(1 / 3, -6, 1, 0), function()
+					local textButton7 = button(frame14, v7[2], backgroundColor4, UDim2.new(1 / 2, -6, 1, 0), function()
 						kind = v7[1]
 						fn5()
 					end)
 					textButton7.ZIndex, textButton7.TextSize = 28, 18
 					textButtons4[v7[1]] = textButton7
 				end
-				guiObject2 = field(frame15, "Username (offline is OK)", "", UDim2.new(1, 0, 1, 0))
+				guiObject2 = field(frame15, "Username in this server", "", UDim2.new(1, 0, 1, 0))
 				guiObject2.ZIndex = 28
 				guiObject2.Parent.ZIndex = 28
 				guiObject2:GetPropertyChangedSignal("Text"):Connect(fn5)
@@ -6814,7 +6808,7 @@ do
 				"stop end event normal reset default",
 				function()
 					textLabel5.Text = "Stop the event?"
-					textLabel6.Text = "Ends the event, its phases and all boosts in ALL servers right now. Everyone returns to the normal world."
+					textLabel6.Text = "Ends the event, its phases and all boosts in this server right now. Everyone returns to the normal world."
 					textButton4.Text = "Stop event"
 					textButton4.BackgroundColor3 = textColor4
 					v2 = function() send("stop", {}, "Stop event", true) end

@@ -45,15 +45,18 @@ exposed keys. URLs in code are `roblox.com/asset` / asset-delivery only.
 
 ## Open items (must-fix before public launch)
 
-1. **Verify the new catalog in Creator Dashboard.** TEST 03 clears the legacy
-   mappings in favor of `ShopBindings`. Live checkout defaults off. Only
-   x2Cash and x2Power have a pass prompt path. The server checks creator,
-   listing and pass ownership and rechecks ownership after a prompt.
-   The new avatar lookup is cosmetic and independent of OwnerAuth.
-2. **Implement remaining `ProcessReceipt` grant kinds** before selling
-   them: cash/power packs, rift eggs, machine-level, training/luck
-   potions, offline-income double, starter pack, gifted items. Unknown
-   purchases currently stay safely *pending* (no silent loss, no grant).
+1. **Verify the catalog in Creator Dashboard.** TEST 05 uses a per-place
+   allowlist in ReplicatedStorage. Live checkout defaults off. Passes x2Cash
+   and x2Power require sale, creator and ownership checks. Cash1–4 and Power1–3
+   require a listing in this universe before prompting. Only ProcessReceipt
+   grants paid packs. A failed save keeps the receipt pending. Do not remove
+   mappings with outstanding purchases. Verify the payout and delivery in Roblox.
+   See [TEST 05](docs/TEST-05.md).
+2. Keep unsupported sales disabled, including gifts, random rewards, rift eggs,
+   machine-level, potions, offline-income double and starter pack. Unknown receipts stay pending.
+   The community chest checks membership server-side. Cosmetic badges and avatar
+   lookups never grant permissions. Admin gifts target loaded players on the same
+   server only. Only server-filtered messages can be broadcast from the panel.
 3. ~~**Set `OWNER_USER_ID`**~~ — **done** (2026-12-28): set to Stille's
    verified UserId in `src/shared/OwnerConfig.luau`. The CreatorId
    fallback remains as a safety net when the place is user-owned.

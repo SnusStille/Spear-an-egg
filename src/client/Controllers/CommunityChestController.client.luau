@@ -173,10 +173,7 @@ local guiObject4 = UIKit.Label(object7, "+$0", 46, {
 grad(guiObject4, fromRGB(200, 255, 120), fromRGB(70, 200, 40))
 guiObject4:FindFirstChildOfClass("UIStroke").Thickness = 5
 local function syncCash()
-	guiObject4.Text = "+$"
-		.. abbrev(math.floor(
-			(tonumber(LocalPlayer:GetAttribute("Money")) or 0) * (CommunityChestConfig.MoneyPct or 0.7)
-		))
+	guiObject4.Text = "+$" .. abbrev(CommunityChestConfig.Cash)
 end
 
 local instance2 = new("ViewportFrame", {
@@ -412,7 +409,7 @@ LocalPlayer:GetAttributeChangedSignal("CommunityChestClaimed")
 	:Connect(function() setClaimed(LocalPlayer:GetAttribute("CommunityChestClaimed") == true) end)
 setClaimed(communityChestClaimed)
 syncCash()
-LocalPlayer:GetAttributeChangedSignal("Money"):Connect(syncCash)
+
 
 local function invoke(p: string)
 	local success, result = pcall(function() return CommunityChest:InvokeServer(p) end)
@@ -451,6 +448,10 @@ local function promptFavorite()
 end
 
 fn = function()
+	if CommunityChestConfig.GroupId == 0 then
+		NoticeBanner.Show("COMMUNITY", "Coming soon!", "info")
+		return
+	end
 	if flag2 or communityChestClaimed then
 		if communityChestClaimed then
 			NoticeBanner.Show("ALREADY CLAIMED", "You already got the Community Reward. Thank you!", "info")
@@ -462,7 +463,7 @@ fn = function()
 	button.setText("...")
 	local success, result = pcall(function()
 		local result = invoke("State")
-		if not result then
+		if not result or not result.ok then
 			NoticeBanner.Show("COULDN'T CLAIM", "Please try again in a moment", "warn")
 		elseif result.claimed then
 			setClaimed(true)

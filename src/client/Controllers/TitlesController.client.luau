@@ -2569,7 +2569,8 @@ local function headTop(auraModel, head)
 	return halfY
 end
 local function layoutTag(data)
-	local v = if data.hasTitle then 0.84 else 0
+	local roleHeight = if data.badge then 0.64 else 0
+	local v = roleHeight + (if data.hasTitle then 0.84 else 0)
 	local v6 = if data.lbRank then 0.42 else 0
 	local sum = v6 + (if data.l2Rank then v3.l2.H else 0)
 	local v7 = if data.spRank then 0.32 else 0
@@ -2581,8 +2582,9 @@ local function layoutTag(data)
 	data.bb.StudsOffsetWorldSpace = Vector3.new(0, 0.3 + clamped * grow / 2, 0)
 	data.bb.StudsOffset = Vector3.new(0, 0, 0.6)
 	data.h.root.Visible = data.hasTitle == true
-	data.h.root.Size = UDim2.fromScale(1, v / clamped)
-	data.h.root.Position = UDim2.new()
+	data.h.root.Size = UDim2.fromScale(1, (v - roleHeight) / clamped)
+	data.h.root.Position = UDim2.fromScale(0, roleHeight / clamped)
+	if data.badge then data.badge.Size = UDim2.fromScale(1, roleHeight / clamped) end
 	data.lb.Visible = data.lbRank ~= nil
 	data.lb.Size = UDim2.fromScale(1, v6 / clamped * 0.9)
 	data.lb.Position = UDim2.fromScale(0, (v + v6 * 0.04) / clamped)
@@ -2616,6 +2618,13 @@ local function restoreName(state)
 end
 local function syncTag(state)
 	local title = titleOf(state.owner)
+	local role = state.owner:GetAttribute("StilleRole")
+	if role ~= state.role then
+		if state.badge then state.badge:Destroy() end
+		state.role = role
+		state.badge = require(Shared:WaitForChild("RoleBadge"))(state.bb, role)
+	end
+	if title == "Owner" or title == "Admin" then title = nil end
 	local auraModel = modelOf(state.owner)
 	local head = auraModel and auraModel:FindFirstChild("Head")
 	local humanoid = auraModel and auraModel:FindFirstChildOfClass("Humanoid")
@@ -2652,7 +2661,7 @@ local function syncTag(state)
 	v3.l2.apply(state)
 	applySP(state, spRankOf(state.owner))
 	applyTP(state, tpRankOf(state.owner))
-	local flag = title ~= nil
+	local flag = title ~= nil or state.badge ~= nil
 		or state.lbRank ~= nil
 		or state.l2Rank ~= nil
 		or state.spRank ~= nil
@@ -2789,6 +2798,9 @@ local function addTag(player)
 		spRank = nil, tp = tp, tpStroke = tpStroke, tpGrad = tpGrad, tpRank = nil,
 	}
 	statesByPlayer[player] = state
+	table.insert(state.conns, player:GetAttributeChangedSignal("StilleRole"):Connect(function()
+		syncTag(state)
+	end))
 	table.insert(state.conns, player:GetAttributeChangedSignal("Title"):Connect(function()
 		syncTag(state)
 	end))
@@ -2958,7 +2970,7 @@ do
 					tag.aura:SetVisible(visible)
 				end
 			elseif not att or not att.Parent then
-				if tag.bb.Enabled or titleOf(player) or lbRankOf(player) then
+				if tag.bb.Enabled or tag.badge or titleOf(player) or lbRankOf(player) then
 					syncTag(tag)
 				end
 			elseif tag.bb.Enabled then

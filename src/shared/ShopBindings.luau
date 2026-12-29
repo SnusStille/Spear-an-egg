@@ -1,7 +1,8 @@
 -- Only enter IDs verified in Creator Dashboard for this universe. Zero means unlinked.
 -- These are catalog IDs, never API keys. Developer products are receipt-only.
 local OwnerConfig = require(script.Parent:WaitForChild("OwnerConfig"))
-local checkoutApproved = false
+local settings = game:GetService("ReplicatedStorage")
+local checkoutApproved = settings:GetAttribute("StilleCheckout") == true
 local correctOwner = game.CreatorType == Enum.CreatorType.User and game.CreatorId == OwnerConfig.GetOwnerUserId()
 local correctUniverse = game.GameId == 10796398333 and correctOwner
 
@@ -72,6 +73,14 @@ local products = {
 	TrainX50 = 0,
 }
 
+-- Place attributes survive a Rojo source sync. Expose only supported items.
+for _, key in { "x2Cash", "x2Power" } do
+	passes[key] = settings:GetAttribute("StillePass_" .. key) or passes[key]
+end
+for _, key in { "Cash1", "Cash2", "Cash3", "Cash4", "Power1", "Power2", "Power3" } do
+	products[key] = settings:GetAttribute("StilleProduct_" .. key) or products[key]
+end
+
 -- Fail closed for staging, invalid or ambiguous IDs. Keep saved player data intact.
 local function validated(ids)
 	local counts = {}
@@ -81,7 +90,7 @@ local function validated(ids)
 		end
 	end
 	for key, id in pairs(ids) do
-		if not correctUniverse or counts[id] ~= 1 then
+		if not correctUniverse or type(id) ~= "number" or id ~= id or counts[id] ~= 1 then
 			ids[key] = 0
 		end
 	end

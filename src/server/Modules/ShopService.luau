@@ -15,6 +15,9 @@ local ProductCatalog = require(Shared:WaitForChild("ProductCatalog"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 
 local ShopService = {}
+local shopConfig = require(Shared:WaitForChild("RobuxShopConfig"))
+local purchaseResult = Remotes:FindFirstChild("PurchaseResult")
+local simulations = setmetatable({}, { __mode = "k" })
 
 local Codes = {
 	REALM = {
@@ -106,23 +109,79 @@ local function verifyPass(player, data, item)
 	return owned
 end
 
-local function requestPass(player, data, key)
+local function supported(item)
+	return item ~= nil and (passFields[item.Key] ~= nil or item.Kind == "Cash" or item.Kind == "Power")
+end
+
+local function packAmount(data, item)
+	if item.Kind == "Cash" then return shopConfig.CashBase(data.Money) * item.Pct end
+	if item.Kind == "Power" then return math.floor(shopConfig.PowerBase(data.Power) * item.Pct) end
+	return nil
+end
+
+local function grantPack(player, item, amount)
+	if item.Kind == "Cash" then
+		DataService.AddMoney(player, amount)
+	else
+		DataService.AddPower(player, amount)
+	end
+end
+
+local function present(player, id, item, amount)
+	if purchaseResult and player.Parent == Players then
+		purchaseResult:FireClient(player, "Granted", { Id = id, Key = item.Key, Kind = item.Kind, R = { A = amount } })
+	end
+end
+
+-- SECURITY: Product IDs must belong to this experience. Cache positive lookups for this server only.
+local listed = {}
+local function listedHere(id)
+	if listed[id] then return true end
+	local pages = MarketplaceService:GetDeveloperProductsAsync()
+	while true do
+		for _, product in ipairs(pages:GetCurrentPage()) do
+			if product.ProductId == id then
+				listed[id] = true
+				return true
+			end
+		end
+		if pages.IsFinished then return false end
+		pages:AdvanceToNextPageAsync()
+	end
+end
+
+local function requestPurchase(player, data, key)
 	local unavailable = { ok = false, reason = "Coming soon" }
-	if not ProductCatalog.PaidEnabled or type(key) ~= "string" or not passFields[key] then return unavailable end
 	local item = ProductCatalog.Get(key)
-	if not item or not item.Pass or item.Id <= 0 or not activeProfile(player, data) then return unavailable end
+	if not supported(item) or not activeProfile(player, data) then return unavailable end
+	if DataService.IsStudio then
+		if not purchaseResult then return unavailable end
+		if item.Pass and data.OwnedPasses[passFields[key]] then return { ok = false, reason = "Already owned" } end
+		local token = game:GetService("HttpService"):GenerateGUID(false)
+		simulations[player] = { token = token, item = item, expires = os.clock() + 120 }
+		purchaseResult:FireClient(player, "SimPrompt", { Token = token, Robux = item.Robux, Name = item.Name })
+		return { ok = true, simulated = true }
+	end
+	if not ProductCatalog.PaidEnabled or item.Id <= 0 then return unavailable end
 	local now = os.clock()
 	if attempts[player] and now - attempts[player] < 3 then return { ok = false, reason = "Slow down" } end
 	attempts[player] = now
 	local ok, info = pcall(function()
-		return MarketplaceService:GetProductInfoAsync(item.Id, Enum.InfoType.GamePass)
+		if not item.Pass and not listedHere(item.Id) then return nil end
+		return MarketplaceService:GetProductInfoAsync(item.Id, if item.Pass then Enum.InfoType.GamePass else Enum.InfoType.Product)
 	end)
-	if not ok or not info or not info.IsForSale or not info.Creator
-		or (info.Creator.CreatorTargetId or info.Creator.Id) ~= game.CreatorId then return unavailable end
-	local owned = verifyPass(player, data, item)
-	if owned == true then return { ok = false, reason = "Already owned" } end
-	if owned ~= false then return unavailable end
-	local prompted = pcall(MarketplaceService.PromptGamePassPurchase, MarketplaceService, player, item.Id)
+	if not ok or not info or not info.IsForSale or not activeProfile(player, data) then return unavailable end
+	if item.Pass then
+		if not info.Creator or (info.Creator.CreatorTargetId or info.Creator.Id) ~= game.CreatorId then return unavailable end
+		local owned = verifyPass(player, data, item)
+		if owned == true then return { ok = false, reason = "Already owned" } end
+		if owned ~= false then return unavailable end
+	else
+		local balance = if item.Kind == "Cash" then data.Money else data.Power
+		if balance + packAmount(data, item) > 1e300 then return { ok = false, reason = "Balance limit" } end
+	end
+	local prompt = if item.Pass then MarketplaceService.PromptGamePassPurchase else MarketplaceService.PromptProductPurchase
+	local prompted = pcall(prompt, MarketplaceService, player, item.Id)
 	return if prompted then { ok = true, prompted = true } else unavailable
 end
 
@@ -132,7 +191,9 @@ function ShopService.Init()
 			local item = ProductCatalog.ByPassId(id)
 			if not purchased or not item or not passFields[item.Key] then return end
 			local data = DataService.Get(player)
-			if activeProfile(player, data) then verifyPass(player, data, item) end
+			if activeProfile(player, data) and verifyPass(player, data, item) then
+				present(player, "pass:" .. item.Key, item)
+			end
 		end)
 	end
 	local spearShop = Remotes:FindFirstChild("SpearShop")
@@ -261,16 +322,15 @@ function ShopService.Init()
 	end
 
 	local purchase = Remotes:FindFirstChild("Purchase")
-	local purchaseResult = Remotes:FindFirstChild("PurchaseResult")
 	if purchase and purchase:IsA("RemoteFunction") then
-		purchase.OnServerInvoke = function(player, action, arg)
+		purchase.OnServerInvoke = function(player, action, arg, confirmed)
 			local data = DataService.Get(player)
 			if not data then return { ok = false } end
 			if action == "Catalog" then
 				local products = {}
 				if ProductCatalog.PaidEnabled then
 					for _, item in ipairs(ProductCatalog.Items) do
-						if item.Pass and passFields[item.Key] and item.Id > 0 then table.insert(products, item) end
+						if supported(item) and item.Id > 0 then table.insert(products, item) end
 					end
 				end
 				return { ok = true, products = products }
@@ -284,28 +344,21 @@ function ShopService.Init()
 			elseif action == "Ack" or action == "CompSeen" or action == "FixedSeen" or action == "LostSeen" then
 				return { ok = true }
 			elseif action == "Buy" then
-				if DataService.IsStudio then
-					if type(arg) == "string" then
-						if arg == "AutoTrain" then
-							data.Settings.AutoTrainOn = true
-							data.OwnedPasses["AutoTrain"] = true
-						elseif arg == "AutoSkip" then
-							data.Settings.AutoSkipOn = true
-							data.OwnedPasses["AutoSkip"] = true
-						elseif arg == "VIP" then
-							data.OwnedPasses["VIP"] = true
-						else
-							data.OwnedPasses[passFields[arg] or arg] = true
-						end
-						DataService.SyncAttributes(player)
-					end
-					if purchaseResult and purchaseResult:IsA("RemoteEvent") then
-						purchaseResult:FireClient(player, "ok", { key = arg })
-					end
-					return { ok = true, key = arg }
+				return requestPurchase(player, data, arg)
+			elseif action == "SimConfirm" and DataService.IsStudio then
+				local pending = simulations[player]
+				if not pending or pending.token ~= arg or os.clock() > pending.expires then return { ok = false } end
+				simulations[player] = nil
+				if confirmed ~= true or not activeProfile(player, data) then return { ok = false } end
+				local item = pending.item
+				local amount = packAmount(data, item)
+				if item.Pass then
+					data.OwnedPasses[passFields[item.Key]] = true
+					DataService.SyncAttributes(player)
+				else
+					grantPack(player, item, amount)
 				end
-				return requestPass(player, data, arg)
-			elseif action == "SimConfirm" or action == "GiftAccept" then
+				present(player, pending.token, item, amount)
 				return { ok = true }
 			end
 			return { ok = false }
@@ -343,13 +396,23 @@ function ShopService.Init()
 				if not DataService.Save(player) then
 					return Enum.ProductPurchaseDecision.NotProcessedYet
 				end
+				local notice = meta.pendingReceipts[purchaseId]
 				meta.pendingReceipts[purchaseId] = nil
+				if type(notice) == "table" then present(player, purchaseId, notice.item, notice.amount) end
 			end
 			return Enum.ProductPurchaseDecision.PurchaseGranted
 		end
 		if data.ProcessedPurchases[purchaseId] then return confirm() end
 		local granted = false
-		if VoidSpearConfig.IsProduct(pid) then
+		local item = ProductCatalog.ByProductId(pid)
+		local amount = item and packAmount(data, item)
+		if amount then
+			-- Honor pending receipts even after prompts are switched off.
+			local balance = if item.Kind == "Cash" then data.Money else data.Power
+			if balance + amount > 1e300 then return Enum.ProductPurchaseDecision.NotProcessedYet end
+			grantPack(player, item, amount)
+			granted = true
+		elseif VoidSpearConfig.IsProduct(pid) then
 			local bundle = VoidSpearConfig.BundleForProduct(pid)
 			local cnt = bundle and bundle.Count or 1
 			data.LuckCharges = (data.LuckCharges or 0) + cnt
@@ -367,12 +430,6 @@ function ShopService.Init()
 			end
 		end
 		if not granted then
-			-- Catalog-driven grants for the remaining product kinds.
-			-- NOTE: cash/power packs, rift eggs, machine levels, potions,
-			-- offline-income double, starter pack and gifts have no grant
-			-- handler yet — see docs/SECURITY.md. Do not put those
-			-- products on sale until their handlers are implemented.
-			local item = ProductCatalog.ByProductId(pid)
 			if item and item.Kind == "TrainBubble" then
 				data.TrainBubbleCredit = (data.TrainBubbleCredit or 0) + 1
 				granted = true
@@ -390,7 +447,7 @@ function ShopService.Init()
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
 		data.ProcessedPurchases[purchaseId] = true
-		meta.pendingReceipts[purchaseId] = true
+		meta.pendingReceipts[purchaseId] = if amount then { item = item, amount = amount } else true
 		return confirm()
 	end
 end

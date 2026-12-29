@@ -40,6 +40,8 @@ local function resetPlot(plot, plotId)
 		if ts then
 			ts:SetAttribute("OwnerUserId", 0)
 			ts:SetAttribute("PlotId", plotId)
+			local model = ts:FindFirstChild("Visual") or ts:FindFirstChild("MachineModel")
+			if model then model:Destroy() end
 			ts:SetAttribute("Tier", "None")
 		end
 		local ms = contents:FindFirstChild("MachineUpgradeSign")

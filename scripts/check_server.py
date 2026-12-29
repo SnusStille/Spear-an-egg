@@ -1,0 +1,360 @@
+"""Run from the root of Spear-an-egg. No connections to Roblox or actual accounts."""
+from pathlib import Path
+import shutil,subprocess,sys,tempfile
+src=Path(sys.argv[1] if len(sys.argv)>1 else 'src')
+p="""
+local now = 1800000000
+local os = {time=function() return now end,clock=function() return now end}
+local task={wait=function(t) now+=t end,spawn=function() end,defer=function() end}
+local function copy(t)
+ if type(t)~="table" then return t end
+ local r={} for k,v in pairs(t) do r[k]=copy(v) end return r
+end
+local function warn(...) end
+local function nop() end
+local workspace={FindFirstChild=nop}
+local Random={new=nop}
+local remote={}
+for _,name in {"LiveEventAdmin","OwnerAdmin","RealmLaunchAdmin","FeedbackAdmin","Purchase","PetInventory","ThrowSlot","EggEncounterPick","TutorialEggPick"} do
+ remote[name]={IsA=function(_,kind) return kind=="RemoteFunction" end}
+end
+local config={SnowGate=true}
+local node={FindFirstChild=nop,SetAttribute=function(self,k,v) self[k]=v end,GetAttribute=function(self,k) return self[k] or config[k] end}
+local remotes={FindFirstChild=function(_,key) return remote[key] end}
+function node:WaitForChild(k) if k=="Remotes" then return remotes elseif k=="Shared" then return self else return k end end
+node.Shared={ThrowConfig="ThrowConfig"}
+local vectorMetatable={__unm=function(v) return v end,__add=function(v) return v end,__index={Cross=nop}}
+local Vector3={new=function() return setmetatable({},vectorMetatable) end}
+local Vector2=Vector3
+local CFrame={new=Vector3.new,fromMatrix=Vector3.new}
+local script={Parent=node}
+local Instance={new=function() return table.clone(node) end}
+local Enum={CreatorType={User="User"},ProductPurchaseDecision={NotProcessedYet="pending",PurchaseGranted="granted"}}
+local Color3={fromRGB=function(...) return {...} end}
+local db,market,players={},{},{}
+local live=true
+local function signal()
+ local listeners={}
+ return {Connect=function(self,f) table.insert(listeners,f) end,fire=function(...) for _,fn in listeners do fn(...) end end}
+end
+remote.GiantEggJoin={IsA=function(_,kind) return kind=="RemoteFunction" end}
+remote.GiantEggAct={IsA=function(_,kind) return kind=="RemoteEvent" end,OnServerEvent=signal()}
+local plr
+local ids={}
+function db:GetDataStore(name)
+ if not ids[name] then
+  local t={rows={},writes=0,reads=0}
+  function t:GetAsync(k) self.reads+=1 assert(not self.failRead) return copy(self.rows[k]) end
+  function t:SetAsync(k,v) assert(not self.failWrite) self.writes+=1 self.rows[k]=copy(v) end
+  function t:UpdateAsync(k,cb)
+   local v=cb(copy(self.rows[k]))
+   if self.conflict then self.rows[k]=copy(self.conflict) v=cb(copy(self.conflict)) end
+   assert(not self.failWrite)
+   if v~=nil then self:SetAsync(k,v) end
+   return copy(v)
+  end
+  ids[name]=t
+ end
+ return ids[name]
+end
+function players:GetPlayers() return {plr} end
+function players:GetPlayerByUserId(id) if plr and plr.UserId==id then return plr end end
+local game={CreatorType="User",CreatorId=0,GameId=10796398333}
+local services={Workspace=workspace,HttpService={GenerateGUID=function() return "offline" end},ReplicatedStorage=node,DataStoreService=db,Players=players,MarketplaceService=market,RunService={IsStudio=function() return not live end}}
+function game:GetService(k) return services[k] end
+function game:BindToClose(f) self.close=f end
+local mods={SpearCatalog={Economy={},Get=nop},PlotConfig={},ZoneConfig={Zones={}},EconomyConfig={PlotIncomeMultiplier=function() return 1 end},IndexConfig={LuckMultiplier=function() return 1 end}}
+local function require(k) return mods[k] or {} end
+local factories={}
+"""
+for name in 'ThrowConfig ThrowMath OwnerConfig ShopBindings RobuxShopConfig LuckySpinConfig VoidSpearConfig OfflineIncomeConfig TrainingBubbleConfig VipConfig ProductCatalog OwnerAuth LiveEventConfig DataService ShopService AdminRewards ProgressionService AdminService PlotService ThrowService EventsAndWorldService'.split():
+ path=next(src.glob('**/'+name+'.luau'))
+ p+='factories.'+name+'=function()\n'+path.read_text()+'\nend\n'
+ if name=="ShopBindings":
+  p+="""
+game.CreatorId=mods.OwnerConfig.GetOwnerUserId()
+local unlinked=factories.ShopBindings()
+assert(not unlinked.PassCheckout)
+for _,group in {unlinked.Products,unlinked.Passes} do
+ for _,id in pairs(group) do assert(id==0) end
+end
+print("PASS default config all IDs unlinked, checkout disabled")
+"""
+  test=path.read_text()
+  import re,itertools
+  # Local-only fake IDs exercise both current handlers and retired receipt paths.
+  count=itertools.count(100)
+  test=re.sub(r'(\w+) = 0,',lambda m:m.group(1)+' = '+str(next(count))+',',test)
+  p+="factories.ShopBindings=function()\n"+test+"\nend\n"
+  p+="""
+config.StilleCheckout=true
+live=false
+assert(not factories.ShopBindings().PassCheckout)
+live=true
+game.GameId=0
+assert(not factories.ShopBindings().PassCheckout and factories.ShopBindings().Passes.x2Cash==0)
+game.GameId=10796398333
+game.CreatorId=0
+assert(not factories.ShopBindings().PassCheckout and factories.ShopBindings().Products.AutoTrain==0)
+game.CreatorId=mods.OwnerConfig.GetOwnerUserId()
+print("PASS wrong creator, wrong universe and studio gate")
+market.PromptGamePassPurchaseFinished=signal()
+Enum.InfoType={GamePass="pass",Product="product"}
+function market:GetDeveloperProductsAsync()
+ return {GetCurrentPage=function() return {{ProductId=mods.ShopBindings.Products.Cash1}} end,IsFinished=true}
+end
+function market:PromptProductPurchase(user, id) self.promptedProduct=id end
+local lastSim
+remote.PurchaseResult={FireClient=function(_,p,kind,info) if kind=="SimPrompt" then lastSim=info.Token end end}
+remote.CommunityChest={IsA=function() return true end}
+local owner=game.CreatorId
+local prompted,paid={},{}
+function market:UserOwnsGamePassAsync(uid,id) return id==mods.ShopBindings.Passes.VIP or paid[id]==true end
+function market:PromptGamePassPurchase(player,id) table.insert(prompted,id) end
+function market:GetProductInfoAsync(id,kind) return {IsForSale=true,Creator={CreatorTargetId=owner}} end
+"""
+ if name not in ('DataService' ,'ShopService','AdminRewards','ProgressionService','AdminService','PlotService','ThrowService','EventsAndWorldService'): p+='mods.'+name+'=factories.'+name+'()\n'
+p+="""
+local D,P,L
+local function boot(job)
+ game.JobId=job
+ players.PlayerAdded=signal() players.PlayerRemoving=signal()
+ plr=table.clone(node) plr.UserId=101 plr.Name="Test"
+ function plr:Kick() self.kicked=true end
+ D=factories.DataService()
+ mods.DataService=D
+ D.SyncAttributes=nop
+ D.Init()
+ factories.ShopService().Init()
+ P=D.Store L=D.SessionStore
+end
+local fails=0
+local function check(name,good)
+ print(if good then "PASS" else "FAIL",name)
+ if not good then fails+=1 end
+end
+local function receipt(id,key)
+ return market.ProcessReceipt({PlayerId=101,ProductId=id,PurchaseId=key})
+end
+local function reset() ids={} boot("A") end
+reset()
+local m,c=mods.ThrowMath,mods.ThrowConfig
+check("meter endpoints",m.MeterValue(0)==0 and m.MeterValue(c.MeterHalfPeriod)==c.MeterMax and m.MeterValue(c.MeterHalfPeriod*2)==0)
+local bounded=true
+for i=0,10000 do
+ local v=m.MeterValue(i/1000)
+ if not (v>=0 and v<=c.MeterMax) then print("outside",i/1000,m.MeterPosition(i/1000),v) end
+ bounded=bounded and v>=0 and v<=c.MeterMax
+end
+check("10001 meter samples",bounded)
+local d=D.Load(plr)
+local buy=remote.Purchase.OnServerInvoke
+check("catalog allowlist",#buy(plr,"Catalog").products==9)
+check("unsupported purchases",not buy(plr,"Buy","VIP").ok and not buy(plr,"Buy",100).ok and not buy(plr,"Buy","AutoTrain").ok)
+check("zero receipt cannot grant",receipt(0,"pidzero")=="pending")
+local cash=mods.ShopBindings.Passes.x2Cash
+owner=0
+check("reject foreign creator",not buy(plr,"Buy","x2Cash").ok and #prompted==0)
+owner=game.CreatorId now+=4
+check("only valid prompt",buy(plr,"Buy","x2Cash").ok and prompted[1]==cash and not d.OwnedPasses["2xMoney"])
+check("cooldown",not buy(plr,"Buy","x2Cash").ok and #prompted==1)
+market.PromptGamePassPurchaseFinished.fire(plr,cash,true)
+check("unverified event no benefit",not d.OwnedPasses["2xMoney"])
+paid[cash]=true
+market.PromptGamePassPurchaseFinished.fire(plr,cash,true)
+check("verified pass delivered",d.OwnedPasses["2xMoney"])
+now+=4
+check("owned no repeat",not buy(plr,"Buy","x2Cash").ok and #prompted==1)
+check("owner+nonadmins",mods.OwnerAuth.IsAdmin({UserId=mods.OwnerConfig.OWNER_USER_ID}) and not mods.OwnerAuth.IsAdmin({UserId=2}) and not mods.OwnerAuth.IsAdmin(plr))
+check("pass mapping simulated",d.OwnedPasses.VIP and not d.OwnedPasses.AutoSkip)
+now+=4
+check("product foreign universe",not buy(plr,"Buy","Power1").ok)
+now+=4
+check("product prompt no grant",buy(plr,"Buy","Cash1").ok and market.promptedProduct==mods.ShopBindings.Products.Cash1 and d.Money==0)
+check("real mode rejects simulation",not buy(plr,"SimConfirm","offline",true).ok)
+P.failWrite=true
+check("cash save pending",receipt(market.promptedProduct,"cash1")=="pending" and d.Money==200)
+P.failWrite=false
+check("cash saved once",receipt(market.promptedProduct,"cash1")=="granted" and P.rows["101"].Money==200)
+now+=95 boot("B") d=D.Load(plr)
+check("cash duplicate on restart",receipt(market.promptedProduct,"cash1")=="granted" and d.Money==200)
+D.IsStudio=true
+local sim=remote.Purchase.OnServerInvoke
+check("studio cancel",sim(plr,"Buy","Cash1").simulated and not sim(plr,"SimConfirm",lastSim,false).ok and d.Money==200)
+check("studio confirm once",sim(plr,"Buy","Cash1").simulated and sim(plr,"SimConfirm",lastSim,true).ok and not sim(plr,"SimConfirm",lastSim,true).ok and d.Money==400)
+D.IsStudio=false
+reset() d=D.Load(plr)
+d.Money=1742 d.Power=123 d.TotalHatches=11 d.GiantEggsBroken=3 d.Level=9 d.XP=17 d.TutorialStep=6
+d.Pets.u={PetId="Meadow_1",Locked=true} d.Hotbar="u" d.PlacedPets.v={x=1,z=1}
+d.Quests={day=1,claimed=true} d.HunterGuild={day=1,rr=2}
+players.PlayerRemoving.fire(plr)
+boot("B")
+d=D.Load(plr)
+check("immediate reconnect other job",not plr.kicked and d.Money==1742)
+now+=95 boot("C") d=D.Load(plr)
+check("money/power/level/XP/tutorial",d.Money==1742 and d.Power==123 and d.Level==9 and d.XP==17 and d.TutorialStep==6)
+check("pets+inventory+placed",d.Pets.u and d.Pets.u.Locked and d.Hotbar=="u" and d.PlacedPets.v.x==1)
+check("egg counters",d.TotalHatches==11 and d.GiantEggsBroken==3)
+check("quests+guild",d.Quests and d.Quests.claimed and d.HunterGuild and d.HunterGuild.rr==2)
+d.Money=201 game.close() boot("D") d=D.Load(plr)
+check("restart after BindToClose",not plr.kicked and d.Money==201)
+reset() P.failRead=true D.Load(plr) D.Save(plr)
+check("failed read never overwrites",plr.kicked and P.reads==4 and P.writes==0)
+reset() L.rows["101"]={job="busy",ts=now} D.Load(plr) D.Save(plr)
+check("busy session",plr.kicked and P.writes==0 and P.reads==0)
+reset() L.failWrite=true D.Load(plr)
+check("uncommitted lock not accepted",plr.kicked and P.reads==0)
+reset() L.conflict={job="busy",ts=now} D.Load(plr)
+check("lock retry conflict",plr.kicked and P.reads==0)
+reset() d=D.Load(plr) L.rows["101"]={job="other",ts=now}
+D.Save(plr)
+check("lost session stops save",P.writes==0)
+reset() P.rows["101"]="invalid" D.Load(plr) D.Save(plr)
+check("reject invalid stored data",plr.kicked and P.writes==0)
+reset() d=D.Load(plr)
+check("unknown product",receipt(-1,"unknown")=="pending")
+local bubble=mods.ProductCatalog.Get("TrainX50").Id
+check("duplicate receipt memory",receipt(bubble,"a")=="granted" and receipt(bubble,"a")=="granted" and d.TrainBubbleCredit==1)
+now+=95 boot("B") d=D.Load(plr)
+check("duplicate receipt after reload",receipt(bubble,"a")=="granted" and d.TrainBubbleCredit==1)
+P.failWrite=true
+check("failed receipt save returns pending",receipt(bubble,"b")=="pending")
+check("retry during outage returns pending",receipt(bubble,"b")=="pending")
+P.failWrite=false
+check("retry after recovery persists once",receipt(bubble,"b")=="granted" and d.TrainBubbleCredit==2 and P.rows["101"].TrainBubbleCredit==2)
+reset() P.failRead=true D.Load(plr)
+check("receipt during poisoned profile",receipt(bubble,"bad")=="pending" and P.writes==0)
+reset() d=D.Load(plr)
+local n=0
+for _,i in mods.ProductCatalog.Items do
+ local decision="n/a"
+ if not i.Pass and i.Id>0 then
+  n+=1
+  local beforeGrant={d.SpinTickets,d.TrainBubbleCredit,d.LuckCharges,d.Money,d.Power}
+  local id="order"..n
+  decision=receipt(i.Id,id)
+  if decision=="granted" then
+   local before={d.SpinTickets,d.TrainBubbleCredit,d.LuckCharges,d.VoidPaid}
+   local r=receipt(i.Id,id)
+   local same=r=="granted" and P.rows["101"].ProcessedPurchases[id]
+   if i.Kind=="Cash" then same=same and d.Money==beforeGrant[4]+math.max(beforeGrant[4],2500)*i.Pct
+   elseif i.Kind=="Power" then same=same and d.Power==beforeGrant[5]+math.floor(math.max(beforeGrant[5],25)*i.Pct)
+   elseif i.Kind=="Spin" then same=same and d.SpinTickets==beforeGrant[1]+i.Spins
+   elseif i.Kind=="TrainBubble" then same=same and d.TrainBubbleCredit==beforeGrant[2]+1
+   elseif i.Kind=="AutoTrain" then same=same and d.OwnedPasses.AutoTrain==true
+   else same=same and d.LuckCharges==beforeGrant[3]+i.Count end
+   for j,v in {d.SpinTickets,d.TrainBubbleCredit,d.LuckCharges,d.VoidPaid} do same=same and v==before[j] end
+   check("receipt persisted + repeat "..i.Key,same)
+  end
+ end
+ print("ITEM",i.Key,i.Kind,i.Id,i.Robux,i.Random==true,i.Retired==true,decision)
+end
+reset() d=D.Load(plr)
+mods.PetConfig={List={{Id="Meadow_1",DisplayName="Mouse"}},Get=function() return {DisplayName="Mouse"} end,GetMoneyPerSecond=function() return 4 end}
+mods.MutationConfig={IsSize=nop,IsVisual=nop,Apply=function(income) return income end,ShouldAutoLock=nop}
+reset() d=D.Load(plr)
+mods.PlotService=factories.PlotService()
+mods.ThrowService=factories.ThrowService()
+mods.PlotService.Init() mods.ThrowService.Init()
+mods.AdminRewards=factories.AdminRewards()
+mods.CommunityChestConfig={GroupId=5,Cash=5000,PetPool={"Meadow_1"}}
+services.GroupService={GetGroupsAsync=function() return {} end}
+factories.ProgressionService().Init()
+local panel=factories.AdminService()
+panel.Init(mods.AdminRewards)
+for _,key in {"LiveEventAdmin","OwnerAdmin","RealmLaunchAdmin","FeedbackAdmin"} do
+ check("non-admin denied "..key,remote[key].OnServerInvoke(plr,"state").reason=="Not authorized")
+end
+check("admin status",remote.LiveEventAdmin.OnServerInvoke({UserId=mods.OwnerConfig.OWNER_USER_ID},"servers").ok)
+local claim=remote.ThrowSlot.OnServerInvoke
+local a=claim(plr,"Claim",0)
+local b=claim({UserId=102},"Claim",0)
+check("two simulated players get separate slots",math.abs(a-b)>=6)
+local opt={HatchId="h1",PetId="Meadow_1",Mutation={Size="Normal",Visual="Normal"}}
+mods.ThrowService.PendingThrows[plr]={token="test",options={opt},defaultIndex=1}
+check("hatch + tutorial",remote.EggEncounterPick.OnServerInvoke(plr,"test",1).ok and d.Pets.h1 and d.TutorialStep==2)
+check("one hatch per pick",not remote.TutorialEggPick.OnServerInvoke(plr,"test",1).ok and d.TotalHatches==1)
+local inv=remote.PetInventory.OnServerInvoke
+check("hotbar",inv(plr,"SetHotbar",{"h1","h1"}).ok and d.Hotbar=="h1")
+check("locked pet retained",inv(plr,"Lock","h1",true).ok and not inv(plr,"Sell","h1").ok and d.Money==0)
+inv(plr,"Lock","h1",false)
+local sold=inv(plr,"SellMany",{"h1","h1"},true)
+check("single payout",sold.count==1 and d.Money==100 and not d.Pets.h1)
+local admin={UserId=mods.OwnerConfig.OWNER_USER_ID}
+local liveAdmin=remote.LiveEventAdmin.OnServerInvoke
+local a=liveAdmin(admin,"boosts",{seconds=3,luck=7,money=3,xp=4})
+check("live boost confirmed",a.ok and a.servers[1].v==a.v and a.servers[1].at==now and D.ComputeLuck(plr)==7 and D.EventBoosts.Money==3 and D.EventBoosts.XP==4)
+now+=4
+check("blizzard",liveAdmin(admin,"snow",{op="start"}).ok and D.ComputeLuck(plr)==2 and D.EventBoosts.XP==1)
+check("blizzard off",liveAdmin(admin,"snow",{op="disable"}).ok and D.ComputeLuck(plr)==1)
+check("event delay",liveAdmin(admin,"start",{delayMinutes=3}).state.startAt==now+180)
+check("event stop",liveAdmin(admin,"stop").ok)
+local old=d.SpinTickets
+check("server reward",liveAdmin(admin,"reward",{spins=2,minutes=1}).ok and d.SpinTickets==old+2)
+panel.OnLoaded(plr)
+check("server reward once",d.SpinTickets==old+2 and not liveAdmin(admin,"reward",{spins=2,minutes=1}).ok)
+local grant=remote.OwnerAdmin.OnServerInvoke
+check("gift catalog",#grant(admin,"catalog").rewards==5)
+check("lookup",grant(admin,"lookup",{query="@Test"}).UserId==plr.UserId)
+check("unknown action denied",not grant(admin,"missing").ok and not liveAdmin(admin,"other").ok)
+check("no global",not grant(admin,"grant",{scope="global",reward="money",qty=1}).ok)
+check("cap spins",not grant(admin,"grant",{scope="server",reward="spins",qty=11}).ok)
+local pre=d.Money
+check("grant money",grant(admin,"grant",{scope="player",userId=plr.UserId,reward="money",qty=17}).ok and d.Money==pre+17)
+check("grant power",grant(admin,"grant",{scope="server",reward="power",qty=33}).ok and d.Power>=33)
+check("pet gift",grant(admin,"grant",{scope="server",reward="pet:Meadow_1",qty=1}).ok and d.Pets.offline)
+local realm=remote.RealmLaunchAdmin.OnServerInvoke
+check("pause resume",realm(admin,"pause",{on=true}).s.paused and realm(admin,"pause",{on=false}).open)
+check("realm server",realm(admin,"check").ping==realm(admin,"servers").list.new[1].ping and not realm(admin,"trip").ok)
+local chest=remote.CommunityChest.OnServerInvoke
+check("non-member",chest(plr,"Claim").reason=="notMember" and d.Money==pre+17)
+services.GroupService.GetGroupsAsync=function() return {{Id=5}} end
+now+=2
+check("community reward once",chest(plr,"State").member and chest(plr,"Claim").ok and not chest(plr,"Claim").ok and d.Money==pre+5017)
+local purchase=remote.Purchase.OnServerInvoke
+print("OBS","Purchase.Buy",purchase(plr,"Buy","AutoTrain").reason)
+print("OBS","Purchase.Catalog size",#purchase(plr,"Catalog").products)
+reset() d=D.Load(plr)
+local delayed={}
+task.delay=function(t,f) delayed[t]=f end
+workspace.GetServerTimeNow=os.time
+services.HttpService.JSONEncode=function(_,t) return t end
+vectorMetatable.__sub=function() return {Magnitude=5} end
+plr.Character={FindFirstChild=function() return {Position=Vector3.new()} end}
+CFrame.lookAt=Vector3.new
+mods.GiantEggConfig={Damage=function() return 1,false end,MaxHP=function() return 100 end,Worlds={"Meadow"}, Center=Vector3.new(),Slots={0,27},Ring=13.4,MaxDistance=46,Fall=3,Fight=45,After=6,Gone=4}
+mods.ProgressionService={TrackProgress=nop}
+mods.PetConfig.GetWorldPets=function() return {{Id="Meadow_1",DisplayName="Mouse"}} end
+local world=factories.EventsAndWorldService()
+world.Init()
+local egg=world.SpawnGiantEgg()
+check("giant egg fall",type(egg.id)=="number" and node.GiantEgg.phase=="fall" and node.GiantEgg.landAt==now+3 and not remote.GiantEggJoin.OnServerInvoke(plr).ok)
+now+=3 delayed[3]()
+local joined=remote.GiantEggJoin.OnServerInvoke(plr)
+check("giant egg joined",joined.ok and joined.at and joined.n==0 and plr.GiantEggFight==egg.id and node.GiantEgg.phase=="fight")
+remote.GiantEggAct.OnServerEvent.fire(plr,"hit","hit")
+remote.GiantEggAct.OnServerEvent.fire(plr,"hit","hit")
+check("giant egg hit cooldown",world.EggState.hp==99)
+check("giant egg hp",node.GiantEggHP==99 and not world.SpawnGiantEgg())
+now+=1
+egg.hp=1
+local broken=d.GiantEggsBroken
+remote.GiantEggAct.OnServerEvent.fire(plr,"hit","hit")
+check("giant egg burst",node.GiantEgg.phase=="burst" and d.GiantEggsBroken==broken+1)
+delayed[6]()
+check("giant egg cleanup",node.GiantEgg==nil and plr.GiantEggFight==nil)
+world.SpawnGiantEgg()
+now+=3 delayed[3]()
+remote.GiantEggJoin.OnServerInvoke(plr)
+now+=45 delayed[48]()
+check("timeout no reward",node.GiantEgg.phase=="gone" and d.GiantEggsBroken==broken+1)
+players.PlayerRemoving.fire(plr)
+check("giant egg clears player on disconnect",world.EggState.players[plr]==nil)
+print("TOTAL_FAILED",fails)
+assert(fails==0,"see failed tests")
+"""
+with tempfile.TemporaryDirectory() as td:
+ path=Path(td)/'audit.luau';path.write_text(p)
+ r=subprocess.run([shutil.which('luau') or '.tools/bin/luau',str(path)],stdout=subprocess.PIPE,text=True)
+ print(r.stdout,end='')
+ sys.exit(r.returncode)

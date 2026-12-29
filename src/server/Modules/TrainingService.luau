@@ -61,38 +61,44 @@ function TrainingService.AwardHit(player, isAuto)
 	return gain
 end
 
+-- Both plot assignment and upgrades must restore the model AND the upgrade sign.
 function TrainingService.ApplyMachineModel(plot, level)
-	if not plot then return end
-	local contents = plot:FindFirstChild("Contents")
-	local ts = contents and contents:FindFirstChild("TrainingStation")
-	if not ts then return end
-	local old = ts:FindFirstChild("MachineModel")
-	if old then old:Destroy() end
-	if not level or level < 1 then
-		ts:SetAttribute("Tier", "None")
-		return
+	local contents = plot and plot:FindFirstChild("Contents")
+	local station = contents and contents:FindFirstChild("TrainingStation")
+	if not station then return false end
+	level = math.clamp(math.floor(tonumber(level) or 0), 0, EconomyConfig.Machine.MaxLevel)
+	local old = station:FindFirstChild("Visual") or station:FindFirstChild("MachineModel")
+	local sign = contents:FindFirstChild("MachineUpgradeSign")
+	if sign then
+		local atMax = level >= EconomyConfig.Machine.MaxLevel
+		sign:SetAttribute("Level", level)
+		sign:SetAttribute("Max", atMax)
+		sign:SetAttribute("Cost", if atMax then 0 else EconomyConfig.MachineCost(level + 1))
 	end
-	local tierName = EconomyConfig.MachineName(level):gsub(" Trainer$", "")
+	if level == 0 then
+		if old then old:Destroy() end
+		station:SetAttribute("Tier", "None")
+		return true
+	end
+	local tier = EconomyConfig.MachineName(level):gsub(" Trainer$", "")
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local tiersFolder = assets and assets:FindFirstChild("MachineTiers")
-	local tpl = tiersFolder and tiersFolder:FindFirstChild(tierName)
-	if not tpl then
-		ts:SetAttribute("Tier", tierName)
-		return
+	local tiers = assets and assets:FindFirstChild("MachineTiers")
+	local template = tiers and tiers:FindFirstChild(tier)
+	local root = station:FindFirstChild("Root")
+	if not (template and template:IsA("Model") and root and root:IsA("BasePart")) then
+		warn("[Training] Cannot restore", tier, plot.Name)
+		return false
 	end
-	local root = ts:FindFirstChild("Root")
-	local clone = tpl:Clone()
-	clone.Name = "MachineModel"
-	for _, desc in ipairs(clone:GetDescendants()) do
-		if desc:IsA("BasePart") then
-			desc.Anchored = true
-		end
+	local model = template:Clone()
+	model.Name = "Visual" -- MachineTierFx and the training pad look up this child.
+	for _, part in ipairs(model:GetDescendants()) do
+		if part:IsA("BasePart") then part.Anchored = true end
 	end
-	if root and root:IsA("BasePart") then
-		clone:PivotTo(root.CFrame)
-	end
-	ts:SetAttribute("Tier", tierName)
-	clone.Parent = ts
+	model:PivotTo(root.CFrame)
+	if old then old:Destroy() end
+	model.Parent = station
+	station:SetAttribute("Tier", tier)
+	return true
 end
 
 function TrainingService.Init()
@@ -110,18 +116,13 @@ function TrainingService.Init()
 			if not DataService.SpendMoney(player, cost) then
 				return { ok = false, reason = "money" }
 			end
-			data.MachineLevel = nextLevel
 			local plot = PlotService.GetPlot(player)
-			local contents = plot and plot:FindFirstChild("Contents")
-			local ts = contents and contents:FindFirstChild("TrainingStation")
-			TrainingService.ApplyMachineModel(plot, nextLevel)
-			local ms = contents and contents:FindFirstChild("MachineUpgradeSign")
-			if ms then
-				ms:SetAttribute("Level", nextLevel)
-				local isMax = nextLevel >= EconomyConfig.Machine.MaxLevel
-				ms:SetAttribute("Max", isMax)
-				ms:SetAttribute("Cost", if isMax then 0 else EconomyConfig.MachineCost(nextLevel + 1))
+			if not TrainingService.ApplyMachineModel(plot, nextLevel) then
+				DataService.AddMoney(player, cost)
+				TrainingService.ApplyMachineModel(plot, data.MachineLevel)
+				return { ok = false, reason = "station" }
 			end
+			data.MachineLevel = nextLevel
 			if data.TutorialStep == 4 then
 				data.TutorialStep = 5
 				player:SetAttribute("TutorialStep", 5)

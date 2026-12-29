@@ -1,3 +1,5 @@
+> Historical migration snapshot. For the current TEST 05 build, supported products and release checks, see [TEST 05](TEST-05.md).
+
 # Migration status report — Spear an Egg! (2026-12-28)
 
 Stilledev infrastructure migration: acquired place build → production

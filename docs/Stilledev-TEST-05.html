@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Spear an Egg! · Koppla butiken</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101528;color:#f6f7ff;font:16px/1.5 system-ui,sans-serif}
+main{width:min(920px,94%);margin:38px auto 80px}h1{font-size:clamp(30px,5vw,47px);letter-spacing:-.04em;margin:8px 0}h2{font-size:22px;margin:0 0 8px}p{margin:6px 0 14px;color:#cdd5ee}
+a{color:#8edfff;text-underline-offset:4px}small,.hint{color:#afbeda;font-size:14px}b{color:#ffda76}header{margin-bottom:26px}header b{font-size:13px;letter-spacing:.13em}
+section{margin-bottom:15px;background:#1a213b;border:1px solid #354067;border-radius:20px;padding:22px}
+label.row{display:grid;grid-template-columns:1.6fr 1.1fr 1.2fr;gap:12px;align-items:center;padding:9px 0;border-top:1px solid #303b61}
+input,select,textarea,button{font:inherit;border:1px solid #48557e;border-radius:9px;padding:10px 12px;min-width:0;background:#11182c;color:#fff;width:100%}textarea{font:13px/1.5 ui-monospace,monospace;resize:vertical}
+input:focus,select:focus,button:focus,textarea:focus{outline:2px solid #81ddff}button{background:#ffdb70;color:#191d32;font-weight:750;border:0;width:auto;cursor:pointer;padding:12px 24px}button:disabled{opacity:.5;cursor:default}
+#status{color:#84f2cc;font-weight:600}#status.err{color:#ffa59a}ol{padding-left:22px}li{margin:6px auto}
+@media(max-width:600px){section{padding:16px}label.row{grid-template-columns:1.3fr 1fr;gap:4px}input{grid-column:span 2}.row .hint{text-align:right}main{margin-top:20px}}
+</style>
+<main><header><b>STILLEDEV &nbsp; / &nbsp; SPEAR AN EGG! &nbsp; / &nbsp; TEST 05</b>
+<h1>Koppla butiken och communityn</h1>
+<p>Det här verktyget skapar ett kommando för Roblox Studio. Det körs lokalt och skickar inga uppgifter. Använd bara numeriska ID:n. Lämna tomt för att behålla nuvarande värde.</p>
+<a target="_blank" rel="noopener" href="https://create.roblox.com/dashboard/creations/experiences/10796398333/overview">Öppna Creator Dashboard ↗</a></header>
+<section><h2>1. Skapa pass</h2><p>Välj <b>@Stille6912</b> och upplevelse <b>10796398333</b>. Öppna Monetization → Passes → Create a Pass. Ange bild och namn. Välj Sales, slå på Item for Sale och spara priset. Kopiera passets ID via ⋯.</p>
+<div id="passes"></div></section>
+<section><h2>2. Skapa produkter</h2><p>Öppna Monetization → Developer Products → Create a Developer Product i samma upplevelse. Kopiera Product ID för varje paket. Priserna nedan är spelets grundpriser i Robux.</p>
+<div id="products"></div><small>Spelaren får angiven andel av saldot när köpet levereras. Spelet räknar på minst 2 500 Cash respektive 25 Power. Power avrundas nedåt. Håll externa köp avstängda.</small></section>
+<section><h2>3. Lägg till din community</h2>
+<p>Öppna <a target="_blank" rel="noopener" href="https://www.roblox.com/communities">Roblox Communities ↗</a> och välj Create Community. Kontrollera eventuell avgift innan du godkänner. Välj ett namn, exempelvis Stilledev, och öppet medlemskap. Kopiera siffrorna efter /communities/ från adressen.</p>
+<label class="row"><strong>Community ID</strong><span class="hint">Valfritt</span><input id="StilleCommunityId" placeholder="Community ID" inputmode="numeric" autocomplete="off"></label>
+<small>Studio hämtar gruppnamnet och kontrollerar att gruppen ägs av Stille. Spelet fortsätter vara personligt ägt.</small></section>
+<section><h2>4. Välj läge för riktiga köp</h2>
+<select id="mode" aria-label="Köpläge"><option value="">Behåll nuvarande läge (av i TEST 05)</option><option value="false">Stäng av köp och behåll alla ID:n</option><option value="true">Aktivera köp för kopplade varor efter publicering</option></select>
+<p>Testa i Studio först. Där simuleras köp alltid. Kontrollera att varje ID matchar rätt produkt innan du aktiverar. En felkopplad produkt kan ge fel belöning.</p>
+<p role="status" id="status"></p><textarea id="command" readonly rows="9" aria-label="Studiokommando" placeholder="Fyll i minst ett ID eller välj köpläge"></textarea>
+<button type="button" id="copy" disabled>Kopiera kommando</button>
+<ol><li>Öppna filen <b>Spear-an-Egg-Stilledev-TEST-05.rbxl</b> och stoppa Play.</li><li>Öppna <b>Command Bar</b> i Studio. Klistra in hela kommandot och kör. Kontrollera Output och spara en ny lokal kopia.</li><li>Starta Play. Testa köp och avbryt. Stäng Play och aktivera riktiga köp först när alla ID:n är kontrollerade. Du kan köra ett nytt kommando med enbart ändrat köpläge.</li><li>När du vill släppa uppdateringen, välj <b>File → Publish to Roblox As…</b>, välj befintligt spel och ersätt startplatsen <b>93554999187246</b>. Säkerhetskopiera först och kontrollera att liveversionen saknar nyare ändringar.</li></ol>
+<small>Kommandot ändrar attribut i ReplicatedStorage. Det publicerar ingenting. Behåll kopplade ID:n även om du pausar försäljningen så att gamla kvitton kan levereras.</small>
+</section></main>
+<script>
+const byId=id=>document.getElementById(id);
+const groups=[
+ ["passes","StillePass_",[["x2Cash",85,"2× djurinkomst"],["x2Power",129,"2× träning"]]],
+ ["products","StilleProduct_",[["Cash1",25,"8 %"],["Cash2",55,"45 %"],["Cash3",69,"95 %"],["Cash4",169,"300 %"],["Power1",35,"160 %"],["Power2",85,"480 %"],["Power3",155,"1 000 %"]]]
+];
+for(const [id,prefix,rows] of groups)for(const [key,cost,benefit] of rows){
+ const label=document.createElement("label");label.className="row";
+ label.innerHTML="<strong>"+key+" &nbsp; <b>"+cost+" R$</b></strong><span class='hint'>"+benefit+"</span><input inputmode='numeric' autocomplete='off' id='"+prefix+key+"' placeholder='"+(id==="passes"?"Pass ID":"Product ID")+"'>";
+ byId(id).appendChild(label);
+}
+const statusText=byId("status"),output=byId("command"),copy=byId("copy");
+function render(){
+ copy.disabled=true;output.value="";statusText.className="";
+ const fail=msg=>{statusText.textContent=msg;statusText.className="err"};
+ const values=[],seen=new Set();let community=null;
+ for(const el of document.querySelectorAll("input")){
+   const n=el.value.trim();if(!n)continue;
+   if(!/^[1-9]\d*$/.test(n)||!Number.isSafeInteger(Number(n)))return fail("Ange endast ett positivt numeriskt ID för "+el.id+".");
+   if(el.id==="StilleCommunityId"){community=n;continue}
+   const id=el.id.split("_")[0]+n;
+   if(seen.has(id))return fail("Samma ID används två gånger i samma kategori.");
+   seen.add(id);values.push(el.id+" = "+n);
+ }
+ const mode=byId("mode").value;
+ if(!mode&&!values.length&&!community){statusText.textContent="Inga ändringar valda.";return}
+ const lines=[
+ 'do',
+ 'local rs = game:GetService("RunService")',
+ 'assert(rs:IsStudio() and not rs:IsRunning(), "Stop Play first")',
+ 'assert(game.GameId == 0 or (game.GameId == 10796398333 and game.PlaceId == 93554999187246 and game.CreatorType == Enum.CreatorType.User and game.CreatorId == 8955443726), "Wrong experience, place or creator")',
+ 'local s = game:GetService("ReplicatedStorage")',
+ 'assert(s:FindFirstChild("Shared") and s.Shared:FindFirstChild("ShopBindings") and s.Shared:FindFirstChild("RoleBadge"), "Open TEST 05")',
+ 'local values = { '+values.join(", ")+' }',
+ 'local any = false'
+ ];
+ for(const [,prefix,rows] of groups){
+   lines.push('do local used = {}','for _, key in ipairs({'+rows.map(([k])=>'"'+prefix+k+'"').join(", ")+'}) do','local id = values[key] or s:GetAttribute(key)','if id and id ~= 0 then','assert(type(id) == "number" and id > 0 and id < 2^53 and id % 1 == 0 and not used[id], "Invalid or duplicate ID for " .. key)','used[id] = true','any = true','end','end end');
+ }
+ if(mode==="true")lines.push('assert(any, "Add at least one pass or product first")');
+ if(community) lines.push('local group = game:GetService("GroupService"):GetGroupInfoAsync('+community+')','assert(group.Owner and group.Owner.Id == 8955443726, "Check community owner")','values.StilleCommunityId = '+community,'values.StilleCommunityName = group.Name');
+ if(mode)lines.push('values.StilleCheckout = '+mode);
+ lines.push('for key, value in pairs(values) do s:SetAttribute(key, value) print(key, value) end','print("Stilledev TEST 05 saved locally in the editor. Save your place file.")','end');
+ output.value=lines.join("\n");copy.disabled=false;
+ statusText.textContent="Kommandot är klart. "+values.length+" varu-ID:n"+(community?" och en community":"")+" angivna.";
+}
+document.addEventListener("input",render);byId("mode").addEventListener("change",render);
+copy.onclick=async()=>{output.select();try{await navigator.clipboard.writeText(output.value);copy.textContent="Kopierat ✓"}catch{copy.textContent="Tryck ⌘ C eller Ctrl C"}setTimeout(()=>copy.textContent="Kopiera kommando",2500)};
+render();
+</script></html>

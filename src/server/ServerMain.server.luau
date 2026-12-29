@@ -6,6 +6,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local PlotSpot = require(Shared:WaitForChild("PlotSpot"))
 
 local Modules = ServerScriptService:WaitForChild("Modules")
+local OwnerAuth = require(Modules:WaitForChild("OwnerAuth"))
 local DataService = require(Modules:WaitForChild("DataService"))
 local PlotService = require(Modules:WaitForChild("PlotService"))
 local TrainingService = require(Modules:WaitForChild("TrainingService"))
@@ -44,11 +45,21 @@ ShopService.Init()
 ProgressionService.Init()
 EventsAndWorldService.Init()
 SpawnAvatars.Init()
-AdminService.Init()
+AdminService.Init(require(Modules:WaitForChild("AdminRewards")))
 
 local function setupPlayer(player)
-	DataService.Load(player)
+	-- Never infer an OWNER badge from Studio edit rights or a client-selected title.
+	if OwnerAuth.IsOwner(player) then
+		player:SetAttribute("StilleRole", "Owner")
+	elseif OwnerAuth.ADMIN_USER_IDS[player.UserId] then
+		player:SetAttribute("StilleRole", "Admin")
+	end
+	local data = DataService.Load(player)
+	local meta = DataService.Meta[player]
+	if not data or not meta or not meta.loadedOK or meta.poisoned or player.Parent ~= Players then return end
+	AdminService.OnLoaded(player)
 	local plot = PlotService.Assign(player)
+	if plot then TrainingService.ApplyMachineModel(plot, data.MachineLevel) end
 	task.defer(function()
 		ProgressionService.PushInitial(player)
 	end)

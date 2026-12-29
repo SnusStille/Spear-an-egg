@@ -19,6 +19,7 @@ AdminService.State = {
 	id = HttpService:GenerateGUID(false),
 	boosts = { Luck = 1, Money = 1, XP = 1, fromAt = 0, untilAt = 0 },
 	announces = {},
+	egg = { off = true },
 	cmds = {},
 }
 AdminService.EggHunt = {
@@ -39,7 +40,18 @@ local function isAdmin(player)
 	return OwnerAuth.IsAdmin(player)
 end
 
+local function updateBoosts()
+	local nextBoosts = LiveEventConfig.BoostsAt(AdminService.State, os.time())
+	local old = DataService.EventBoosts
+	if old.Luck == nextBoosts.Luck and old.Money == nextBoosts.Money and old.XP == nextBoosts.XP then return end
+	DataService.EventBoosts = nextBoosts
+	for _, player in ipairs(Players:GetPlayers()) do
+		if DataService.Get(player) then DataService.SyncAttributes(player) end
+	end
+end
+
 local function publishLiveState()
+	updateBoosts()
 	AdminService.Rev += 1
 	local ok, encoded = pcall(HttpService.JSONEncode, HttpService, AdminService.State)
 	if ok then
@@ -69,14 +81,33 @@ local function okResp(rev)
 				id = "this",
 				players = #Players:GetPlayers(),
 				rev = rev,
+				at = os.time(),
+				v = rev,
 				here = true,
 			},
 		},
 	}
 end
 
-function AdminService.Init()
+local rewardWindow
+function AdminService.OnLoaded(player)
+	local window = rewardWindow
+	if not window or window.expires <= os.time() or window.sent[player.UserId] then return end
+	local data, meta = DataService.Get(player), DataService.Meta[player]
+	if not data or not meta or not meta.loadedOK or meta.poisoned or meta.closing then return end
+	window.sent[player.UserId] = true
+	data.SpinTickets = (data.SpinTickets or 0) + window.spins
+	data.LuckCharges = (data.LuckCharges or 0) + window.charges
+	DataService.SyncAttributes(player)
+	local notice = Remotes:FindFirstChild("LiveEventNotice")
+	if notice then notice:FireClient(player, "Reward", { spins = window.spins, charges = window.charges }) end
+end
+
+function AdminService.Init(adminRewards)
 	publishLiveState()
+	task.spawn(function()
+		while task.wait(1) do updateBoosts() end
+	end)
 
 	local liveEventAdmin = Remotes:FindFirstChild("LiveEventAdmin")
 	local liveEventNotice = Remotes:FindFirstChild("LiveEventNotice")
@@ -111,12 +142,14 @@ function AdminService.Init()
 			elseif cmd == "start" then
 				local preset = opts.preset or "CelestialAwakening"
 				local mins = math.clamp(tonumber(opts.minutes) or 60, 1, LiveEventConfig.MaxEventMinutes or 360)
+				if not LiveEventConfig.Presets[preset] then return { ok = false, reason = "Unknown event" } end
+				local delaySeconds = math.clamp(tonumber(opts.delayMinutes) or 0, 0, LiveEventConfig.MaxScheduleHours * 60) * 60
 				AdminService.State.preset = preset
-				AdminService.State.startAt = now
-				AdminService.State.endAt = now + mins * 60
+				AdminService.State.startAt = now + delaySeconds
+				AdminService.State.endAt = now + delaySeconds + mins * 60
 				AdminService.State.stoppedAt = nil
 				AdminService.State.phase = tonumber(opts.phase)
-				AdminService.State.phaseAt = now
+				AdminService.State.phaseAt = AdminService.State.startAt
 				recordCmd(opts)
 				local rev = publishLiveState()
 				if liveEventNotice and liveEventNotice:IsA("RemoteEvent") then
@@ -125,6 +158,7 @@ function AdminService.Init()
 				return okResp(rev)
 			elseif cmd == "stop" then
 				AdminService.State.stoppedAt = now
+				AdminService.State.boosts = { Luck = 1, Money = 1, XP = 1, fromAt = 0, untilAt = 0 }
 				AdminService.State.endAt = now
 				recordCmd(opts)
 				local rev = publishLiveState()
@@ -144,13 +178,14 @@ function AdminService.Init()
 				local rev = publishLiveState()
 				return okResp(rev)
 			elseif cmd == "boosts" then
-				local mins = math.clamp(tonumber(opts.minutes) or 15, 1, LiveEventConfig.MaxBoostMinutes or 240)
+				local duration = tonumber(opts.seconds) or (tonumber(opts.minutes) or 15) * 60
+				local seconds = math.clamp(duration, 1, LiveEventConfig.MaxBoostMinutes * 60)
 				AdminService.State.boosts = {
 					Luck = math.clamp(tonumber(opts.luck or opts.Luck) or 1, 1, LiveEventConfig.Caps.Luck or 14000),
 					Money = math.clamp(tonumber(opts.money or opts.Money) or 1, 1, LiveEventConfig.Caps.Money or 4),
 					XP = math.clamp(tonumber(opts.xp or opts.XP) or 1, 1, LiveEventConfig.Caps.XP or 4),
 					fromAt = now,
-					untilAt = now + mins * 60,
+					untilAt = now + seconds,
 				}
 				recordCmd(opts)
 				local rev = publishLiveState()
@@ -159,10 +194,16 @@ function AdminService.Init()
 				end
 				return okResp(rev)
 			elseif cmd == "snow" then
-				if opts.op == "start" then
-					AdminService.State.snow = { startAt = now, endAt = now + 900, active = true }
-				else
+				if opts.op == "start" or opts.op == "enable" then
+					if opts.op == "start" and LiveEventConfig.ManualActive(AdminService.State, now) then
+						return { ok = false, reason = "Stop the current event before starting Blizzard" }
+					end
+					local delaySeconds = if opts.op == "start" then 0 else LiveEventConfig.Snowfall.FirstDelay
+					AdminService.State.snow = { enabled = true, epoch = now + delaySeconds }
+				elseif opts.op == "disable" then
 					AdminService.State.snow = nil
+				else
+					return { ok = false, reason = "Unknown Blizzard command" }
 				end
 				recordCmd(opts)
 				local rev = publishLiveState()
@@ -170,18 +211,34 @@ function AdminService.Init()
 					liveEventNotice:FireAllClients("snow", { active = opts.op == "start" })
 				end
 				return okResp(rev)
+			elseif cmd == "reward" then
+				local spins, charges = tonumber(opts.spins) or 0, tonumber(opts.charges) or 0
+				local minutes = tonumber(opts.minutes) or 0
+				if spins % 1 ~= 0 or spins < 0 or spins > LiveEventConfig.MaxRewardSpins
+					or charges % 1 ~= 0 or charges < 0 or charges > LiveEventConfig.MaxRewardCharges
+					or spins + charges == 0 or minutes % 1 ~= 0 or minutes < 1 or minutes > 240 then
+					return { ok = false, reason = "Use 0–10 each, for 1–240 minutes" }
+				end
+				if rewardWindow and rewardWindow.expires > now then
+					return { ok = false, reason = "A reward window is already active" }
+				end
+				rewardWindow = { sent = {}, expires = now + minutes * 60, spins = spins, charges = charges }
+				for _, target in ipairs(Players:GetPlayers()) do AdminService.OnLoaded(target) end
+				recordCmd(opts)
+				return okResp(publishLiveState())
 			elseif cmd == "egg" then
 				if opts.op == "start" then
 					local st = EventsAndWorldService.SpawnGiantEgg(opts.world)
-					AdminService.State.egg = { at = now, id = st.id, world = st.worldId, off = false }
-				elseif opts.op == "disable" then
-					AdminService.State.egg = { at = now, off = true }
-				elseif opts.op == "enable" then
-					AdminService.State.egg = { at = now, off = false }
+					if not st then return { ok = false, reason = "An egg is already active" } end
+					AdminService.State.egg = { at = st.landAt, id = st.id, world = st.worldId, off = not EventsAndWorldService.Scheduled }
+				elseif opts.op == "disable" or opts.op == "enable" then
+					EventsAndWorldService.SetEggSchedule(opts.op == "enable")
+					AdminService.State.egg = { off = opts.op == "disable" }
+				else
+					return { ok = false, reason = "Unknown egg command" }
 				end
 				recordCmd(opts)
-				local rev = publishLiveState()
-				return okResp(rev)
+				return okResp(publishLiveState())
 			elseif cmd == "disco_start" then
 				local secs = math.clamp(tonumber(opts.seconds) or 300, 15, 1800)
 				AdminService.State.disco = {
@@ -206,10 +263,17 @@ function AdminService.Init()
 				return okResp(AdminService.Rev)
 			elseif cmd == "announce" then
 				local text = tostring(opts.text or ""):sub(1, LiveEventConfig.AnnounceMaxLen or 200)
-				if text ~= "" then
+				if not text:find("%S") then return { ok = false, reason = "Enter a message" } end
+				-- SECURITY: only show Roblox-filtered player text to other players.
+				local filtered, message = pcall(function()
+					local result = game:GetService("TextService"):FilterStringAsync(text, player.UserId)
+					return result:GetNonChatStringForBroadcastAsync()
+				end)
+				if not filtered or not message or message == "" then return { ok = false, reason = "Text filter unavailable" } end
+				do
 					local entry = {
 						id = HttpService:GenerateGUID(false),
-						text = text,
+						text = message,
 						at = now,
 						userId = player.UserId,
 						name = player.DisplayName or player.Name,
@@ -244,9 +308,7 @@ function AdminService.Init()
 				return okResp(rev)
 			end
 
-			recordCmd(opts)
-			local rev = publishLiveState()
-			return okResp(rev)
+			return { ok = false, reason = "Event command unavailable on this server" }
 		end
 	end
 
@@ -271,7 +333,7 @@ function AdminService.Init()
 					end
 					return { ok = true, active = false }
 				end
-				return { ok = true }
+				return { ok = false, reason = "Unknown raid action" }
 			elseif cmd == "egghunt" then
 				local worldList = {}
 				for _, z in ipairs(ZoneConfig.Zones) do
@@ -304,7 +366,7 @@ function AdminService.Init()
 				end
 				return { ok = true, hunt = AdminService.EggHunt }
 			end
-			return { ok = true }
+			return adminRewards(cmd, opts)
 		end
 	end
 
@@ -314,25 +376,25 @@ function AdminService.Init()
 			if not isAdmin(player) then
 				return { ok = false, reason = "Not authorized" }
 			end
-			if action == "set" or action == "state" then
-				if type(arg) == "string" and (arg == "open" or arg == "paused" or arg == "sealed") then
-					ReplicatedStorage:SetAttribute("Realm2State", arg)
-					ReplicatedStorage:SetAttribute("Realm2Open", arg == "open")
-				end
-			elseif action == "open" then
-				ReplicatedStorage:SetAttribute("Realm2State", "open")
-				ReplicatedStorage:SetAttribute("Realm2Open", true)
-			elseif action == "pause" then
-				ReplicatedStorage:SetAttribute("Realm2State", "paused")
-				ReplicatedStorage:SetAttribute("Realm2Open", false)
-			elseif action == "seal" then
+			if action == "pause" and type(arg) == "table" and type(arg.on) == "boolean" then
+				ReplicatedStorage:SetAttribute("Realm2State", if arg.on then "paused" else "open")
+				ReplicatedStorage:SetAttribute("Realm2Open", not arg.on)
+			elseif action == "relock" or action == "seal" then
 				ReplicatedStorage:SetAttribute("Realm2State", "sealed")
 				ReplicatedStorage:SetAttribute("Realm2Open", false)
+			elseif action == "check" then
+				AdminService.Ping = HttpService:GenerateGUID(false)
+			elseif action ~= "status" and action ~= "servers" and action ~= "state" then
+				return { ok = false, reason = "Realm II destination is not configured" }
 			end
+			local state = ReplicatedStorage:GetAttribute("Realm2State")
+			local open = ReplicatedStorage:GetAttribute("Realm2Open") == true
+			local server = { realm = 1, players = #Players:GetPlayers(), open = open, via = "own", ping = AdminService.Ping }
 			return {
-				ok = true,
-				state = ReplicatedStorage:GetAttribute("Realm2State"),
-				open = ReplicatedStorage:GetAttribute("Realm2Open") == true,
+				ok = true, state = state, open = open, ping = AdminService.Ping,
+				list = { new = { server }, old = 0 },
+				s = { state = state, paused = state == "paused", released = open, now = os.time(),
+					place = 0, studio = DataService.IsStudio, store = "this server" },
 			}
 		end
 	end
@@ -357,10 +419,8 @@ function AdminService.Init()
 					end
 				end
 				return { ok = true }
-			elseif action == "reply" or action == "Reply" then
-				return { ok = true }
 			end
-			return { ok = true, items = AdminService.FeedbackItems, counts = { all = #AdminService.FeedbackItems, new = 0 } }
+			return { ok = false, reason = "Feedback action unavailable" }
 		end
 	end
 

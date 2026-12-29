@@ -1,11 +1,13 @@
--- Read-only offline checks. The production mapping must remain off for TEST 03.
+-- Read-only offline checks. The production mapping must remain off for TEST 05.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local source = fs.readFile("src/shared/ShopBindings.luau")
 local owner = 1
 local studio = false
 local game = { GameId = 10796398333, CreatorId = owner, CreatorType = "User" }
+local attributes = {}
 function game:GetService(key)
+	if key == "ReplicatedStorage" then return { GetAttribute = function(_, k) return attributes[k] end } end
 	assert(key == "RunService")
 	return {
 		IsStudio = function()
@@ -47,10 +49,18 @@ for _, group in { default.Products, default.Passes } do
 	end
 end
 assert(count == 61)
-local test = source:gsub("checkoutApproved = false", "checkoutApproved = true"):gsub("x2Cash = 0", "x2Cash = 1")
+attributes.StillePass_x2Cash = 1
+attributes.StilleProduct_Cash1 = 2
+attributes.StilleProduct_Gift_Cash1 = 3
+assert(not run(source).PassCheckout)
+attributes.StilleCheckout = true
+local test = source
 assert(run(test).PassCheckout and run(test).Passes.x2Cash == 1)
-local duplicate = run((test:gsub("x2Power = 0", "x2Power = 1")))
+assert(run(test).Products.Cash1 == 2 and run(test).Products.Gift_Cash1 == 0)
+attributes.StillePass_x2Power = 1
+local duplicate = run(test)
 assert(duplicate.Passes.x2Cash == 0 and duplicate.Passes.x2Power == 0)
+attributes.StillePass_x2Power = nil
 studio = true
 assert(not run(test).PassCheckout)
 studio = false

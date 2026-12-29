@@ -503,22 +503,47 @@ function ProgressionService.Init()
 
 	local chestRemote = Remotes:FindFirstChild("CommunityChest")
 	if chestRemote and chestRemote:IsA("RemoteFunction") then
+		local groups = game:GetService("GroupService")
+		local pets = require(Shared:WaitForChild("PetConfig"))
+		local requests = setmetatable({}, { __mode = "k" })
 		chestRemote.OnServerInvoke = function(player, action)
 			local data = DataService.Get(player)
-			if not data then return { ok = false } end
-			if action == "Claim" then
-				if data.CommunityChestClaimed then
-					return { ok = false, reason = "claimed" }
-				end
-				data.CommunityChestClaimed = true
-				local pool = CommunityChestConfig.PetPool or { "Forest_5" }
-				local pid = pool[math.random(1, #pool)]
-				DataService.AddPet(player, pid, "Normal", "Normal")
-				DataService.AddMoney(player, 5000)
-				DataService.SyncAttributes(player)
-				return { ok = true, petId = pid }
+			local id = CommunityChestConfig.GroupId
+			if id == 0 or not data or (action ~= "Claim" and action ~= "State") then return { ok = false } end
+			if data.CommunityChestClaimed then
+				return { ok = action == "State", claimed = true, known = false, reason = "claimed" }
 			end
-			return { ok = true, claimed = data.CommunityChestClaimed == true }
+			local times = requests[player] or {}
+			requests[player] = times
+			if times.busy or os.clock() < (times[action] or 0) then return { ok = false, reason = "busy" } end
+			times.busy = true
+			times[action] = os.clock() + 1
+			-- SECURITY: require a fresh server lookup, including after the join prompt.
+			local ok, memberships = pcall(groups.GetGroupsAsync, groups, player.UserId)
+			times.busy = nil
+			local meta = DataService.Meta[player]
+			if not ok or not meta or not meta.loadedOK or meta.poisoned or meta.closing or data ~= DataService.Get(player) then
+				return { ok = false }
+			end
+			local member = false
+			for _, group in ipairs(memberships) do
+				if group.Id == id then member = true break end
+			end
+			if action == "State" then return { ok = true, claimed = false, member = member, known = true } end
+			if not member then return { ok = false, reason = "notMember" } end
+			if data.CommunityChestClaimed then return { ok = false, reason = "claimed" } end
+			local pool = CommunityChestConfig.PetPool
+			local pid = pool[math.random(1, #pool)]
+			local cfg = pets.Get(pid)
+			if not cfg then return { ok = false } end
+			data.CommunityChestClaimed = true
+			if not DataService.AddPet(player, pid, "Normal", "Normal") then
+				data.CommunityChestClaimed = false
+				return { ok = false, reason = "full" }
+			end
+			DataService.AddMoney(player, CommunityChestConfig.Cash)
+			DataService.SyncAttributes(player)
+			return { ok = true, petId = pid, petName = cfg.DisplayName, cash = CommunityChestConfig.Cash }
 		end
 	end
 
@@ -532,22 +557,7 @@ function ProgressionService.Init()
 		end
 	end
 
-	local feedback = Remotes:FindFirstChild("Feedback")
-	if feedback and feedback:IsA("RemoteFunction") then
-		feedback.OnServerInvoke = function(_, action)
-			if action == "Status" then
-				return { ok = true, open = true, canSend = true }
-			end
-			return { ok = true, msg = "Thanks for your feedback!" }
-		end
-	end
-
-	local feedbackAdmin = Remotes:FindFirstChild("FeedbackAdmin")
-	if feedbackAdmin and feedbackAdmin:IsA("RemoteFunction") then
-		feedbackAdmin.OnServerInvoke = function()
-			return { ok = true, items = {} }
-		end
-	end
+	-- AdminService owns both feedback remotes.
 end
 
 return ProgressionService
