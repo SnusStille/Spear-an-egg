@@ -1,0 +1,225 @@
+PASS default config all IDs unlinked, checkout disabled
+PASS wrong creator, wrong universe and studio gate
+PASS	meter endpoints
+PASS	10001 meter samples
+PASS	catalog allowlist
+PASS	unsupported purchases
+PASS	zero receipt cannot grant
+PASS	reject foreign creator
+PASS	refuse delisted pass
+PASS	refuse price lookup failure
+PASS	only valid prompt
+PASS	cooldown
+PASS	unverified event no benefit
+PASS	verified pass delivered
+PASS	owned no repeat
+PASS	owner+nonadmins
+PASS	pass mapping simulated
+PASS	product foreign universe
+PASS	product prompt no grant
+PASS	real mode rejects simulation
+PASS	cash save pending
+PASS	cash saved once
+PASS	cash duplicate on restart
+PASS	studio cancel
+PASS	studio confirm once
+PASS	immediate reconnect other job
+PASS	money/power/level/XP/tutorial
+PASS	pets+inventory+placed
+PASS	egg counters
+PASS	quests+guild
+PASS	restart after BindToClose
+PASS	future data version protected
+PASS	malformed receipt ledger protected
+PASS	disconnect during load
+PASS	same server connection cannot steal active lock
+PASS	independent limiters
+PASS	limiter replenishes
+PASS	failed read never overwrites
+PASS	busy session
+PASS	uncommitted lock not accepted
+PASS	lock retry conflict
+PASS	lost session stops save
+PASS	reject invalid stored data
+PASS	unknown product
+PASS	duplicate receipt memory
+PASS	duplicate receipt after reload
+PASS	confirmed support counted once across reconnect
+PASS	failed receipt save returns pending
+PASS	retry during outage returns pending
+PASS	retry after recovery persists once
+PASS	receipt during poisoned profile
+PASS	receipt persisted + repeat Cash1
+PASS	receipt persisted + repeat Cash2
+PASS	receipt persisted + repeat Cash3
+PASS	receipt persisted + repeat Cash4
+PASS	receipt persisted + repeat Power1
+PASS	receipt persisted + repeat Power2
+PASS	receipt persisted + repeat Power3
+PASS	receipt persisted + repeat Exclusive_Rift_3
+PASS	receipt persisted + repeat Exclusive_Rift_4
+PASS	receipt persisted + repeat Exclusive_Rift_5
+PASS	receipt persisted + repeat Exclusive_Rift_6
+PASS	receipt persisted + repeat TrainingPotion
+PASS	receipt persisted + repeat Spin1
+PASS	receipt persisted + repeat Spin3
+PASS	receipt persisted + repeat VoidIntro1
+PASS	receipt persisted + repeat VoidBundle3
+PASS	receipt persisted + repeat VoidBundle8
+PASS	receipt persisted + repeat VoidBundle30
+PASS	receipt persisted + repeat VoidBundle50
+PASS	receipt persisted + repeat LegacyAutoTrain
+PASS	receipt persisted + repeat TrainX50
+PASS	four separate exclusives delivered
+PASS	best non-exclusive updates exclusives
+PASS	selling the reference pet recomputes income
+PASS	exclusive rejoin
+PASS	verified prompt AutoTrain
+PASS	pass benefit AutoTrain
+PASS	verified prompt AutoSkip
+PASS	pass benefit AutoSkip
+PASS	training boost once
+PASS	reject full potion timer
+PASS	non-admin denied LiveEventAdmin
+PASS	non-admin denied OwnerAdmin
+PASS	non-admin denied RealmLaunchAdmin
+PASS	non-admin denied FeedbackAdmin
+PASS	one explicit administrator
+PASS	Emil has admin only
+PASS	admin panel open for Emil
+PASS	name cannot grant admin
+PASS	admin status
+PASS	expired training boost
+PASS	wrong training id ignored
+PASS	timed training payload
+PASS	training replay refused
+PASS	no training boost after leaving
+PASS	slot rejects nonfinite input
+PASS	slot rejects unloaded user
+PASS	two simulated players get separate slots
+PASS	invalid hatch input preserves pending token
+PASS	hatch + tutorial
+PASS	one hatch per pick
+PASS	hotbar
+PASS	locked pet retained
+PASS	single payout
+PASS	sold pet removed from hotbar
+PASS	reject NaN plot coordinates
+PASS	best two fill two slots
+PASS	arrange stable
+PASS	inventory PickUp spelling
+PASS	unequip all
+PASS	confirm sale
+PASS	sale reply matches payout
+PASS	202 pet batch single recompute
+PASS	respawn settles once and frees slot
+PASS	live boost confirmed
+PASS	blizzard
+PASS	blizzard off
+PASS	event delay
+PASS	event stop
+PASS	server reward
+PASS	server reward once
+PASS	gift catalog
+PASS	lookup
+PASS	unknown action denied
+PASS	no global
+PASS	cap spins
+PASS	grant money
+PASS	grant power
+PASS	pet gift
+PASS	duplicate server UID cannot replace pet
+PASS	pause resume
+PASS	realm server
+PASS	non-member
+PASS	community reward once
+PASS	synchronized 5min clock
+PASS	gold at tenth
+PASS	forged finisher denied
+PASS	rush consumes 12 charges
+PASS	one finisher per rush
+PASS	form schedule over 1000 cycles
+PASS	clock starts enabled
+PASS	admin disables clock
+PASS	giant egg fall
+PASS	giant egg joined
+PASS	dead player cannot deal damage
+PASS	giant egg hit cooldown
+PASS	giant egg hp
+PASS	giant egg burst
+PASS	gold resets and no world bypass
+PASS	giant egg cleanup
+PASS	timeout no reward
+PASS	9 rescues with 12 profiles, unique slots and cleanup
+PASS	two participants earn once each in their own biome
+PASS	no event payout to spectators, leavers or replaced characters
+PASS	each milestone pet is locked and unique after repeat wins
+PASS	each milestone pet is locked and unique after repeat wins
+PASS	giant egg clears player on disconnect
+PASS	schema 3 normalizes numeric toggles
+PASS	bad audio and target restored to safe defaults
+PASS	private attributes cannot be set by old preferences
+PASS	old exclusive spear cannot stay equipped
+PASS	valid world accepted
+PASS	invalid target ignored
+PASS	audio slider aliases and malformed values
+PASS	mobile hint and explicit override
+PASS	settings cannot bypass pass or role gates
+PASS	legacy achievement becomes equippable without notification
+PASS	unearned and staff titles denied
+PASS	title unlocked exactly at goal
+PASS	equip using title name
+PASS	seen clears notification
+PASS	look and walk
+PASS	perfect throw title
+PASS	boost end matches HUD
+PASS	new server retains title and settings
+PASS	unequip
+PASS	back to max range
+PASS	owner equip denied for old grant
+PASS	no cash purchase of Celestial_Spear
+PASS	no cash purchase of Elemental_Twins
+PASS	no cash purchase of Jade_Dragon_Spear
+PASS	no cash purchase of Genesis_Twins
+PASS	no cash purchase of Godslayer_Spear
+PASS	no cash purchase of Starpiercer_Spear
+PASS	no cash purchase of Starpiercer_Owner
+PASS	no cash purchase of Hunter_ThunderFang
+PASS	no cash purchase of Hunter_FrostMonarch
+PASS	no cash purchase of Hunter_Phoenix
+PASS	no cash purchase of Supernova_Celestial
+PASS	no cash purchase of Veyroth_Greatsword
+PASS	no cash purchase of Hunter_Dreadwyrm
+PASS	no cash purchase of Eclipse_Devourer
+PASS	no cash purchase of VIP_Kingmaker
+PASS	no arbitrary Seen keys
+PASS	cash spear charged once
+PASS	guild incomplete rejected
+PASS	claim by contract and sequence
+PASS	claim once
+PASS	replace actually updates contract
+PASS	stale replacement rejected
+PASS	token purchase once
+PASS	guild equipment uses real bonuses
+PASS	reject stale day
+PASS	quest UI receives items and new state
+PASS	quest pays once
+PASS	unknown rarity is not rare
+PASS	first hatch title for Divine
+PASS	claim 2 remaining quests
+PASS	bonus once
+PASS	wrong day blocked
+PASS	daily UI matches amount paid
+PASS	daily cannot be replayed
+PASS	day 8 owned spear substitute
+PASS	closed when filter unavailable
+PASS	feedback gives receipt id
+PASS	inbox not public
+PASS	filtered inbox matches UI
+PASS	counts only
+PASS	read, resolve, filter
+PASS	restore filtered message
+PASS	reject rapid feedback
+PASS	reject repeat
+PASS	fully censored message blocked
+TOTAL_FAILED	0

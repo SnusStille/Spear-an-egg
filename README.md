@@ -9,11 +9,11 @@ is synced into Roblox Studio with [Rojo](https://rojo.space). The original
 binary place file (`Spear and Hatch.rbxl`) is kept in git history as the
 restorable source of truth — see [docs/RECOVERY.md](docs/RECOVERY.md).
 
-> **First-time setup (required before publishing):** set your verified
-> Roblox UserId in `src/shared/OwnerConfig.luau`, and recreate all
-> GamePasses / developer products under the Stilledev account (the IDs in
-> the code belong to the previous owner's universe). Full checklist:
-> [docs/PUBLISHING.md](docs/PUBLISHING.md).
+> **TEST 10** · [Open the full place in Roblox Studio](releases/TEST-10/Spear-an-Egg-Stilledev-TEST-10.rbxl) · [Test results and checkout setup in Swedish](releases/TEST-10/README.md)
+>
+> The file in the repository root is the original backup. This branch includes
+> all game scripts and the complete test place under `releases/TEST-10/`.
+> Live checkout remains disabled until the owner links real pass and product IDs.
 
 ## Quickstart
 

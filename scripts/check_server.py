@@ -471,6 +471,7 @@ for i=1,12 do assert(cfg.Strike(strikes,"a",i)==(if i%3==0 then "accent" else "h
 check("rush consumes 12 charges",not cfg.Strike(strikes,"rush",12.1) and strikes.charge==0 and not cfg.Strike(strikes,"f",12.2))
 for i=1,5 do assert(cfg.Strike(strikes,"r",12+i*.2)=="rush") end
 check("one finisher per rush",cfg.Strike(strikes,"f",13.5)=="finish" and not cfg.Strike(strikes,"f",14))
+local realMaxHP=cfg.MaxHP
 cfg.Damage=function() return 1,false end cfg.MaxHP=function() return 100 end
 cfg.Fall=3
 mods.ProgressionService={TrackProgress=nop}
@@ -517,6 +518,83 @@ remote.GiantEggJoin.OnServerInvoke(plr)
 local limit=escaping.endAt-escaping.landAt
 now+=limit delayed[3+limit]()
 check("timeout no reward",node.GiantEgg.phase=="gone" and d.GiantEggsBroken==broken+1)
+delayed[cfg.Gone]()
+-- Share the same event state across twelve simulated profiles. Advance the
+-- test clock explicitly, including the stale timeout from the previous egg.
+do
+ cfg.MaxHP=realMaxHP
+ local team={plr}
+ for id=102,112 do
+  local p=table.clone(node)
+  p.UserId=id p.Name="Guest"..id p.Character=table.clone(plr.Character)
+  assert(D.Load(p))
+  table.insert(team,p)
+ end
+ D.Get(team[2]).UnlockedWorlds.Forest=true
+ local join=remote.GiantEggJoin.OnServerInvoke
+ local act=remote.GiantEggAct.OnServerEvent.fire
+ local clean=true
+ for iteration=1,9 do
+  now+=300
+  local current=world.SpawnGiantEgg("Celestial")
+  local expire=delayed[current.endAt-current.landAt+3]
+  now+=3 delayed[3]()
+  local slots={}
+  for i=1,#cfg.Slots do
+   local p=team[i]
+   assert(join(p).ok)
+   local slot=current.players[p].slot
+   assert(not slots[slot]) slots[slot]=true
+  end
+  assert(not join(team[12]).ok)
+  act(team[11],"leave")
+  assert(join(team[12]).ok)
+  act(team[1],"hit","s")
+  assert(current.maxHp==68000)
+  act(team[2],"hit","s")
+  assert(current.maxHp==97000)
+  act(team[3],"hit","s")
+  team[3].Character=table.clone(team[3].Character)
+  act(team[4],"hit","s")
+  act(team[4],"leave")
+  act(team[5],"hit","s")
+  vectorMetatable.__sub=function() return {Magnitude=99} end
+  local savedHP=current.hp
+  now+=1 act(team[5],"hit","s")
+  assert(current.hp==savedHP)
+  team[5].Character=nil
+  vectorMetatable.__sub=function() return {Magnitude=5} end
+  current.hp=1
+  act(plr,"hit","s")
+  act(team[2],"hit","s")
+  expire()
+  assert(current.phase=="burst")
+  team[5].Character=table.clone(plr.Character)
+  now+=cfg.After delayed[cfg.After]()
+  clean=clean and next(current.players)==nil and not node.GiantEgg and not node.GiantEggHP
+  for _,p in team do clean=clean and not p.GiantEggFight end
+ end
+ check("9 rescues with 12 profiles, unique slots and cleanup",clean)
+ local partner=D.Get(team[2])
+ check("two participants earn once each in their own biome",d.GiantEggsBroken==10 and partner.GiantEggsBroken==9 and partner.DiscoveredPets.Forest_1 and not d.DiscoveredPets.Forest_1)
+ local excluded=true
+ for i=3,#team do excluded=excluded and D.Get(team[i]).GiantEggsBroken==0 end
+ check("no event payout to spectators, leavers or replaced characters",excluded)
+ for _,profile in {d,partner} do
+  local count={CinderKite=0,AuroraFawn=0}
+  for _,pet in profile.Pets do
+   if count[pet.PetId] then
+    assert(pet.Locked)
+    count[pet.PetId]+=1
+   end
+  end
+  check("each milestone pet is locked and unique after repeat wins",count.CinderKite==1 and count.AuroraFawn==1)
+ end
+ now+=300
+ local current=world.SpawnGiantEgg()
+ now+=3 delayed[3]()
+ assert(join(plr).ok and current.players[plr])
+end
 players.PlayerRemoving.fire(plr)
 check("giant egg clears player on disconnect",world.EggState.players[plr]==nil)
 -- End-to-end remote checks with the UI argument order and in-memory profile store.
