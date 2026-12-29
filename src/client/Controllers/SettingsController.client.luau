@@ -302,7 +302,8 @@ local object = new("Frame", {
 
 local object2 = new("UIScale", { Name = "Fit" }, object)
 local function fit()
-	local viewportSize = Workspace.CurrentCamera.ViewportSize
+	local viewportSize = gui.AbsoluteSize
+	if viewportSize.X <= 24 or viewportSize.Y < 1 then return end
 	local height = GuiService.TopbarInset.Height
 	local x = viewportSize.X - 24
 	local y = math.max(120, viewportSize.Y - height - 12)
@@ -313,7 +314,7 @@ local function fit()
 	object.Position = UDim2.new(0.5, 0, 0, height + 6 + y / 2)
 end
 fit()
-Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(fit)
 local object3 = new(
 	"CanvasGroup",
@@ -564,6 +565,17 @@ end
 
 local function toggleRow(p: string, p2: string, attributeName: string)
 	local rowFrame2 = rowFrame(attributeName, p, p2, 130)
+	local rail = uiKitNew("Frame", {
+		Name = "State", Size = UDim2.fromOffset(4, 38), Position = UDim2.fromOffset(5, 19),
+		BorderSizePixel = 0, ZIndex = 4,
+	}, rowFrame2)
+	uiKitNew("UICorner", { CornerRadius = UDim.new(1, 0) }, rail)
+	local function repaint()
+		local on = LocalPlayer:GetAttribute(attributeName) == true
+		HudStyle.tween(rail, 0.15, { BackgroundColor3 = if on then Color3.fromRGB(90, 237, 191) else Color3.fromRGB(103, 113, 142) })
+	end
+	LocalPlayer:GetAttributeChangedSignal(attributeName):Connect(repaint)
+	repaint()
 	return UIKit.Toggle(rowFrame2, {
 		name = "Toggle", value = LocalPlayer:GetAttribute(attributeName) ~= false, size = Vector2.new(118, 48), z = 4, anchor = Vector2.new(1, 0.5),
 		position = UDim2.new(1, -16, 0.5, 0),
@@ -592,7 +604,7 @@ local result4 = toggleRow("Creature Gifts", "Turn off to block creature gift off
 
 yOffset += 6
 caption("GRAPHICS")
-local result5 = toggleRow("Performance Mode", "Lighter effects for smoother play on weaker devices", "PerformanceMode")
+local result5 = toggleRow("Performance Mode", "Reduces particles, lighting and shop effects", "PerformanceMode")
 result5.set(LocalPlayer:GetAttribute("PerformanceMode") == true)
 
 yOffset += 6
@@ -614,22 +626,32 @@ local result6 = UIKit.Toggle(instance2, {
 		queueSend("AutoTrain", if autoTrainOn then 1 else 0)
 	end,
 })
+local prices = require(Shared:WaitForChild("LivePrice"))
+local function bindPass(control, key)
+	prices.Bind(key, nil, function()
+		local price = prices.Verified(key)
+		control.setText(if not price then "OFF" elseif game:GetService("RunService"):IsStudio() then "TEST" else tostring(price) .. " R$")
+		control.setColors(if price then UIKit.C.Green else UIKit.C.Grey)
+		return true
+	end)
+end
+local function buyPass(key)
+	if not prices.Verified(key) then
+		require(Shared:WaitForChild("NoticeBanner")).Show("PASS UNAVAILABLE", "Wait for a live price or check back later.", "info")
+		return
+	end
+	local controller = script.Parent:FindFirstChild("PurchaseController")
+	local api = controller and controller:FindFirstChild("PurchaseApi")
+	if api then api:Invoke("Buy", key) end
+end
 button = UIKit.Button(instance2, {
 	name = "GetPass", size = UDim2.fromOffset(130, 44), anchor = Vector2.new(1, 0.5), position = UDim2.new(1, -16, 0.5, -3), colors = UIKit.C.Green,
 	text = "GET PASS", textSize = 20, z = 5, tile = 16,
 	onClick = function()
-		local purchase = ReplicatedStorage:FindFirstChild("Remotes")
-			and ReplicatedStorage.Remotes:FindFirstChild("Purchase")
-		if purchase and purchase:IsA("RemoteFunction") then
-			local success, result = pcall(function()
-				return purchase:InvokeServer("Buy", "AutoTrain")
-			end)
-			if success and type(result) == "table" and result.ok == false and button then
-				button.setText(string.upper(tostring(result.reason or "COMING SOON")))
-			end
-		end
+		buyPass("AutoTrain")
 	end,
 })
+bindPass(button, "AutoTrain")
 local function sync()
 	local pass_AutoTrain = LocalPlayer:GetAttribute("Pass_AutoTrain") == true
 		or game:GetService("RunService"):IsStudio() and LocalPlayer:GetAttribute("DebugAutoTrainPass") == true
@@ -637,18 +659,6 @@ local function sync()
 	if toggle and toggle:IsA("GuiObject") then toggle.Visible = pass_AutoTrain end
 	button.holder.Visible = not pass_AutoTrain
 
-	if not pass_AutoTrain then
-		local ProductCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ProductCatalog"))
-		local paidEnabled = (
-			(tonumber(ProductCatalog.AutoTrainProductId) or 0) ~= 0
-			or (tonumber(ProductCatalog.AutoTrainPassId) or 0) ~= 0
-		)
-			and ProductCatalog.PaidEnabled == true
-		if not paidEnabled and not game:GetService("RunService"):IsStudio() then
-			button.setText("SOON")
-			button.setColors(UIKit.C.Grey)
-		end
-	end
 end
 sync()
 LocalPlayer:GetAttributeChangedSignal("Pass_AutoTrain"):Connect(sync)
@@ -677,18 +687,10 @@ button2 = UIKit.Button(instance3, {
 	name = "GetPass", size = UDim2.fromOffset(130, 44), anchor = Vector2.new(1, 0.5), position = UDim2.new(1, -16, 0.5, -3), colors = UIKit.C.Green,
 	text = "GET PASS", textSize = 20, z = 5, tile = 16,
 	onClick = function()
-		local purchase = ReplicatedStorage:FindFirstChild("Remotes")
-			and ReplicatedStorage.Remotes:FindFirstChild("Purchase")
-		if purchase and purchase:IsA("RemoteFunction") then
-			local success, result = pcall(function()
-				return purchase:InvokeServer("Buy", "AutoSkip")
-			end)
-			if success and type(result) == "table" and result.ok == false and button2 then
-				button2.setText(string.upper(tostring(result.reason or "COMING SOON")))
-			end
-		end
+		buyPass("AutoSkip")
 	end,
 })
+bindPass(button2, "AutoSkip")
 local function sync2()
 	local pass_AutoSkip = LocalPlayer:GetAttribute("Pass_AutoSkip") == true
 		or game:GetService("RunService"):IsStudio() and LocalPlayer:GetAttribute("DebugAutoSkipPass") == true
@@ -810,6 +812,7 @@ local function open()
 	if debounce2 then return end
 	debounce2 = true
 	MenuMotion.Opened("Settings")
+	fit()
 	syncRows()
 	gui.Enabled = true
 	MenuMotion.PlayOpen(object4, object3)

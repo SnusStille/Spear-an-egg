@@ -292,12 +292,16 @@ function Hud.new(gui, image: string, cb)
 	self.tip = tip
 	textButton2.Activated:Connect(function()
 		tip.Visible = not tip.Visible
+		local wins = tonumber(Players.LocalPlayer:GetAttribute("GiantEggsBroken")) or 0
 		local giantEggGoldIn = tonumber(Players.LocalPlayer:GetAttribute("GiantEggGoldIn")) or GiantEggConfig.GoldEvery
-		guiObject.Text = "Break it before the time runs out, or nobody gets one! Animals from your own best biome. "
+		guiObject.Text = "Hit the egg and stay close. Rewards from your best biome. "
 			.. (
-				giantEggGoldIn <= 1 and "Your next egg is a top animal or better!"
-				or "A top animal is sure in " .. giantEggGoldIn .. " eggs at the latest."
+				giantEggGoldIn <= 1 and "Next rescue guarantees Gold or better!"
+				or "Gold or better within " .. giantEggGoldIn .. " rescues."
 			)
+		if wins < 8 then
+			guiObject.Text ..= if wins < 3 then " Cinder Kite " .. wins .. "/3" else " Aurora Fawn " .. wins .. "/8"
+		end
 	end)
 
 	local top = new("Frame", {

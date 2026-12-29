@@ -102,3 +102,10 @@ exposed keys. URLs in code are `roblox.com/asset` / asset-delivery only.
 ## TEST 09 shop
 
 Checkout remains off by default. Only a user-owned Stille6912 universe 10796398333 with an explicit checkout flag and linked IDs can enable it. The 4 supported passes are x2Cash, x2Power, AutoTrain and AutoSkip (Quick Hatch). The 12 supported developer products are four cash packs, three power packs, TrainingPotion and four guaranteed Rift pets. Pass ownership and receipt grants are checked on the server. Keep IDs stable for pending receipts. Do not enable legacy VIP, gifts, spins or paid random rewards without reviewing grants, eligibility and odds. Never put API keys in the place. Studio simulations do not verify live payments.
+
+## TEST 10
+
+- Session locks now use a per-connection token in the existing job string. Interrupted loads release only their own lease. Failed reads, invalid nested tables and newer schemas fail closed. No store names or saved profile fields changed. Saving still spans two stores, so do not claim atomic recovery from every outage.
+- Session-local rate buckets protect common inventory, economy, preference and gameplay requests. Placed pet coordinates and hatch option indices must be finite. Server state determines damage, milestone rewards, prices, plot limits and all payouts. Creature gifting is disabled while transfer is unsupported.
+- Only a successful pass ownership query or a receipt persisted with the profile grants a live purchase. No new marketplace IDs are embedded. The manual installer checks owner, root place and catalog identity when using Open Cloud. CSV mode requires the owner to verify IDs. Use temporary scoped credentials outside Studio.
+- The existing Studio-only admin exception remains. Test non-staff accounts in a separate private Roblox universe. See releases/TEST-10 for remaining checks.

@@ -1882,6 +1882,14 @@ local function update(state, now: number, now2: number, flag: boolean, position:
 	end
 	local cframe = CFrame.new(worldPoint.X, groundY, worldPoint.Z) * area.cf.Rotation * CFrame.Angles(0, ry, 0)
 
+	if flag and state.landed and not LocalPlayer:GetAttribute("PerformanceMode") then
+		local t = now2 + state.lookSeed
+		if state.petId == "CinderKite" then
+			cframe *= CFrame.new(0, 0.43 + 0.15 * math.sin(t * 3.5), 0) * CFrame.Angles(0, 0, 0.06 * math.sin(t * 2.2))
+		elseif state.petId == "AuroraFawn" and v > 0.05 then
+			cframe *= CFrame.new(0, 0.22 * v * math.abs(math.sin(v2)), 0)
+		end
+	end
 	local flag3 = state.anim ~= nil and state.lastCf == cframe and now2 - (state.posedAt or 0) < 0.5
 	state.calm = flag3 and v < 0.001 and not flag2 and mode ~= "react" and mode ~= "greet"
 	if not flag3 then

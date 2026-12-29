@@ -113,3 +113,10 @@ security, persistence, and infrastructure only.
 - Restore Shop during the tutorial, align both HUD columns and add a staff shortcut next to Settings.
 - Swap the Dev and Hunter Guild avatars. Keep existing access checks.
 - Support four passes and twelve deterministic products. Recompute guaranteed Rift pets from the best ordinary pet on inventory changes and reload. Real checkout defaults to off.
+
+## TEST 10
+
+- Center the Pets and Titles rail, retain the spear stall, improve backpack search and rarity labels, and make shop availability follow Roblox prices.
+- Implement Equip, PickUp, EquipBest and UnequipAll in the inventory protocol. Batch sales, protect limited unlocks, confirm single sales and refresh carried/hotbar state.
+- Start the five-minute Giant Egg schedule with server-timed combat, biome-safe rewards, Gold protection, two special shells, a temporary vault and two milestone pets.
+- Guard session handover, late hatch delivery, rate limits and failed saves. Add offline tests, catalog setup tooling and an audit inventory. No production publish.

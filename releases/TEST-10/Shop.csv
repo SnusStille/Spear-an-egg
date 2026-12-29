@@ -1,0 +1,69 @@
+﻿Key,Type,Name,Suggested Robux,Benefit or reason,State in TEST 10,ReplicatedStorage attribute
+x2Cash,Pass,x2 Cash,85,Double income from pets placed on your plot.,Unlinked - live disabled,StillePass_x2Cash
+x2Power,Pass,x2 Power,129,Double your training power per hit.,Unlinked - live disabled,StillePass_x2Power
+AutoTrain,Pass,Auto Train,199,Enable automatic training in Settings. Requires a training machine.,Unlinked - live disabled,StillePass_AutoTrain
+AutoSkip,Pass,Quick Hatch,199,Skip hatch animations using Settings.,Unlinked - live disabled,StillePass_AutoSkip
+Cash1,Product,Cash Pack 1,25,Adds 8% of your cash at delivery. Calculation uses a minimum base of 2500 cash.,Unlinked - live disabled,StilleProduct_Cash1
+Cash2,Product,Cash Pack 2,55,Adds 45% of your cash at delivery. Calculation uses a minimum base of 2500 cash.,Unlinked - live disabled,StilleProduct_Cash2
+Cash3,Product,Cash Pack 3,69,Adds 95% of your cash at delivery. Calculation uses a minimum base of 2500 cash.,Unlinked - live disabled,StilleProduct_Cash3
+Cash4,Product,Cash Pack 4,169,Adds 300% of your cash at delivery. Calculation uses a minimum base of 2500 cash.,Unlinked - live disabled,StilleProduct_Cash4
+Power1,Product,Power Pack 1,35,"Adds 160% of your power at delivery, rounded down. Minimum base 25 power.",Unlinked - live disabled,StilleProduct_Power1
+Power2,Product,Power Pack 2,85,"Adds 480% of your power at delivery, rounded down. Minimum base 25 power.",Unlinked - live disabled,StilleProduct_Power2
+Power3,Product,Power Pack 3,155,"Adds 1000% of your power at delivery, rounded down. Minimum base 25 power.",Unlinked - live disabled,StilleProduct_Power3
+TrainingPotion,Product,Training Potion,9,Double training power for 15 minutes.,Unlinked - live disabled,StilleProduct_TrainingPotion
+Exclusive_Rift_3,Product,Hexbound Executioner,299,One guaranteed Hexbound Executioner. Earns 2.5x your best regular pet's base income. Minimum base 4/s. Mutations excluded.,Unlinked - live disabled,StilleProduct_Exclusive_Rift_3
+Exclusive_Rift_4,Product,Eclipse Leviathan,599,One guaranteed Eclipse Leviathan. Earns 5x your best regular pet's base income. Minimum base 4/s. Mutations excluded.,Unlinked - live disabled,StilleProduct_Exclusive_Rift_4
+Exclusive_Rift_5,Product,Abyssal Sovereign,999,One guaranteed Abyssal Sovereign. Earns 8.5x your best regular pet's base income. Minimum base 4/s. Mutations excluded.,Unlinked - live disabled,StilleProduct_Exclusive_Rift_5
+Exclusive_Rift_6,Product,The Unwritten,1499,One guaranteed The Unwritten. Earns 13x your best regular pet's base income. Minimum base 4/s. Mutations excluded.,Unlinked - live disabled,StilleProduct_Exclusive_Rift_6
+x2Luck,Pass,,,Paid randomness or boost excluded,Disabled,
+RiftEgg1,RiftEgg,,,Paid randomness or boost excluded,Disabled,
+RiftEgg3,RiftEgg,,,Paid randomness or boost excluded,Disabled,
+RiftEgg10,RiftEgg,,,Paid randomness or boost excluded,Disabled,
+RiftEgg50,RiftEgg,,,Paid randomness or boost excluded,Disabled,
+MachineLevel,Machine,,,Legacy offer or incomplete entitlement,Disabled,
+LuckPotion,Potion,,,Paid randomness or boost excluded,Disabled,
+Spin1,Spin,,,Paid randomness or boost excluded,Disabled,
+Spin3,Spin,,,Paid randomness or boost excluded,Disabled,
+VoidIntro1,VoidIntro,,,Paid randomness or boost excluded,Disabled,
+VoidBundle3,VoidBundle,,,Paid randomness or boost excluded,Disabled,
+VoidBundle8,VoidBundle,,,Paid randomness or boost excluded,Disabled,
+VoidBundle30,VoidBundle,,,Paid randomness or boost excluded,Disabled,
+VoidBundle50,VoidBundle,,,Paid randomness or boost excluded,Disabled,
+OfflineX2,OfflineX2,,,Legacy offer or incomplete entitlement,Disabled,
+MysteryEgg1,Blocked,,,Paid randomness or boost excluded,Disabled,
+MysteryEgg3,Blocked,,,Paid randomness or boost excluded,Disabled,
+MysteryEgg10,Blocked,,,Paid randomness or boost excluded,Disabled,
+RainbowEgg1,Blocked,,,Paid randomness or boost excluded,Disabled,
+RainbowEgg3,Blocked,,,Paid randomness or boost excluded,Disabled,
+StarterPack,StarterPack,,,Legacy offer or incomplete entitlement,Disabled,
+VIP,Pass,,,Legacy offer or incomplete entitlement,Disabled,
+LegacyAutoTrain,AutoTrain,,,Legacy offer or incomplete entitlement,Disabled,
+x2Speed,Pass,,,Legacy offer or incomplete entitlement,Disabled,
+Gift_x2Cash,Gift,,,Gifting unavailable,Disabled,
+Gift_x2Power,Gift,,,Gifting unavailable,Disabled,
+Gift_x2Luck,Gift,,,Gifting unavailable,Disabled,
+Gift_Cash1,Gift,,,Gifting unavailable,Disabled,
+Gift_Cash2,Gift,,,Gifting unavailable,Disabled,
+Gift_Cash3,Gift,,,Gifting unavailable,Disabled,
+Gift_Cash4,Gift,,,Gifting unavailable,Disabled,
+Gift_Power1,Gift,,,Gifting unavailable,Disabled,
+Gift_Power2,Gift,,,Gifting unavailable,Disabled,
+Gift_Power3,Gift,,,Gifting unavailable,Disabled,
+Gift_RiftEgg1,Gift,,,Gifting unavailable,Disabled,
+Gift_RiftEgg3,Gift,,,Gifting unavailable,Disabled,
+Gift_RiftEgg10,Gift,,,Gifting unavailable,Disabled,
+Gift_RiftEgg50,Gift,,,Gifting unavailable,Disabled,
+Gift_TrainingPotion,Gift,,,Gifting unavailable,Disabled,
+Gift_LuckPotion,Gift,,,Gifting unavailable,Disabled,
+Gift_Spin1,Gift,,,Gifting unavailable,Disabled,
+Gift_Spin3,Gift,,,Gifting unavailable,Disabled,
+Gift_VoidBundle3,Gift,,,Gifting unavailable,Disabled,
+Gift_VoidBundle8,Gift,,,Gifting unavailable,Disabled,
+Gift_VoidBundle30,Gift,,,Gifting unavailable,Disabled,
+Gift_VoidBundle50,Gift,,,Gifting unavailable,Disabled,
+Gift_AutoSkip,Gift,,,Gifting unavailable,Disabled,
+Gift_VIP,Gift,,,Gifting unavailable,Disabled,
+Gift_AutoTrain,Gift,,,Gifting unavailable,Disabled,
+Gift_LegacyAutoTrain,Gift,,,Gifting unavailable,Disabled,
+Gift_x2Speed,Gift,,,Gifting unavailable,Disabled,
+TrainX50,TrainBubble,,,Legacy offer or incomplete entitlement,Disabled,

@@ -105,6 +105,7 @@ function TrainingService.Init()
 	local machineUpgrade = Remotes:FindFirstChild("MachineUpgrade")
 	if machineUpgrade and machineUpgrade:IsA("RemoteFunction") then
 		machineUpgrade.OnServerInvoke = function(player, action)
+			if not DataService.Allow(player, "machineUpgrade", 6, 16) then return { ok = false, reason = "Slow down", why = "Try again shortly" } end
 			if action ~= "Buy" then return { ok = false, reason = "unknown" } end
 			local data = DataService.Get(player)
 			if not data then return { ok = false, reason = "no_data" } end

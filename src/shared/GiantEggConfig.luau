@@ -3,7 +3,7 @@ GiantEggConfig.Ready = true
 function GiantEggConfig.On()
 	return GiantEggConfig.Ready or game:GetService("RunService"):IsStudio()
 end
-GiantEggConfig.Period = 1200
+GiantEggConfig.Period = 300
 GiantEggConfig.Fall = 2.8
 GiantEggConfig.Fight = 45
 GiantEggConfig.After = 6
@@ -21,7 +21,7 @@ GiantEggConfig.Drops = {
 		name = "GOOD ANIMAL",
 		chance = 0.7,
 		rolls = 2,
-		what = "A good animal",
+		what = "Best of 2 hatches",
 		c = Color3.fromRGB(64, 156, 255),
 		g = { Color3.fromRGB(134, 222, 255), Color3.fromRGB(38, 112, 244) },
 	},
@@ -30,16 +30,16 @@ GiantEggConfig.Drops = {
 		name = "GREAT ANIMAL",
 		chance = 0.23,
 		rolls = 4,
-		what = "A great animal",
+		what = "Best of 4 hatches",
 		c = Color3.fromRGB(178, 84, 255),
 		g = { Color3.fromRGB(255, 150, 244), Color3.fromRGB(186, 78, 255), Color3.fromRGB(94, 48, 236) },
 	},
 	{
 		id = "Gold",
-		name = "TOP ANIMAL",
+		name = "GOLD RESCUE",
 		chance = 0.065,
 		rolls = 12,
-		what = "A top animal",
+		what = "Best of 12 hatches",
 		c = Color3.fromRGB(255, 186, 36),
 		g = { Color3.fromRGB(255, 252, 176), Color3.fromRGB(255, 208, 58), Color3.fromRGB(255, 126, 24) },
 	},
@@ -60,6 +60,20 @@ GiantEggConfig.Drops = {
 		},
 	},
 }
+-- Alternate shells are predictable and free. Gold here is a draw tier,
+-- distinct from the Golden mutation. No paid boost modifies this schedule.
+GiantEggConfig.Forms = {
+	Standard = { title = "GIANT", seconds = 0, extra = 0 },
+	Ember = { title = "EMBER", seconds = 0, extra = 2, color = Color3.fromRGB(255, 115, 44) },
+	Aurora = { title = "AURORA", seconds = 10, extra = 0, color = Color3.fromRGB(83, 255, 219) },
+}
+function GiantEggConfig.FormOf(period)
+	local slot = period % 10
+	if slot == 9 then return "Aurora" end
+	if slot == 2 or slot == 5 or slot == 8 then return "Ember" end
+	return "Standard"
+end
+
 GiantEggConfig.GoldEvery = 10
 function GiantEggConfig.Roll(p: number, p2: number)
 	local foundIndex = #GiantEggConfig.Drops
@@ -94,7 +108,44 @@ GiantEggConfig.RushEvery = 12
 GiantEggConfig.RushHits = 6
 GiantEggConfig.Rate, GiantEggConfig.Burst = 3.1, 5
 function GiantEggConfig.MaxHP(x: number): number
-	return math.max(0, x - 1) * 60000 + 120_000
+	return 68_000 + math.clamp(x - 1, 0, #GiantEggConfig.Slots - 1) * 29_000
+end
+
+-- A surge is a sequence following twelve server-accepted strikes. The start
+-- message only spends charge. It cannot itself deal any damage.
+function GiantEggConfig.Strike(member, input, now)
+	if type(input) ~= "string" then return nil end
+	if member.rushUntil and now > member.rushUntil then member.rushUntil = nil end
+	if input == "rush" then
+		if member.charge < GiantEggConfig.RushEvery or member.rushUntil then return nil end
+		member.charge, member.rushUntil, member.steps = 0, now + 4, 0
+		return nil
+	end
+	if input == "r" or input == "f" then
+		if not member.rushUntil or now - member.last < 0.075 then return nil end
+		if input == "f" then
+			if member.steps < GiantEggConfig.RushHits - 1 then return nil end
+			member.rushUntil, member.last = nil, now
+			return "finish"
+		end
+		if member.steps >= GiantEggConfig.RushHits - 1 then return nil end
+		member.last, member.steps = now, member.steps + 1
+		return "rush"
+	end
+	if input ~= "hit" and input ~= "s" and input ~= "a" then return nil end
+	if now - member.last < 0.16 then return nil end
+	member.tokens = math.min(GiantEggConfig.Burst, member.tokens + (now - member.refill) * GiantEggConfig.Rate)
+	member.refill = now
+	if member.tokens < 1 then return nil end
+	member.tokens -= 1
+	member.last, member.rushUntil = now, nil
+	member.charge = math.min(GiantEggConfig.RushEvery, member.charge + 1)
+	if input == "a" and member.since >= GiantEggConfig.AccentGap then
+		member.since = 0
+		return "accent"
+	end
+	member.since += 1
+	return "hit"
 end
 
 GiantEggConfig.Worlds = {
@@ -113,8 +164,8 @@ GiantEggConfig.Glow = {
 function GiantEggConfig.WorldOf(x: number)
 	return GiantEggConfig.Worlds[x % #GiantEggConfig.Worlds + 1]
 end
-function GiantEggConfig.NameOf(key: string): string
-	return "GIANT " .. string.upper(GiantEggConfig.Names[key] or key) .. " EGG"
+function GiantEggConfig.NameOf(key: string, form: string?): string
+	return (GiantEggConfig.Forms[form or "Standard"] or GiantEggConfig.Forms.Standard).title .. " " .. string.upper(GiantEggConfig.Names[key] or key) .. " EGG"
 end
 
 function GiantEggConfig.Damage(value: number, amount: number, p: number, kind: string)

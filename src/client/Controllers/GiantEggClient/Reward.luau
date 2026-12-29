@@ -613,8 +613,8 @@ function Reward.Show(parent, data, callback, callback2)
 			data.late and "You were still owed this one"
 				or data.new and "NEW ANIMAL! It is in your backpack"
 				or tier >= 3 and "It is in your backpack"
-				or "A top animal is sure in " .. tostring(data.goldIn or GiantEggConfig.GoldEvery)
-					.. (data.goldIn == 1 and " egg" or " eggs") .. " at the latest",
+				or "Gold or better within " .. tostring(data.goldIn or GiantEggConfig.GoldEvery)
+					.. (data.goldIn == 1 and " rescue" or " rescues"),
 			17,
 			{
 				Position = UDim2.fromOffset(0, 380),

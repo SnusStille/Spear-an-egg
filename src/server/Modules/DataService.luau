@@ -181,7 +181,24 @@ local function ensureBoolValue(parent, name, value)
 	return bv
 end
 
+-- SECURITY: limits are per session and channel. Only server code chooses the key.
+function DataService.Allow(player, channel, rate, capacity)
+	local meta = DataService.Meta[player]
+	if not meta or not meta.loadedOK or meta.poisoned or meta.closing or meta.loading then return false end
+	local now = os.clock()
+	meta.buckets = meta.buckets or {}
+	local bucket = meta.buckets[channel] or { at = now, left = capacity }
+	bucket.left = math.min(capacity, bucket.left + math.max(0, now - bucket.at) * rate)
+	bucket.at = now
+	meta.buckets[channel] = bucket
+	if bucket.left < 1 then return false end
+	bucket.left -= 1
+	return true
+end
+
 function DataService.Get(player)
+	local meta = DataService.Meta[player]
+	if meta and (meta.closing or meta.loading or meta.poisoned) then return nil end
 	return DataService.Profiles[player]
 end
 
@@ -432,6 +449,7 @@ function DataService.AddPet(player, petId, size, visual, opts)
 	local s = if MutationConfig.IsSize(size) then size else "Normal"
 	local v = if MutationConfig.IsVisual(visual) then visual else "Normal"
 	local uid = opts.Uid or HttpService:GenerateGUID(false)
+	if data.Pets[uid] then return nil end
 	local baseIncome = PetConfig.GetMoneyPerSecond(cfg) or 4
 	local income = MutationConfig.Apply(baseIncome, s, v)
 	local shouldLock = opts.Locked
@@ -473,19 +491,34 @@ function DataService.AddPet(player, petId, size, visual, opts)
 	return pet, isNew
 end
 
-function DataService.RemovePet(player, uid)
-	local data = DataService.Profiles[player]
-	if not data or not data.Pets[uid] then return false end
-	data.Pets[uid] = nil
-	data.PlacedPets[uid] = nil
-	refreshExclusiveIncome(player, data)
+-- A bulk sale updates the income reference, hotbar and attributes once.
+function DataService.RemovePets(player, uids)
+	local data = DataService.Get(player)
+	if not data then return 0 end
 	local inv = player:FindFirstChild("PetInventory")
-	if inv then
-		local sv = inv:FindFirstChild(uid)
-		if sv then sv:Destroy() end
+	local removed = 0
+	for _, uid in ipairs(uids) do
+		if data.Pets[uid] then
+			data.Pets[uid], data.PlacedPets[uid] = nil, nil
+			local sv = inv and inv:FindFirstChild(uid)
+			if sv then sv:Destroy() end
+			removed += 1
+		end
 	end
-	DataService.SyncAttributes(player)
-	return true
+	if removed > 0 then
+		local kept = {}
+		for uid in string.gmatch(data.Hotbar or "", "[^,]+") do
+			if data.Pets[uid] then table.insert(kept, uid) end
+		end
+		data.Hotbar = table.concat(kept, ",")
+		refreshExclusiveIncome(player, data)
+		DataService.SyncAttributes(player)
+	end
+	return removed
+end
+
+function DataService.RemovePet(player, uid)
+	return DataService.RemovePets(player, { uid }) == 1
 end
 
 function DataService.AddMoney(player, amount)
@@ -639,7 +672,7 @@ end
 -- server owns the session. Retries until SESSION_ACQUIRE_TIMEOUT_SECONDS so
 -- a player hopping servers right after leaving waits for the previous
 -- server to save + release instead of loading stale data (dupe window).
-local function acquireSession(player)
+local function acquireSession(player, meta)
 	if DataService.IsStudio or not DataService.SessionStore then
 		return true
 	end
@@ -648,7 +681,7 @@ local function acquireSession(player)
 	end
 	local key = tostring(player.UserId)
 	local deadline = os.clock() + SESSION_ACQUIRE_TIMEOUT_SECONDS
-	while os.clock() < deadline do
+	while os.clock() < deadline and DataService.Meta[player] == meta and not meta.closing do
 		-- UpdateAsync may retry the callback or fail after calling it.
 		-- Trust only the final committed result.
 		local ok, lock = pcall(function()
@@ -657,14 +690,14 @@ local function acquireSession(player)
 				if
 					type(current) ~= "table"
 					or (tonumber(current.ts) or 0) < now - SESSION_STALE_SECONDS
-					or current.job == SERVER_JOB_ID
+					or current.job == meta.token
 				then
-					return { job = SERVER_JOB_ID, ts = now }
+					return { job = meta.token, ts = now }
 				end
 				return nil -- locked by another live server; abort update
 			end)
 		end)
-		if ok and type(lock) == "table" and lock.job == SERVER_JOB_ID then
+		if ok and type(lock) == "table" and lock.job == meta.token then
 			return true
 		end
 		task.wait(if ok then 2 else 1)
@@ -672,7 +705,7 @@ local function acquireSession(player)
 	return false
 end
 
-local function releaseSession(player)
+local function releaseSession(player, meta)
 	if DataService.IsStudio or not DataService.SessionStore then
 		return
 	end
@@ -682,7 +715,7 @@ local function releaseSession(player)
 	local key = tostring(player.UserId)
 	pcall(function()
 		DataService.SessionStore:UpdateAsync(key, function(current)
-			if type(current) == "table" and current.job == SERVER_JOB_ID then
+			if type(current) == "table" and current.job == meta.token then
 				-- nil cancels UpdateAsync. Write an expired marker instead.
 				return { job = "", ts = 0 }
 			end
@@ -692,18 +725,20 @@ local function releaseSession(player)
 end
 
 local function heartbeatSession(player)
+	local meta = DataService.Meta[player]
+	if not meta or meta.released or not meta.loadedOK then return false end
 	if DataService.IsStudio or not SESSION_LOCK_ENABLED then return true end
 	if not DataService.SessionStore then return false end
 	local key = tostring(player.UserId)
 	local ok, lock = pcall(function()
 		return DataService.SessionStore:UpdateAsync(key, function(current)
-			if type(current) == "table" and current.job == SERVER_JOB_ID then
-				return { job = SERVER_JOB_ID, ts = os.time() }
+			if type(current) == "table" and current.job == meta.token then
+				return { job = meta.token, ts = os.time() }
 			end
 			return nil
 		end)
 	end)
-	return ok and type(lock) == "table" and lock.job == SERVER_JOB_ID
+	return ok and type(lock) == "table" and lock.job == meta.token
 end
 
 -- Verify gamepass ownership server-side and mirror it into
@@ -742,10 +777,14 @@ end
 
 function DataService.Load(player)
 	local data = createDefaultData()
-	local meta = { loadedOK = DataService.IsStudio, poisoned = false }
+	local meta = {
+		loadedOK = DataService.IsStudio, poisoned = false, loading = true,
+		token = SERVER_JOB_ID .. "/" .. HttpService:GenerateGUID(false),
+	}
 	DataService.Meta[player] = meta
 	if not DataService.IsStudio and DataService.Store then
-		if not acquireSession(player) then
+		if not acquireSession(player, meta) then
+			if DataService.Meta[player] ~= meta or meta.closing then return nil end
 			-- Another server owns this profile (or the session store is
 			-- unreachable). Do NOT load or save anything: kick so the
 			-- player retries once the owning server releases the lock.
@@ -757,11 +796,20 @@ function DataService.Load(player)
 			return data
 		end
 
+		-- A disconnect can occur during any yielding Roblox call. Never republish
+		-- a detached profile or release a newer connection's session.
+		local function departed()
+			if DataService.Meta[player] == meta and not meta.closing then return false end
+			releaseSession(player, meta)
+			return true
+		end
+		if departed() then return nil end
 		local saved, loadOK
 		for attempt = 1, LOAD_MAX_ATTEMPTS do
 			loadOK, saved = pcall(function()
 				return DataService.Store:GetAsync(tostring(player.UserId))
 			end)
+			if departed() then return nil end
 			if loadOK then
 				break
 			end
@@ -769,12 +817,26 @@ function DataService.Load(player)
 			task.wait(attempt * 0.5)
 		end
 
-		if not loadOK or (saved ~= nil and type(saved) ~= "table") then
+		if departed() then return nil end
+		local invalid = saved ~= nil and type(saved) ~= "table"
+		if type(saved) == "table" then
+			invalid = (tonumber(saved._schema) or 1) > SCHEMA_VERSION
+			for key, default in pairs(data) do
+				if type(default) == "table" and saved[key] ~= nil and type(saved[key]) ~= "table"
+					and key ~= "Settings" and key ~= "Boosts" and key ~= "AchState" then invalid = true end
+			end
+			for _, key in { "Power", "Money" } do
+				local n = saved[key]
+				if n ~= nil and (type(n) ~= "number" or n ~= n or math.abs(n) == math.huge) then invalid = true end
+			end
+		end
+		if not loadOK or invalid then
 			-- CRITICAL: never fall through with default data on a failed
 			-- load. Saving defaults would WIPE the player's real progress.
 			meta.poisoned = true
 			meta.loadedOK = false
 			DataService.Profiles[player] = data
+			releaseSession(player, meta)
 			warn("[DataService] Load failed for", player.Name, "- kicking without saving. Progress is safe.")
 			player:Kick("We couldn't load your data. Please rejoin - your progress is safe.")
 			return data
@@ -811,8 +873,13 @@ function DataService.Load(player)
 			migrateProfile(data, fromVersion)
 		end
 	end
-	DataService.Profiles[player] = data
 	syncPasses(player, data)
+	if DataService.Meta[player] ~= meta or meta.closing then
+		releaseSession(player, meta)
+		return nil
+	end
+	meta.loading = false
+	DataService.Profiles[player] = data
 	if not DataService.IsStudio then
 		if not data.OwnedPasses.AutoTrain then data.Settings.AutoTrainOn = false end
 		if not data.OwnedPasses.AutoSkip then data.Settings.AutoSkipOn = false end
@@ -879,7 +946,7 @@ function DataService.Save(player): boolean
 	if DataService.IsStudio or not DataService.Store then return false end
 	-- Serialize save requests for this profile, including autosaves and purchases.
 	while meta.saving do task.wait(0.1) end
-	if DataService.Meta[player] ~= meta or meta.released then return false end
+	if DataService.Meta[player] ~= meta or meta.released or meta.loading then return false end
 	meta.saving = true
 	data.LastLeaveAt = os.time()
 	for attempt = 1, SAVE_MAX_ATTEMPTS do
@@ -889,6 +956,7 @@ function DataService.Save(player): boolean
 				DataService.Store:SetAsync(tostring(player.UserId), data)
 			end)
 			if ok then
+				player:SetAttribute("SaveWarning", false)
 				meta.saving = false
 				return true
 			end
@@ -897,6 +965,7 @@ function DataService.Save(player): boolean
 		if attempt < SAVE_MAX_ATTEMPTS then task.wait(attempt * 0.5) end
 	end
 	meta.saving = false
+	player:SetAttribute("SaveWarning", true)
 	warn("[DataService] SAVE FAILED for", player.Name, "- progress since last save may be lost")
 	return false
 end
@@ -908,10 +977,16 @@ local function finishSession(player)
 		while not meta.finished do task.wait(0.1) end
 		return
 	end
+	-- Resolve an earned hatch before the final snapshot. No new user actions
+	-- can interleave here: the callback performs only synchronous grants.
+	if not meta.loading and not meta.poisoned and DataService.SettleThrow then
+		local ok, err = pcall(DataService.SettleThrow, player)
+		if not ok then warn("[DataService] final hatch", err) end
+	end
 	meta.closing = true
-	if DataService.Save(player) then
+	if not meta.loading and DataService.Save(player) then
 		meta.released = true
-		releaseSession(player)
+		releaseSession(player, meta)
 	end
 	meta.finished = true
 end
@@ -921,6 +996,7 @@ function DataService.Init(achievements)
 	local setSetting = Remotes:FindFirstChild("SetSetting")
 	if setSetting and setSetting:IsA("RemoteEvent") then
 		setSetting.OnServerEvent:Connect(function(player, key, value)
+			if not DataService.Allow(player, "setSetting", 25, 60) then return end
 			local data = DataService.Profiles[player]
 			if not data or type(key) ~= "string" then return end
 			-- SECURITY: accept only the keys and value types used by the controls.
@@ -962,6 +1038,7 @@ function DataService.Init(achievements)
 	local updateLogSeen = Remotes:FindFirstChild("UpdateLogSeen")
 	if updateLogSeen and updateLogSeen:IsA("RemoteEvent") then
 		updateLogSeen.OnServerEvent:Connect(function(player)
+			if not DataService.Allow(player, "updateLogSeen", 6, 16) then return end
 			local data = DataService.Profiles[player]
 			if not data then return end
 			local cfg = require(Shared:WaitForChild("UpdateLogConfig"))
@@ -1053,7 +1130,7 @@ function DataService.Init(achievements)
 				end
 			end
 			for _, player in ipairs(Players:GetPlayers()) do
-				local data = DataService.Profiles[player]
+				local data = DataService.Get(player)
 				if data then
 					data.PlaytimeSeconds = (data.PlaytimeSeconds or 0) + 1
 					local mps = DataService.ComputeMoneyPerSecond(player)

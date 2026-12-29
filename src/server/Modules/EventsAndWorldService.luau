@@ -5,6 +5,8 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local ZoneConfig = require(Shared:WaitForChild("ZoneConfig"))
+local Odds = require(Shared:WaitForChild("RarityRatingConfig"))
 local GiantEggConfig = require(Shared:WaitForChild("GiantEggConfig"))
 local PetConfig = require(Shared:WaitForChild("PetConfig"))
 local NumberFormat = require(Shared:WaitForChild("NumberFormat"))
@@ -89,12 +91,13 @@ local function publishEgg(st, phase)
 	st.phase = phase
 	ReplicatedStorage:SetAttribute("GiantEggHP", st.hp)
 	ReplicatedStorage:SetAttribute("GiantEgg", game:GetService("HttpService"):JSONEncode({
-		id = st.id, phase = phase, world = st.worldId, max = st.maxHp,
+		id = st.id, phase = phase, form = st.form, world = st.worldId, max = st.maxHp,
 		hp = st.hp, landAt = st.landAt, endAt = st.endAt, burstAt = st.burstAt,
 	}))
 end
 
 local function endEgg(st, broken)
+	if not st.active then return end
 	st.active = false
 	st.burstAt = Workspace:GetServerTimeNow()
 	publishEgg(st, if broken then "burst" else "gone")
@@ -115,10 +118,12 @@ function EventsAndWorldService.SpawnGiantEgg(worldId)
 	local now = Workspace:GetServerTimeNow()
 	-- The client uses this numeric seed for damage indicators.
 	eggSequence = math.max(eggSequence + 1, math.floor(now))
-	local hp = GiantEggConfig.MaxHP(#Players:GetPlayers())
+	local hp = GiantEggConfig.MaxHP(1)
+	local form = GiantEggConfig.FormOf(math.floor((now + GiantEggConfig.Fall + 0.5) / GiantEggConfig.Period))
+	local duration = GiantEggConfig.Fight + GiantEggConfig.Forms[form].seconds
 	local st = {
-		id = eggSequence, active = false, worldId = worldId, maxHp = hp, hp = hp, players = {},
-		landAt = now + GiantEggConfig.Fall, endAt = now + GiantEggConfig.Fall + GiantEggConfig.Fight,
+		id = eggSequence, active = false, worldId = worldId, maxHp = hp, hp = hp, players = {}, contributors = 0,
+		form = form, landAt = now + GiantEggConfig.Fall, endAt = now + GiantEggConfig.Fall + duration,
 	}
 	EventsAndWorldService.EggState = st
 	publishEgg(st, "fall")
@@ -127,15 +132,16 @@ function EventsAndWorldService.SpawnGiantEgg(worldId)
 		st.active = true
 		publishEgg(st, "fight")
 	end)
-	task.delay(GiantEggConfig.Fall + GiantEggConfig.Fight, function()
+	task.delay(GiantEggConfig.Fall + duration, function()
 		if EventsAndWorldService.EggState == st and st.active then endEgg(st, false) end
 	end)
 	return st
 end
 
--- Keep scheduled drops opt-in. The admin can still drop a single egg while disabled.
+-- The HUD and the server use the same UTC boundaries. One scheduler per server.
 function EventsAndWorldService.SetEggSchedule(on)
 	EventsAndWorldService.Scheduled = on
+	ReplicatedStorage:SetAttribute("GiantEggSchedule", on)
 	if not on or EventsAndWorldService.Timer then return end
 	EventsAndWorldService.Timer = true
 	task.spawn(function()
@@ -147,18 +153,82 @@ function EventsAndWorldService.SetEggSchedule(on)
 			end
 			task.wait(left - GiantEggConfig.Fall)
 			if not EventsAndWorldService.Scheduled then break end
-			EventsAndWorldService.SpawnGiantEgg(GiantEggConfig.WorldOf(period))
+			if math.abs(Workspace:GetServerTimeNow() + GiantEggConfig.Fall - period * GiantEggConfig.Period) <= 2 then
+				EventsAndWorldService.SpawnGiantEgg(GiantEggConfig.WorldOf(period))
+			end
 			task.wait(GiantEggConfig.Fall + 1)
 		end
 		EventsAndWorldService.Timer = nil
 	end)
 end
 
+-- SECURITY: an egg's appearance never unlocks a late-game income tier.
+-- Use the player's own best unlocked biome and its normal distribution.
+local function award(player, st, fx)
+	local data = DataService.Get(player)
+	if not data then return end
+	local world = "Meadow"
+	for _, zone in ipairs(ZoneConfig.Zones) do
+		if data.UnlockedWorlds[zone.Id] and PetConfig.WorldHasRealPets(zone.Id) then world = zone.Id end
+	end
+	local pets = PetConfig.GetWorldPets(world)
+	if #pets == 0 then return end
+	local remaining = math.clamp(tonumber(data.GiantEggGoldIn) or 10, 1, GiantEggConfig.GoldEvery)
+	local tier = GiantEggConfig.Roll(math.random(), GiantEggConfig.GoldEvery - remaining)
+	local drop = GiantEggConfig.Drops[tier]
+	local odds = Odds.Chances(world, 1)
+	local best
+	local function consider(pet)
+		if not best or PetConfig.GetMoneyPerSecond(pet) > PetConfig.GetMoneyPerSecond(best) then best = pet end
+	end
+	if drop.top then
+		for _, pet in ipairs(pets) do consider(pet) end
+	else
+		for _ = 1, drop.rolls + GiantEggConfig.Forms[st.form].extra do
+			local roll = math.random()
+			for i, pet in ipairs(pets) do
+				roll -= odds[pet.Id] or 0
+				if roll <= 0 or i == #pets then consider(pet) break end
+			end
+		end
+	end
+	if not best then return end
+	local pet, isNew = DataService.AddPet(player, best.Id, "Normal", "Normal", { Fresh = true })
+	if not pet then return end
+	data.GiantEggsBroken += 1
+	data.GiantEggGoldIn = if tier >= 3 then GiantEggConfig.GoldEvery else remaining - 1
+	if fx then
+		fx:FireClient(player, "reward", {
+			world = world, egg = st.worldId, tier = tier, new = isNew, goldIn = data.GiantEggGoldIn,
+			pet = { id = best.Id, name = best.DisplayName, rarity = best.Rarity,
+				size = pet.Size, visual = pet.Visual, value = pet.Income },
+		})
+	end
+	-- Discovery survives a sale. Each milestone is granted once per profile.
+	for _, bonus in ipairs(PetConfig.Rescues) do
+		if data.GiantEggsBroken >= bonus.Goal and not data.DiscoveredPets[bonus.Id] then
+			local gift = DataService.AddPet(player, bonus.Id, "Normal", "Normal", { Locked = true, Fresh = true })
+			if gift and fx then fx:FireClient(player, "milestone", bonus.DisplayName) end
+		end
+	end
+	ProgressionService.TrackProgress(player, "giant")
+	DataService.SyncAttributes(player)
+end
+
+local function alive(player, member)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	return char == member.character and hum and hum.Health > 0 and root
+		and (root.Position - GiantEggConfig.Center).Magnitude <= GiantEggConfig.MaxDistance
+end
+
 function EventsAndWorldService.Init()
+	EventsAndWorldService.SetEggSchedule(GiantEggConfig.On())
 	ReplicatedStorage:SetAttribute("Realm2Open", true)
 	ReplicatedStorage:SetAttribute("Realm2State", "open")
 	ReplicatedStorage:SetAttribute("LiveEventEnabled", true)
-	ReplicatedStorage:SetAttribute("CreatureGiftEnabled", true)
+	ReplicatedStorage:SetAttribute("CreatureGiftEnabled", false)
 	ReplicatedStorage:SetAttribute("AstralAutoGate", true)
 	ReplicatedStorage:SetAttribute("SnowGate", true)
 	ReplicatedStorage:SetAttribute("LeaderboardCycle", 15)
@@ -169,19 +239,35 @@ function EventsAndWorldService.Init()
 	local giantEggFx = Remotes:FindFirstChild("GiantEggFx")
 	if giantEggJoin and giantEggJoin:IsA("RemoteFunction") then
 		giantEggJoin.OnServerInvoke = function(player)
+			if not DataService.Allow(player, "giantEggJoin", 2, 5) then return { ok = false, reason = "Slow down", why = "Try again shortly" } end
 			local st = EventsAndWorldService.EggState
 			if not st.active or Workspace:GetServerTimeNow() >= st.endAt or not DataService.Get(player) then
 				return { ok = false, why = "The giant egg is not active" }
 			end
+			local char = player.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if not hum or hum.Health <= 0 then return { ok = false, why = "Respawn to join" } end
 			local participant = st.players[player]
+			if participant and participant.character ~= char then
+				st.players[player], participant = nil, nil
+			end
 			if not participant then
 				local occupied = {}
-				for _, other in pairs(st.players) do occupied[other.slot] = true end
+				for otherPlayer, other in pairs(st.players) do
+					if not alive(otherPlayer, other) and os.clock() > other.joined + 5 then
+						st.players[otherPlayer] = nil
+						otherPlayer:SetAttribute("GiantEggFight", nil)
+					else
+						occupied[other.slot] = true
+					end
+				end
 				for slot, degrees in ipairs(GiantEggConfig.Slots) do
 					if not occupied[slot] then
 						local angle = math.rad(degrees)
 						local pos = GiantEggConfig.Center + Vector3.new(math.sin(angle) * GiantEggConfig.Ring, 3, math.cos(angle) * GiantEggConfig.Ring)
-						participant = { slot = slot, at = CFrame.lookAt(pos, GiantEggConfig.Center + Vector3.new(0, 3, 0)), n = 0, dmg = 0 }
+						participant = { slot = slot, at = CFrame.lookAt(pos, GiantEggConfig.Center + Vector3.new(0, 3, 0)), n = 0, dmg = 0,
+							charge = 0, since = 0, joined = os.clock(), last = -math.huge,
+							refill = os.clock(), tokens = GiantEggConfig.Burst, character = char }
 						st.players[player] = participant
 						break
 					end
@@ -189,7 +275,7 @@ function EventsAndWorldService.Init()
 			end
 			if not participant then return { ok = false, why = "All spots are taken" } end
 			player:SetAttribute("GiantEggFight", st.id)
-			return { ok = true, at = participant.at, n = participant.n, dmg = participant.dmg, charge = 0, since = 0,
+			return { ok = true, id = st.id, at = participant.at, n = participant.n, dmg = participant.dmg, charge = participant.charge, since = participant.since,
 				hp = st.hp, maxHp = st.maxHp, worldId = st.worldId }
 		end
 	end
@@ -197,31 +283,36 @@ function EventsAndWorldService.Init()
 		-- SECURITY: hits require fight membership, are rate-limited, and
 		-- the client-chosen damage kind is whitelisted (the fixed-damage
 		-- "throw"/"perfect" kinds must never be client-selectable).
-		local eggLastHitAt = {}
+
 		-- A disconnect need not send the explicit leave action.
 		Players.PlayerRemoving:Connect(function(player)
 			EventsAndWorldService.EggState.players[player] = nil
-			eggLastHitAt[player] = nil
+
 		end)
-		local legitKinds = { hit = true, rush = true, f = true, r = true, a = true, s = true }
+
 		giantEggAct.OnServerEvent:Connect(function(player, action, kind)
 			local st = EventsAndWorldService.EggState
-			if action == "leave" then
+			if action == "leave" and st.players[player] then
 				st.players[player] = nil
 				player:SetAttribute("GiantEggFight", nil)
 				return
 			end
 			if action == "hit" and st.active and st.players[player] then
 				if Workspace:GetServerTimeNow() >= st.endAt then return end
-				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-				if not root or (root.Position - GiantEggConfig.Center).Magnitude > GiantEggConfig.MaxDistance then return end
-				local hitNow = os.clock()
-				if hitNow - (eggLastHitAt[player] or 0) < 0.2 then
-					return
-				end
-				eggLastHitAt[player] = hitNow
-				local safeKind = if type(kind) == "string" and legitKinds[kind] then kind else "hit"
 				local participant = st.players[player]
+				if not alive(player, participant) or not DataService.Get(player) then return end
+				local safeKind = GiantEggConfig.Strike(participant, kind, os.clock())
+				if not safeKind then return end
+				-- Scale on contributors, not spectators. A late join cannot heal the egg.
+				if not st.counted then st.counted = {} end
+				if not st.counted[player.UserId] then
+					st.counted[player.UserId] = true
+					st.contributors += 1
+					local newMax = GiantEggConfig.MaxHP(st.contributors)
+					st.hp = math.ceil(st.hp * newMax / st.maxHp)
+					st.maxHp = newMax
+					publishEgg(st, "fight")
+				end
 				participant.n += 1
 				local dmg = GiantEggConfig.Damage(player.UserId, st.id, participant.n, safeKind)
 				participant.dmg += dmg
@@ -233,23 +324,9 @@ function EventsAndWorldService.Init()
 				if st.hp <= 0 then
 					endEgg(st, true)
 					for p, member in pairs(st.players) do
-						local d = DataService.Get(p)
-						if d and member.n > 0 then
-							d.GiantEggsBroken = (d.GiantEggsBroken or 0) + 1
-							local pets = PetConfig.GetWorldPets(st.worldId)
-							local chosen = pets[math.random(1, math.max(1, #pets))]
-							if chosen then
-								local pet, isNew = DataService.AddPet(p, chosen.Id, "Normal", "Normal")
-								if pet and giantEggFx then
-									giantEggFx:FireClient(p, "reward", {
-										world = st.worldId, new = isNew,
-										pet = { id = chosen.Id, name = chosen.DisplayName, rarity = chosen.Rarity,
-											size = pet.Size, visual = pet.Visual, value = pet.Income },
-									})
-								end
-							end
-							ProgressionService.TrackProgress(p, "giant")
-							DataService.SyncAttributes(p)
+						if member.n > 0 and alive(p, member) then
+							local ok, err = pcall(award, p, st, giantEggFx)
+							if not ok then warn("[GiantEgg] reward", p.UserId, err) end
 						end
 					end
 					if giantEggFx and giantEggFx:IsA("RemoteEvent") then
@@ -263,6 +340,7 @@ function EventsAndWorldService.Init()
 	local realmStory = Remotes:FindFirstChild("RealmStory")
 	if realmStory and realmStory:IsA("RemoteEvent") then
 		realmStory.OnServerEvent:Connect(function(player, action)
+			if not DataService.Allow(player, "realmStory", 6, 16) then return end
 			if action == "fetch" then
 				realmStory:FireClient(player, "ready")
 			end

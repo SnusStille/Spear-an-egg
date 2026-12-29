@@ -8,6 +8,8 @@ local Workspace = game:GetService("Workspace")
 local Debris = game:GetService("Debris")
 local LocalPlayer = Players.LocalPlayer
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local RescueVault = require(Shared:WaitForChild("RescueVault"))
+local vault
 local GiantEggConfig = require(Shared:WaitForChild("GiantEggConfig"))
 local FxKit = require(Shared:WaitForChild("FxKit"))
 local NoticeBanner = require(Shared:WaitForChild("NoticeBanner"))
@@ -133,7 +135,7 @@ local function coming(p: number)
 	return GiantEggConfig.Coming({ egg = owner() }, p)
 end
 local function autoOn(): boolean
-	if not GiantEggConfig.On() then return false end
+	if not GiantEggConfig.On() or ReplicatedStorage:GetAttribute("GiantEggSchedule") ~= true then return false end
 	local adminEvent = ReplicatedStorage:GetAttribute("AdminEvent")
 	local eventPrep = ReplicatedStorage:GetAttribute("EventPrep")
 	return not (adminEvent ~= nil and adminEvent ~= "" and adminEvent ~= false or eventPrep ~= nil and eventPrep ~= "" and eventPrep ~= false)
@@ -643,6 +645,10 @@ local function joinNow()
 	local v11 = v2
 	local v12 = v2
 	local v13 = v2
+	if not result or result.phase ~= "fight" or (result2.id and result2.id ~= result.id) then
+		debounce = false
+		return
+	end
 	local id = result.id
 	local n = result2.n
 	local since = result2.since
@@ -790,6 +796,7 @@ end)
 local flag3 = false
 local flag4 = false
 local function clear()
+	if vault then vault.Destroy() vault = nil end
 	pcall(function() hud:Sign(nil) end)
 	if v then
 		local instance = v
@@ -899,10 +906,11 @@ local function read()
 		clear()
 		v2 = { id = result.id, n = 0, since = 0, charge = 0, dmg = 0 }
 		valuesByKey = {}
-		local success2, result4 = pcall(Egg.new, result.world, giantEggFx)
+		local success2, result4 = pcall(Egg.new, result.world, giantEggFx, result.form)
 		if success2 then
 			v = result4
-			hud:Sign(result4.lamp.Parent, GiantEggConfig.NameOf(result.world))
+			vault = RescueVault.Build(v.folder, Center, v.color, LocalPlayer:GetAttribute("PerformanceMode") == true)
+			hud:Sign(result4.lamp.Parent, GiantEggConfig.NameOf(result.world, result.form))
 			hud.sign.StudsOffsetWorldSpace = newVector3(0, GiantEggConfig.Height * 0.55 + 3.4, 0)
 		else
 			warn("[GiantEgg] model:", result4)
@@ -948,7 +956,12 @@ local function shown()
 	return count
 end
 GiantEggFx.OnClientEvent:Connect(function(kind, userId, p, kind2)
-	if kind == "reward" then
+	if kind == "milestone" then
+		task.delay(1.6, function()
+			NoticeBanner.Show("RESCUE MILESTONE", userId .. " joined your collection! Locked for safekeeping.", "ok", 5)
+			play("TrainLevelUp", 0.5)
+		end)
+	elseif kind == "reward" then
 		table.insert(userIds, userId)
 	elseif kind == "owed" then
 		task.delay(1.5, function()
@@ -1242,6 +1255,13 @@ local function frame(dt)
 			1
 		)
 		left = result.endAt - result2
+		if vault then
+			if result.phase == "gone" or result.phase == "burst" then
+				vault.Finish(result.phase == "burst")
+			elseif result.phase == "fight" and left <= 10 then
+				vault.Warn()
+			end
+		end
 		if result2 < result.landAt then
 			local remaining = math.clamp(1 - (result.landAt - result2) / GiantEggConfig.Fall, 0, 1)
 			v:Fall(remaining)
@@ -1363,11 +1383,12 @@ local function frame(dt)
 	local flag6, line, urgent = false, "", false
 	if result then
 		if result.phase == "fall" or result2 < result.landAt then
-			line = "Here it comes!"
+			line = if result.form == "Ember" then "+2 rolls" elseif result.form == "Aurora" then "+10 sec" else "Here it comes!"
 			urgent = true
 			flag6 = true
 		elseif result.phase == "fight" then
-			line = math.max(1, math.floor(share * 100 + 0.5)) .. "%  " .. Hud.Clock(left)
+			line = if left <= 10 then "Collapse " .. Hud.Clock(math.max(0, left))
+				else math.max(1, math.floor(share * 100 + 0.5)) .. "%  " .. Hud.Clock(left)
 			flag6 = true
 			urgent = left < 20
 		end
@@ -1376,7 +1397,8 @@ local function frame(dt)
 		v9 = v9 or 9999
 		if v9 < 60 and v9 > 0 then
 			flag6 = true
-			line = "Lands in " .. Hud.Clock(v9)
+			local title = GiantEggConfig.Forms[GiantEggConfig.FormOf(v10)].title
+			line = title .. "  " .. Hud.Clock(v9)
 			urgent = v9 < 10
 		end
 		if v9 < 25 and v9 > GiantEggConfig.Fall - 0.3 then
@@ -1492,6 +1514,7 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 end)
 LocalPlayer.CharacterAdded:Connect(function()
+	if fighting then GiantEggAct:FireServer("leave") end
 	fighting = false
 	debounce = false
 	flag2 = false

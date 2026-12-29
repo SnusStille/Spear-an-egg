@@ -1015,7 +1015,7 @@ local function eggState(p, p2)
 		end
 		local ratio = (tonumber(ReplicatedStorage:GetAttribute("GiantEggHP")) or 0) / math.max(1, result11.max or 1)
 		if result11.phase == "fall" then
-			return "LANDING", result4, result10.NameOf(result11.world)
+			return "LANDING", result4, result10.NameOf(result11.world, result11.form)
 		end
 		if result11.phase == "fight" then
 			return ("LIVE  %d%%"):format(math.ceil(ratio * 100)), textColor3, ("%d fighting here"):format(count)
@@ -1023,7 +1023,7 @@ local function eggState(p, p2)
 		if result11.phase == "gone" then
 			return "GOT AWAY", textColor4, "Time ran out: nobody gets an animal"
 		end
-		return "BROKEN", textColor3, "Everyone gets his animal"
+		return "BROKEN", textColor3, "Nearby contributors receive their pets"
 	end
 	local egg = p and type(p.egg) == "table" and p.egg or {}
 	if tonumber(egg.at) and p2 < egg.at then
@@ -2491,7 +2491,7 @@ do
 		button(frame10, "DROP ONE NOW", result5, UDim2.new(0.5, -5, 1, 0), dropEgg).TextSize = 21
 		button(
 			frame10,
-			"Every 20 min: ON",
+			"Every 5 min: ON",
 			textColor3,
 			UDim2.new(0.25, -8, 1, 0),
 			function() send("egg", { op = "enable" }, "Giant egg on", true) end
@@ -2536,14 +2536,14 @@ do
 			new("UIStroke", { Color = color, Thickness = 2 }, textLabel7)
 			text(
 				frame12,
-				v4.what .. (if v4.rolls then ("  (best of %d of his own hatches)"):format(v4.rolls) else ""),
+				v4.what,
 				16,
 				textColor,
 				{ Position = UDim2.fromOffset(88, 0), Size = UDim2.new(1, -90, 1, 0) }
 			)
 		end
 		local text2 = (
-			"A top animal is sure at the latest on every %dth egg. No " .. (flag and "Essence" or "money")
+			"Gold or better within %d rescues. No " .. (flag and "Essence" or "money")
 			.. ", no Power, no Luck."
 		):format(
 			result10 and result10.GoldEvery or 10
@@ -6656,7 +6656,7 @@ do
 			{
 				"🥚",
 				"Giant Egg: on, off, what players get",
-				"giant egg settings every 20 min",
+				"giant egg settings every 5 min",
 				function() fn("Giant Egg") end,
 			},
 			{ "❄", "Start the Blizzard", "blizzard snow winter event luck", startSnow },

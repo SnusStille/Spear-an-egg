@@ -1,0 +1,75 @@
+﻿Path,Type,Server references (static),Client references (static),Test scope
+/ReplicatedStorage/Remotes/ThrowRequest,RemoteEvent,ThrowService,ThrowController,Reference inventory only
+/ReplicatedStorage/Remotes/ThrowStarted,RemoteEvent,ThrowService,ThrowController,Reference inventory only
+/ReplicatedStorage/Remotes/ThrowRejected,RemoteEvent,ThrowService,ThrowController,Reference inventory only
+/ReplicatedStorage/Remotes/MeterStart,RemoteEvent,ThrowService,ThrowController,Reference inventory only
+/ReplicatedStorage/Remotes/TrainingStop,RemoteEvent,TrainingService,"GiantEggClient, LevelBarHUD, PadController, StudioShowcase, TrainingController",Reference inventory only
+/ReplicatedStorage/Remotes/ComingSoon,RemoteEvent,DataService,"ComingSoonClient, RobuxShopController",Reference inventory only
+/ReplicatedStorage/Remotes/HatchCinematic,RemoteEvent,EventsAndWorldService,"EggHuntController, NotificationQueue, OwnerShow, ThrowController",Reference inventory only
+/ReplicatedStorage/Remotes/HatchSkip,RemoteEvent,ThrowService,ThrowController,Reference inventory only
+/ReplicatedStorage/Remotes/ThrowReturn,RemoteEvent,ThrowService,ThrowController,Reference inventory only
+/ReplicatedStorage/Remotes/TrainingThrow,RemoteEvent,TrainingService,TrainingController,Reference inventory only
+/ReplicatedStorage/Remotes/AutoTrainHit,RemoteEvent,TrainingService,AutoTrainClone,Reference inventory only
+/ReplicatedStorage/Remotes/CarryPet,RemoteEvent,PlotService,"QuickInventory, SpearHandlingController, ThrowController",Reference inventory only
+/ReplicatedStorage/Remotes/TrainingBubble,RemoteEvent,TrainingService,TrainingBubbleController,Reference inventory only
+/ReplicatedStorage/Remotes/PlacePet,RemoteEvent,PlotService,PlacedPetsController,Reference inventory only
+/ReplicatedStorage/Remotes/PetPickup,RemoteEvent,PlotService,PlacedPetsController,Reference inventory only
+/ReplicatedStorage/Remotes/PlotUpgrade,RemoteEvent,PlotService,PlotUpgradeController,Reference inventory only
+/ReplicatedStorage/Remotes/SetSetting,RemoteEvent,DataService,"LevelBarHUD, PadController, PerformanceMode, SettingsController, ThrowPowerController",Reference inventory only
+/ReplicatedStorage/Remotes/CatchAlert,RemoteEvent,ThrowService,CatchBannerController,Reference inventory only
+/ReplicatedStorage/Remotes/ChatAnnounce,RemoteEvent,,ChatAnnounceClient,Reference inventory only
+/ReplicatedStorage/Remotes/TutorialDone,RemoteEvent,ThrowService,TutorialController,Reference inventory only
+/ReplicatedStorage/Remotes/VoidSpearFx,RemoteEvent,ThrowService,"RobuxShopController, VoidSpearMeterUI",Reference inventory only
+/ReplicatedStorage/Remotes/TitleUnlocked,RemoteEvent,AchievementService,TitlesController,Reference inventory only
+/ReplicatedStorage/Remotes/OfflineIncomeEvent,RemoteEvent,,OfflineIncomeController,Reference inventory only
+/ReplicatedStorage/Remotes/PurchaseResult,RemoteEvent,ShopService,"OfflineIncomeController, PurchaseController",Reference inventory only
+/ReplicatedStorage/Remotes/CreatureGiftEvent,RemoteEvent,,CreatureGiftController,Reference inventory only
+/ReplicatedStorage/Remotes/LiveEventNotice,RemoteEvent,AdminService,LiveEventClient,Reference inventory only
+/ReplicatedStorage/Remotes/OwnerFling,RemoteEvent,EventsAndWorldService,OwnerFling,Reference inventory only
+/ReplicatedStorage/Remotes/AdminNotice,RemoteEvent,,AdminNoticeClient,Reference inventory only
+/ReplicatedStorage/Remotes/HunterGuildUpdate,RemoteEvent,ProgressionService,HunterGuildController,Reference inventory only
+/ReplicatedStorage/Remotes/SpearHandling,RemoteEvent,ThrowService,"SpearHandlingController, ThrowController",Reference inventory only
+/ReplicatedStorage/Remotes/EggHuntNotice,RemoteEvent,AdminService,EggHuntController,Reference inventory only
+/ReplicatedStorage/Remotes/AdminRaid,RemoteEvent,"AdminService, EventsAndWorldService","Finale, Raid, ThrowCamera",Reference inventory only
+/ReplicatedStorage/Remotes/AdminEventAudioDiag,RemoteEvent,EventsAndWorldService,"AdminEventPanel, EventAudio",Reference inventory only
+/ReplicatedStorage/Remotes/AdminEventReady,RemoteEvent,EventsAndWorldService,Director,Reference inventory only
+/ReplicatedStorage/Remotes/QuestUpdate,RemoteEvent,ProgressionService,QuestsController,Reference inventory only
+/ReplicatedStorage/Remotes/GiantEggFx,RemoteEvent,EventsAndWorldService,GiantEggClient,Reference inventory only
+/ReplicatedStorage/Remotes/GiantEggAct,RemoteEvent,EventsAndWorldService,GiantEggClient,Reference inventory only
+/ReplicatedStorage/Remotes/HatchReward,RemoteEvent,EventsAndWorldService,,Reference inventory only
+/ReplicatedStorage/Remotes/GiveCurrency,RemoteEvent,DataService,,Reference inventory only
+/ReplicatedStorage/Remotes/SetPlayerPower,RemoteEvent,DataService,,Reference inventory only
+/ReplicatedStorage/Remotes/RealmStory,RemoteEvent,EventsAndWorldService,"RealmLaunchShow, RealmStory, Sightings",Reference inventory only
+/ReplicatedStorage/Remotes/Sighting,RemoteEvent,EventsAndWorldService,Sightings,Reference inventory only
+/ReplicatedStorage/Remotes/UpdateLogSeen,RemoteEvent,DataService,"MainHUD, UpdateLogController",Reference inventory only
+/ReplicatedStorage/DimensionCrossing/Remotes/Cancel,RemoteEvent,EventsAndWorldService,"CelestialThrow, DimensionCrossingClient, EggHatch, EggShowcase, HatchCine, HatchCinematic, HotbarDrag, Hud, HuntLive, LiveEventAdminPanel, PadController, PerfectThrow, PurchaseController, Raid, SplitFX, ThrowCamera, ThrowController, ThrowIntro, TwinsThrow, _StudioPurchaseTest",Reference inventory only
+/ReplicatedStorage/DimensionCrossing/Remotes/ArrivalDone,RemoteEvent,EventsAndWorldService,DimensionCrossingClient,Reference inventory only
+/ReplicatedStorage/DimensionCrossing/Remotes/Preview,RemoteEvent,EventsAndWorldService,"Awakening, AwakeningConfig, CineReveal, Config, DimensionCrossingClient, DivineCineConfig, HatchCinematic, HuntReveal, LiveEventAdminPanel, RarityRatingConfig, RewardCard, ThrowController, ThrowPowerController, ThrowTargeting, TitlePresence, TitlesController, VipShop",Reference inventory only
+/ReplicatedStorage/Remotes/RedeemCode,RemoteFunction,ShopService,"RobuxShopController, UpdateLogController",Reference inventory only
+/ReplicatedStorage/Remotes/Engagement,RemoteFunction,ProgressionService,EngagementController,Reference inventory only
+/ReplicatedStorage/Remotes/CommunityChest,RemoteFunction,ProgressionService,"CommunityChestController, EngagementController",Reference inventory only
+/ReplicatedStorage/Remotes/SpearShop,RemoteFunction,ShopService,"HunterGuildController, SpearShopController, SpearShopStallController, TutorialController",Reference inventory only
+/ReplicatedStorage/Remotes/MachineUpgrade,RemoteFunction,TrainingService,"CineHud, LuckySpinUIController, MachineUpgradeController, MenuMotion",Reference inventory only
+/ReplicatedStorage/Remotes/PetInventory,RemoteFunction,"DataService, PlotService","AnimalsInventoryController, CreatureGiftController, CreaturePanelController, PlacedPetsController, QuickInventory, RobuxShopController, SellController, ThrowController",Reference inventory only
+/ReplicatedStorage/Remotes/DailyReward,RemoteFunction,ProgressionService,DailyRewardsController,Reference inventory only
+/ReplicatedStorage/Remotes/IndexClaim,RemoteFunction,ShopService,PetIndexController,Reference inventory only
+/ReplicatedStorage/Remotes/IndexOdds,RemoteFunction,ShopService,,Reference inventory only
+/ReplicatedStorage/Remotes/LuckySpin,RemoteFunction,ProgressionService,"CelestialShowcase, ChatAnnounceClient, EngagementController, LuckySpinController, LuckySpinUIController, ProductCatalog",Reference inventory only
+/ReplicatedStorage/Remotes/VoidSpear,RemoteFunction,ThrowService,"ProductCatalog, RobuxShopController, ThrowController, VoidSpearHud, VoidSpearMeterUI",Reference inventory only
+/ReplicatedStorage/Remotes/Achievements,RemoteFunction,"AchievementService, DataService, ProgressionService","PurchaseController, TitleConfig, TitlesController",Reference inventory only
+/ReplicatedStorage/Remotes/OfflineIncome,RemoteFunction,ProgressionService,"OfflineIncomeController, ProductCatalog",Reference inventory only
+/ReplicatedStorage/Remotes/Purchase,RemoteFunction,ShopService,"CommunityChestController, CreatureGiftController, CreaturePanelController, DailyRewardsController, GiftUI, HunterGuildController, LevelBarHUD, LiveEventClient, MachineUpgradeController, OfflineIncomeController, PetIndexController, PurchaseController, PurchaseFx, QuestsController, RewardShowcase, SellController, SpearShopController, StarterPackController, TutorialController, VoidCelebration, VoidSpearMeterUI",Reference inventory only
+/ReplicatedStorage/Remotes/CreatureGift,RemoteFunction,ShopService,CreatureGiftController,Reference inventory only
+/ReplicatedStorage/Remotes/LiveEventAdmin,RemoteFunction,AdminService,"AdminEventPanel, AdminTextPatcher, LiveEventAdminPanel, MenuMotion, OwnerShow, StudioShowcase, TitlesController",Reference inventory only
+/ReplicatedStorage/Remotes/OwnerAdmin,RemoteFunction,AdminService,"AdminEventPanel, EggHuntAdminPanel, LiveEventAdminPanel, OwnerFling",Reference inventory only
+/ReplicatedStorage/Remotes/ThrowSlot,RemoteFunction,ThrowService,ThrowController,Reference inventory only
+/ReplicatedStorage/Remotes/EggEncounterPick,RemoteFunction,ThrowService,,Reference inventory only
+/ReplicatedStorage/Remotes/HunterGuild,RemoteFunction,"DataService, ProgressionService","AscendantIdle, HunterGuildController",Reference inventory only
+/ReplicatedStorage/Remotes/TutorialEggPick,RemoteFunction,ThrowService,FlightEncounter,Reference inventory only
+/ReplicatedStorage/Remotes/Quests,RemoteFunction,"DataService, ProgressionService","HunterGuildController, MainHUD, QuestsController",Reference inventory only
+/ReplicatedStorage/Remotes/Feedback,RemoteFunction,FeedbackService,"FeedbackConfig, FeedbackController, GiftUI, LiveEventAdminPanel",Reference inventory only
+/ReplicatedStorage/Remotes/FeedbackAdmin,RemoteFunction,FeedbackService,LiveEventAdminPanel,Reference inventory only
+/ReplicatedStorage/Remotes/GiantEggJoin,RemoteFunction,EventsAndWorldService,GiantEggClient,Reference inventory only
+/ReplicatedStorage/Remotes/RealmLaunchAdmin,RemoteFunction,AdminService,LiveEventAdminPanel,Reference inventory only
+/ReplicatedStorage/DimensionCrossing/Remotes/Request,RemoteFunction,EventsAndWorldService,DimensionCrossingClient,Reference inventory only
+/ReplicatedStorage/DimensionCrossing/Remotes/Commit,RemoteFunction,EventsAndWorldService,"DimensionCrossingClient, TitleVip",Reference inventory only

@@ -4,6 +4,37 @@ local Workspace = game:GetService("Workspace")
 
 local LocalPlayer = Players.LocalPlayer
 
+-- A quiet progress strip only on a slow first join. The platform loading
+-- screen and the dimension transfer screen retain control of the camera.
+task.delay(1.25, function()
+	if LocalPlayer:GetAttribute("DataLoaded") or LocalPlayer:GetAttribute("TripFirst") then return end
+	local playerGui = LocalPlayer:WaitForChild("PlayerGui", 8)
+	if not playerGui or LocalPlayer:GetAttribute("DataLoaded") then return end
+	local gui = Instance.new("ScreenGui")
+	gui.Name, gui.ResetOnSpawn, gui.DisplayOrder = "CollectionLoading", false, 50
+	local strip = Instance.new("TextLabel")
+	strip.AnchorPoint, strip.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -28)
+	strip.Size = UDim2.new(0.85, 0, 0, 46)
+	strip.Text, strip.Font, strip.TextSize = "Loading your collection…", Enum.Font.FredokaOne, 17
+	strip.TextColor3, strip.BackgroundColor3 = Color3.fromRGB(255, 242, 188), Color3.fromRGB(28, 25, 55)
+	strip.BorderSizePixel, strip.Parent = 0, gui
+	Instance.new("UICorner", strip).CornerRadius = UDim.new(0, 14)
+	Instance.new("UISizeConstraint", strip).MaxSize = Vector2.new(340, 46)
+	local edge = Instance.new("UIStroke", strip)
+	edge.ApplyStrokeMode, edge.Thickness, edge.Color = Enum.ApplyStrokeMode.Border, 2, Color3.fromRGB(239, 170, 53)
+	gui.Parent = playerGui
+	local start = os.clock()
+	while gui.Parent and not LocalPlayer:GetAttribute("DataLoaded") and os.clock() - start < 58 do
+		if os.clock() - start > 8 then strip.Text = "Waiting for your saved progress…" end
+		task.wait(0.25)
+	end
+	if gui.Parent and LocalPlayer:GetAttribute("DataLoaded") then
+		strip.Text = "Collection ready!"
+		task.wait(0.6)
+	end
+	gui:Destroy()
+end)
+
 local CameraMinZoomDistance = LocalPlayer.CameraMinZoomDistance
 local CameraMaxZoomDistance = LocalPlayer.CameraMaxZoomDistance
 local flag = false

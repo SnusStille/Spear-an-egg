@@ -35,7 +35,7 @@ local function fetch(assetId: number, flag: boolean)
 	if assetId == 0 or not RunService:IsClient() then return end
 	local result = ck(assetId, flag)
 	local value = valuesByKey[result]
-	if set[result] or value and os.clock() - value.at < 900 then return end
+	if set[result] or value and os.clock() - value.at < (if value.price then 300 else 15) then return end
 	set[result] = true
 	task.spawn(function()
 		local v
@@ -53,22 +53,40 @@ local function fetch(assetId: number, flag: boolean)
 				price * (tonumber(game:GetService("ReplicatedStorage"):GetAttribute("DebugPriceScale")) or 1) + 0.5
 			)
 		end
-		if price and price >= 0 then
-			local value = valuesByKey[result]
-			valuesByKey[result] = { price = price, at = os.clock() }
-			if not value or value.price ~= price then fire(result, price) end
-		end
+		-- Never keep advertising a stale price after delisting or lookup failure.
+		if not price or price <= 0 or price % 1 ~= 0 or v.IsForSale ~= true then price = nil end
+		valuesByKey[result] = { price = price, at = os.clock() }
+		fire(result, price or 0)
 	end)
+end
+
+-- Only Studio can display the configured test amount. A live purchase
+-- requires the user's current Roblox price. A missing value means offline.
+function LivePrice.Verified(key)
+	local item = itemFor(key)
+	if not item or not ProductCatalog.Supported(item) then return nil end
+	if RunService:IsStudio() then return item.Robux end
+	if not ProductCatalog.PaidEnabled or item.Id <= 0 then return nil end
+	local cached = valuesByKey[ck(item.Id, item.Pass)]
+	fetch(item.Id, item.Pass)
+	if cached and os.clock() - cached.at < 300 then return cached.price end
+	return nil
 end
 
 function LivePrice.BindId(id: number, pass: boolean, p: number, callback)
 	local key = ck(id, pass)
 	local value = valuesByKey[key]
-	pcall(callback, if value then value.price else p)
+	local ok, keep = pcall(callback, if value then value.price or 0 else p)
+	if not ok or keep == false then return end
 	if id == 0 then return end
 	valuesByKey2[key] = valuesByKey2[key] or {}
-	table.insert(valuesByKey2[key], callback)
+	local callbacks = valuesByKey2[key]
+	table.insert(callbacks, callback)
 	fetch(id, pass)
+	return function()
+		local i = table.find(callbacks, callback)
+		if i then table.remove(callbacks, i) end
+	end
 end
 
 function LivePrice.Bind(p: string, p2: number?, callback)
@@ -78,7 +96,7 @@ function LivePrice.Bind(p: string, p2: number?, callback)
 		pcall(callback, v)
 		return
 	end
-	LivePrice.BindId(item.Id, item.Pass, v, callback)
+	return LivePrice.BindId(item.Id, item.Pass, v, callback)
 end
 
 function LivePrice.Get(p: string)
@@ -86,7 +104,7 @@ function LivePrice.Get(p: string)
 	if not item then return 0 end
 	local value = item.Id ~= 0 and valuesByKey[ck(item.Id, item.Pass)] or nil
 	if not value and item.Id ~= 0 then fetch(item.Id, item.Pass) end
-	return if value then value.price else item.Robux
+	return if value then value.price or 0 else item.Robux
 end
 
 if RunService:IsStudio() and RunService:IsClient() then
@@ -106,14 +124,14 @@ if RunService:IsClient() then
 		itemFor("x2Cash")
 		if not ProductCatalog then return end
 		for _, item in ipairs(ProductCatalog.Items) do
-			if item.Id ~= 0 and item.Kind ~= "Blocked" then
+			if ProductCatalog.PaidEnabled and item.Id ~= 0 and ProductCatalog.Supported(item) then
 				fetch(item.Id, item.Pass)
 				task.wait(0.2)
 			end
 		end
 
 		while true do
-			task.wait(900)
+			task.wait(300)
 			for k in pairs(valuesByKey2) do
 				local flag = k:sub(1, 1) == "P"
 				local assetId = tonumber(k:sub(2))

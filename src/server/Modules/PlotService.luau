@@ -100,7 +100,7 @@ local function createPlacedMarker(plot, uid, ownerUserId, pet, x, z, r, fresh)
 	cfg:SetAttribute("X", x)
 	cfg:SetAttribute("Z", z)
 	cfg:SetAttribute("R", r or 0)
-	cfg:SetAttribute("PlacedAt", os.clock())
+	cfg:SetAttribute("PlacedAt", Workspace:GetServerTimeNow())
 	cfg:SetAttribute("Fresh", fresh == true)
 	cfg.Parent = placed
 end
@@ -263,10 +263,15 @@ function PlotService.EquipCarriedPet(player, uid)
 	model.Parent = char
 end
 
-function PlotService.PlacePetAt(player, uid, worldX, worldZ, rot)
+function PlotService.PlacePetAt(player, uid, worldX, worldZ, rot, batch)
 	local data = DataService.Get(player)
 	local plot = PlotService.Assigned[player]
 	if not data or not plot then return false end
+	-- SECURITY: neither replicated CFrames nor saved numbers may contain NaN/infinity.
+	if type(uid) ~= "string" then return false end
+	for _, v in pairs({ worldX, worldZ, rot }) do
+		if type(v) ~= "number" or v ~= v or math.abs(v) > 1e7 then return false end
+	end
 	local pet = data.Pets[uid]
 	if not pet then return false end
 	local cap = PlotConfig.Tier(data.PlotLevel).Slots
@@ -301,7 +306,7 @@ function PlotService.PlacePetAt(player, uid, worldX, worldZ, rot)
 	if player:GetAttribute("CarriedPetUid") == uid then
 		PlotService.ClearCarriedPet(player)
 	end
-	DataService.SyncAttributes(player)
+	if not batch then DataService.SyncAttributes(player) end
 	if data.TutorialStep == 2 or data.TutorialStep == 3 then
 		data.TutorialStep = 4
 		player:SetAttribute("TutorialStep", 4)
@@ -309,7 +314,7 @@ function PlotService.PlacePetAt(player, uid, worldX, worldZ, rot)
 	return true
 end
 
-function PlotService.PickupPet(player, uid)
+function PlotService.PickupPet(player, uid, batch)
 	local data = DataService.Get(player)
 	local plot = PlotService.Assigned[player]
 	if not data or not plot then return false end
@@ -321,13 +326,71 @@ function PlotService.PickupPet(player, uid)
 		local marker = placed:FindFirstChild(uid)
 		if marker then marker:Destroy() end
 	end
-	DataService.SyncAttributes(player)
+	if not batch then DataService.SyncAttributes(player) end
 	return true
 end
 
 local function petSellValue(pet)
 	local income = tonumber(pet.Income) or 0
 	return math.max(10, math.floor(income * 25))
+end
+
+local function carry(player, data, uid)
+	if type(uid) ~= "string" or not data.Pets[uid] or data.PlacedPets[uid] or not player.Character then return false end
+	if player:GetAttribute("CarriedPetUid") == uid and player.Character:FindFirstChild("CarriedPet") then return true end
+	PlotService.EquipCarriedPet(player, uid)
+	if not player.Character:FindFirstChild("CarriedPet") then
+		PlotService.ClearCarriedPet(player)
+		return false
+	end
+	player:SetAttribute("CarriedPetUid", uid)
+	player:SetAttribute("CarryFreshCatch", data.Pets[uid].Fresh == true)
+	if data.TutorialStep == 2 then
+		data.TutorialStep = 3
+		player:SetAttribute("TutorialStep", 3)
+	end
+	return true
+end
+
+-- SECURITY: rank only pets in this profile. Preserve current placements
+-- on ties and never take a count or an income estimate from the client.
+local function arrange(player, data, best)
+	if not PlotService.Assigned[player] then return { ok = false, msg = "Your plot is still loading." } end
+	local order, keep = {}, {}
+	if best then
+		for uid in pairs(data.Pets) do table.insert(order, uid) end
+		table.sort(order, function(a, b)
+			local left, right = data.Pets[a].Income or 0, data.Pets[b].Income or 0
+			if left ~= right then return left > right end
+			local x, y = data.PlacedPets[a] ~= nil, data.PlacedPets[b] ~= nil
+			if x ~= y then return x end
+			return a < b
+		end)
+		for i = 1, math.min(#order, PlotConfig.Tier(data.PlotLevel).Slots) do keep[order[i]] = true end
+	end
+	for uid in pairs(data.PlacedPets) do
+		if not keep[uid] then PlotService.PickupPet(player, uid, true) end
+	end
+	local placed = 0
+	for _, uid in ipairs(order) do
+		if not keep[uid] then break end
+		if not data.PlacedPets[uid] and PlotService.PlacePetAt(player, uid, nil, nil, 0, true) then placed += 1 end
+	end
+	DataService.SyncAttributes(player)
+	local msg = if not best then "Animals returned to your backpack."
+		elseif #order == 0 then "Hatch your first animal to fill your plot."
+		elseif placed == 0 then "Your best animals are already on your plot."
+		else ("Placed %d of your best animals."):format(placed)
+	return { ok = true, placed = placed, msg = msg }
+end
+
+local function removeSold(player, ids)
+	local carried = player:GetAttribute("CarriedPetUid")
+	for _, uid in ipairs(ids) do
+		if carried == uid then PlotService.ClearCarriedPet(player) end
+		PlotService.PickupPet(player, uid, true)
+	end
+	DataService.RemovePets(player, ids)
 end
 
 function PlotService.Init()
@@ -338,27 +401,21 @@ function PlotService.Init()
 	local carryPet = Remotes:FindFirstChild("CarryPet")
 	if carryPet and carryPet:IsA("RemoteEvent") then
 		carryPet.OnServerEvent:Connect(function(player, uid)
+			if not DataService.Allow(player, "carryPet", 6, 16) then return end
 			local data = DataService.Get(player)
 			if not data then return end
 			if uid == nil or uid == "" then
 				PlotService.ClearCarriedPet(player)
 				return
 			end
-			if type(uid) ~= "string" or not data.Pets[uid] then return end
-			player:SetAttribute("CarriedPetUid", uid)
-			local fresh = data.Pets[uid].Fresh == true
-			player:SetAttribute("CarryFreshCatch", fresh)
-			PlotService.EquipCarriedPet(player, uid)
-			if data.TutorialStep == 2 then
-				data.TutorialStep = 3
-				player:SetAttribute("TutorialStep", 3)
-			end
+			carry(player, data, uid)
 		end)
 	end
 
 	local placePet = Remotes:FindFirstChild("PlacePet")
 	if placePet and placePet:IsA("RemoteEvent") then
 		placePet.OnServerEvent:Connect(function(player, uid, wx, wz, rot)
+			if not DataService.Allow(player, "placePet", 6, 16) then return end
 			if type(uid) ~= "string" then return end
 			PlotService.PlacePetAt(player, uid, wx, wz, rot)
 		end)
@@ -367,6 +424,7 @@ function PlotService.Init()
 	local petPickup = Remotes:FindFirstChild("PetPickup")
 	if petPickup and petPickup:IsA("RemoteEvent") then
 		petPickup.OnServerEvent:Connect(function(player, uid)
+			if not DataService.Allow(player, "petPickup", 6, 16) then return end
 			if type(uid) ~= "string" then return end
 			PlotService.PickupPet(player, uid)
 		end)
@@ -375,6 +433,7 @@ function PlotService.Init()
 	local plotUpgrade = Remotes:FindFirstChild("PlotUpgrade")
 	if plotUpgrade and plotUpgrade:IsA("RemoteEvent") then
 		plotUpgrade.OnServerEvent:Connect(function(player, action)
+			if not DataService.Allow(player, "plotUpgrade", 6, 16) then return end
 			if action ~= "buy" then return end
 			local data = DataService.Get(player)
 			local plot = PlotService.Assigned[player]
@@ -399,14 +458,22 @@ function PlotService.Init()
 	local petInv = Remotes:FindFirstChild("PetInventory")
 	if petInv and petInv:IsA("RemoteFunction") then
 		petInv.OnServerInvoke = function(player, action, a, b, c)
+			if not DataService.Allow(player, "petInv", 12, 40) then return { ok = false, reason = "Slow down", why = "Try again shortly" } end
 			local data = DataService.Get(player)
 			if not data then return { ok = false, reason = "no_data" } end
+			if type(a) == "string" and #a > 4096 then return { ok = false, reason = "invalid" } end
 			if action == "Lock" then
 				local uid = a
 				if type(uid) ~= "string" or not data.Pets[uid] then
 					return { ok = false, reason = "missing" }
 				end
-				data.Pets[uid].Locked = b == true
+				if type(b) ~= "boolean" then return { ok = false, msg = "Invalid lock state." } end
+				local current = data.Pets[uid]
+				local def = PetConfig.Get(current.PetId)
+				if current.Locked and not b and c ~= true and def and def.Limited then
+					return { ok = false, needConfirm = true }
+				end
+				data.Pets[uid].Locked = b
 				local inv = player:FindFirstChild("PetInventory")
 				local sv = inv and inv:FindFirstChild(uid)
 				if sv then sv:SetAttribute("Locked", data.Pets[uid].Locked) end
@@ -433,10 +500,16 @@ function PlotService.Init()
 				data.Hotbar = table.concat(list, ",")
 				player:SetAttribute("Hotbar", data.Hotbar)
 				return { ok = true }
+			elseif action == "EquipBest" or action == "UnequipAll" then
+				if not DataService.Allow(player, "arrange", 1, 3) then return { ok = false, msg = "Try again in a moment." } end
+				return arrange(player, data, action == "EquipBest")
+			elseif action == "Equip" then
+				if not carry(player, data, a) then return { ok = false, msg = "Cannot carry this animal right now." } end
+				return { ok = true }
 			elseif action == "Place" then
 				local ok, err = PlotService.PlacePetAt(player, a)
-				return { ok = ok, reason = err }
-			elseif action == "Pickup" then
+				return { ok = ok, reason = err, msg = if err == "full" then "Your plot is full." else nil }
+			elseif action == "Pickup" or action == "PickUp" then
 				local ok = PlotService.PickupPet(player, a)
 				return { ok = ok }
 			elseif action == "Sell" then
@@ -445,10 +518,10 @@ function PlotService.Init()
 				if not pet then return { ok = false, reason = "missing" } end
 				if pet.Locked then return { ok = false, reason = "locked" } end
 				local val = petSellValue(pet)
-				PlotService.PickupPet(player, uid)
-				DataService.RemovePet(player, uid)
+				if b ~= true then return { ok = false, needConfirm = true, price = val } end
+				removeSold(player, { uid })
 				DataService.AddMoney(player, val)
-				return { ok = true, total = val, count = 1 }
+				return { ok = true, total = val, price = val, count = 1 }
 			elseif action == "SellMany" then
 				local uids = if type(a) == "table" then a else {}
 				local confirmed = b == true
@@ -484,10 +557,7 @@ function PlotService.Init()
 						return { ok = false, needConfirm = true, count = #sellable, total = total, protected = protected }
 					end
 				end
-				for _, uid in ipairs(sellable) do
-					PlotService.PickupPet(player, uid)
-					DataService.RemovePet(player, uid)
-				end
+				removeSold(player, sellable)
 				if total > 0 then
 					DataService.AddMoney(player, total)
 				end
@@ -510,9 +580,7 @@ function PlotService.Init()
 				if not confirmed and #sellable > 0 then
 					return { ok = false, needConfirm = true, count = #sellable, total = total, protected = protected }
 				end
-				for _, uid in ipairs(sellable) do
-					DataService.RemovePet(player, uid)
-				end
+				removeSold(player, sellable)
 				if total > 0 then
 					DataService.AddMoney(player, total)
 				end

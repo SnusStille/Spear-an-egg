@@ -17,7 +17,7 @@ local function smooth(value)
 	value = math.clamp(value, 0, 1)
 	return value * value * (3 - 2 * value)
 end
-function Egg.new(world: string, parent)
+function Egg.new(world: string, parent, formId: string?)
 	local prof = EggStrikeProfiles[world]
 	local scale = GiantEggConfig.Height / prof.H
 	local self = setmetatable({
@@ -45,8 +45,7 @@ function Egg.new(world: string, parent)
 	self.folder = giantEgg
 	local shell = ReplicatedStorage.EggStrikeAssets[world]:Clone()
 	shell.Name = "Shell"
-	local clone = ReplicatedStorage.WorldEggsV3[world .. "_Egg"]:Clone()
-	clone:PivotTo(CFrame.identity)
+	local form = GiantEggConfig.Forms[formId or "Standard"] or GiantEggConfig.Forms.Standard
 	shell.WorldPivot = CFrame.identity
 	shell:ScaleTo(scale)
 	self.base = newCFrame(GiantEggConfig.Center)
@@ -76,6 +75,11 @@ function Egg.new(world: string, parent)
 			part.CanQuery = true
 			part.CanTouch = false
 			part.CastShadow = true
+			if form.color then
+				local ring = part.Name:sub(1, 4) == "Ring"
+				part.Color = part.Color:Lerp(form.color, if ring then 0.85 else 0.32)
+				if ring then part.Material = Enum.Material.Neon end
+			end
 			table.insert(self.pieces, core)
 			if part.Name == "Core" then
 				self.core = core
@@ -85,7 +89,6 @@ function Egg.new(world: string, parent)
 			end
 		end
 	end
-	clone:Destroy()
 	table.sort(
 		rings,
 		function(a, b)
@@ -95,7 +98,7 @@ function Egg.new(world: string, parent)
 	self.rings = rings
 	local piece = rings[2] or self.pieces[1]
 	self.shell = EggStrikeProfiles.ColorAt(prof, prof.Pc)
-	self.color = GiantEggConfig.Glow[world] or FxKit.Vivid(piece.p.Color, 0.62)
+	self.color = form.color or GiantEggConfig.Glow[world] or FxKit.Vivid(piece.p.Color, 0.62)
 	self.light = FxKit.Light(self.color, 0.6)
 	shell.Parent = giantEgg
 	self.model = shell

@@ -68,7 +68,8 @@ local function setupPlayer(player)
 	end)
 	local function onChar(char)
 		task.defer(function()
-			local currentPlot = PlotService.GetPlot(player) or plot
+			if player.Character ~= char or not DataService.Get(player) then return end
+			local currentPlot = PlotService.GetPlot(player)
 			if currentPlot then
 				local cf = PlotSpot.Spawn(currentPlot)
 				if cf then
@@ -80,6 +81,14 @@ local function setupPlayer(player)
 	end
 	player:GetAttributeChangedSignal("EquippedSpearId"):Connect(function()
 		ThrowService.EquipSpear(player, player:GetAttribute("EquippedSpearId"))
+	end)
+	player.CharacterRemoving:Connect(function()
+		if not DataService.Get(player) then return end
+		ThrowService.Settle(player)
+		PlotService.ClearCarriedPet(player)
+		local egg = EventsAndWorldService.EggState
+		egg.players[player] = nil
+		player:SetAttribute("GiantEggFight", nil)
 	end)
 	player.CharacterAdded:Connect(onChar)
 	if player.Character then

@@ -230,6 +230,7 @@ function ProgressionService.Init()
 	local dailyRemote = Remotes:FindFirstChild("DailyReward")
 	if dailyRemote and dailyRemote:IsA("RemoteFunction") then
 		dailyRemote.OnServerInvoke = function(player, action, dayArg)
+			if not DataService.Allow(player, "dailyRemote", 6, 16) then return { ok = false, reason = "Slow down", why = "Try again shortly" } end
 			local data = DataService.Get(player)
 			if not data then return { ok = false, msg = "Loading..." } end
 			if action == "State" then
@@ -287,6 +288,7 @@ function ProgressionService.Init()
 	local luckySpin = Remotes:FindFirstChild("LuckySpin")
 	if luckySpin and luckySpin:IsA("RemoteFunction") then
 		luckySpin.OnServerInvoke = function(player, action, arg)
+			if not DataService.Allow(player, "luckySpin", 6, 16) then return { ok = false, reason = "Slow down", why = "Try again shortly" } end
 			local data = DataService.Get(player)
 			if not data then return { ok = false } end
 			local function state()
@@ -359,6 +361,7 @@ function ProgressionService.Init()
 	local offlineRemote = Remotes:FindFirstChild("OfflineIncome")
 	if offlineRemote and offlineRemote:IsA("RemoteFunction") then
 		offlineRemote.OnServerInvoke = function(player, action)
+			if not DataService.Allow(player, "offlineRemote", 6, 16) then return { ok = false, reason = "Slow down", why = "Try again shortly" } end
 			if action == "State" then
 				return { ok = true, pending = nil }
 			elseif action == "Claim" then
@@ -373,6 +376,7 @@ function ProgressionService.Init()
 	local questsRemote = Remotes:FindFirstChild("Quests")
 	if questsRemote and questsRemote:IsA("RemoteFunction") then
 		questsRemote.OnServerInvoke = function(player, action, slot, day)
+			if not DataService.Allow(player, "questsRemote", 6, 16) then return { ok = false, reason = "Slow down", why = "Try again shortly" } end
 			local data = DataService.Get(player)
 			if not data then return { ok = false } end
 			local q = ensureQuests(data)
@@ -426,6 +430,7 @@ function ProgressionService.Init()
 	local guildRemote = Remotes:FindFirstChild("HunterGuild")
 	if guildRemote and guildRemote:IsA("RemoteFunction") then
 		guildRemote.OnServerInvoke = function(player, action, arg, seq)
+			if not DataService.Allow(player, "guildRemote", 6, 16) then return { ok = false, reason = "Slow down", why = "Try again shortly" } end
 			local data = DataService.Get(player)
 			if not data then return { ok = false } end
 			local g = ensureGuild(data)
@@ -475,6 +480,7 @@ function ProgressionService.Init()
 	local achRemote = Remotes:FindFirstChild("Achievements")
 	if achRemote and achRemote:IsA("RemoteFunction") then
 		achRemote.OnServerInvoke = function(player, action, arg)
+			if not DataService.Allow(player, "achRemote", 6, 16) then return { ok = false, reason = "Slow down", why = "Try again shortly" } end
 			local data = DataService.Get(player)
 			if not data then return { ok = false } end
 			return DataService.Achievements.Handle(player, data, action, arg)
@@ -487,6 +493,7 @@ function ProgressionService.Init()
 		local pets = require(Shared:WaitForChild("PetConfig"))
 		local requests = setmetatable({}, { __mode = "k" })
 		chestRemote.OnServerInvoke = function(player, action)
+			if not DataService.Allow(player, "chestRemote", 6, 16) then return { ok = false, reason = "Slow down", why = "Try again shortly" } end
 			local data = DataService.Get(player)
 			local id = CommunityChestConfig.GroupId
 			if id == 0 or not data or (action ~= "Claim" and action ~= "State") then return { ok = false } end
@@ -530,6 +537,7 @@ function ProgressionService.Init()
 	local engagement = Remotes:FindFirstChild("Engagement")
 	if engagement and engagement:IsA("RemoteFunction") then
 		engagement.OnServerInvoke = function(player, action)
+			if not DataService.Allow(player, "engagement", 6, 16) then return { ok = false, reason = "Slow down", why = "Try again shortly" } end
 			if action == "Projected" then
 				return { ok = true, daily = OfflineIncomeConfig.ProjectedDaily(DataService.ComputeMoneyPerSecond(player)) }
 			end

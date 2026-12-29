@@ -70,7 +70,8 @@ local function buyBestSpear(player)
 	if not data then return { ok = false, reason = "no_data" } end
 	local best = nil
 	for _, sp in ipairs(SpearCatalog.List or {}) do
-		if not data.OwnedSpears[sp.Id] and sp.Price and sp.Price <= data.Money and (not sp.Limited and not sp.Exclusive) then
+		if not data.OwnedSpears[sp.Id] and sp.Price and sp.Price >= 0 and sp.Price <= data.Money
+			and not sp.Limited and not sp.Exclusive and not sp.Retired and sp.Source ~= "Owner" then
 			if not best or (sp.Luck or 1) > (best.Luck or 1) then
 				best = sp
 			end
@@ -79,7 +80,7 @@ local function buyBestSpear(player)
 	if not best then
 		return { ok = false, reason = "money" }
 	end
-	DataService.SpendMoney(player, best.Price)
+	if not DataService.SpendMoney(player, best.Price) then return { ok = false, reason = "money" } end
 	DataService.GrantSpear(player, best.Id)
 	data.EquippedSpearId = best.Id
 	if data.TutorialStep == 6 then
@@ -192,7 +193,10 @@ local function requestPurchase(player, data, key)
 		if not item.Pass and not listedHere(item.Id) then return nil end
 		return MarketplaceService:GetProductInfoAsync(item.Id, if item.Pass then Enum.InfoType.GamePass else Enum.InfoType.Product)
 	end)
-	if not ok or not info or not info.IsForSale or not activeProfile(player, data) then return unavailable end
+	if not ok or not info or info.IsForSale ~= true or type(info.PriceInRobux) ~= "number"
+		or info.PriceInRobux <= 0 or info.PriceInRobux % 1 ~= 0 or not activeProfile(player, data) then
+		return { ok = false, reason = "Price unavailable" }
+	end
 	if item.Pass then
 		if not info.Creator or info.Creator.CreatorType == "Group"
 			or (info.Creator.CreatorTargetId or info.Creator.Id) ~= game.CreatorId then return unavailable end
@@ -214,14 +218,24 @@ function ShopService.Init()
 			local item = ProductCatalog.ByPassId(id)
 			if not purchased or not item or not passFields[item.Key] then return end
 			local data = DataService.Get(player)
-			if activeProfile(player, data) and verifyPass(player, data, item) then
-				present(player, "pass:" .. item.Key, item)
+			-- Roblox ownership may lag the dialog. Never grant from a dialog alone.
+			for attempt = 1, 4 do
+				if not activeProfile(player, data) or data.OwnedPasses[passFields[item.Key]] then return end
+				if verifyPass(player, data, item) then
+					present(player, "pass:" .. item.Key, item)
+					return
+				end
+				if attempt < 4 then task.wait(2 ^ (attempt - 1)) end
+			end
+			if purchaseResult and activeProfile(player, data) then
+				purchaseResult:FireClient(player, "PendingPass", { Key = item.Key })
 			end
 		end)
 	end
 	local spearShop = Remotes:FindFirstChild("SpearShop")
 	if spearShop and spearShop:IsA("RemoteFunction") then
 		spearShop.OnServerInvoke = function(player, action, arg)
+			if not DataService.Allow(player, "spearShop", 6, 16) then return { ok = false, reason = "Slow down", why = "Try again shortly" } end
 			local data = DataService.Get(player)
 			if not data then return { ok = false, reason = "no_data" } end
 			local sp = SpearCatalog.Get(arg)
@@ -276,8 +290,9 @@ function ShopService.Init()
 	local redeemCode = Remotes:FindFirstChild("RedeemCode")
 	if redeemCode and redeemCode:IsA("RemoteFunction") then
 		redeemCode.OnServerInvoke = function(player, rawCode)
+			if not DataService.Allow(player, "redeemCode", 1, 4) then return { ok = false, reason = "Slow down", why = "Try again shortly" } end
 			local data = DataService.Get(player)
-			if not data or type(rawCode) ~= "string" then
+			if not data or type(rawCode) ~= "string" or #rawCode > 80 then
 				return { ok = false, msg = "Invalid code" }
 			end
 			local code = rawCode:upper():gsub("^%s+", ""):gsub("%s+$", "")
@@ -301,6 +316,7 @@ function ShopService.Init()
 	local indexClaim = Remotes:FindFirstChild("IndexClaim")
 	if indexClaim and indexClaim:IsA("RemoteFunction") then
 		indexClaim.OnServerInvoke = function(player, kind, id)
+			if not DataService.Allow(player, "indexClaim", 6, 16) then return { ok = false, reason = "Slow down", why = "Try again shortly" } end
 			local data = DataService.Get(player)
 			if not data then return { ok = false, reason = "no_data" } end
 			if kind == "Pet" then
@@ -341,6 +357,7 @@ function ShopService.Init()
 	local indexOdds = Remotes:FindFirstChild("IndexOdds")
 	if indexOdds and indexOdds:IsA("RemoteFunction") then
 		indexOdds.OnServerInvoke = function(player)
+			if not DataService.Allow(player, "indexOdds", 6, 16) then return { ok = false, reason = "Slow down", why = "Try again shortly" } end
 			local luck = DataService.ComputeLuck(player)
 			return {
 				ok = true,
@@ -354,6 +371,7 @@ function ShopService.Init()
 	local purchase = Remotes:FindFirstChild("Purchase")
 	if purchase and purchase:IsA("RemoteFunction") then
 		purchase.OnServerInvoke = function(player, action, arg, confirmed)
+			if not DataService.Allow(player, "purchase", 6, 24) then return { ok = false, reason = "Slow down", why = "Try again shortly" } end
 			local data = DataService.Get(player)
 			if not data then return { ok = false } end
 			if action == "Catalog" then

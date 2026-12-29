@@ -434,7 +434,7 @@ end
 
 local closeShop
 local function comingSoon()
-	pcall(NoticeBanner.Show, "COMING SOON!", "Robux purchases unlock at launch", "info")
+	pcall(NoticeBanner.Show, "SHOP PREVIEW", "Sales are currently off for this item.", "info")
 end
 
 local function purchaseApi(): Instance?
@@ -453,12 +453,14 @@ end
 local object = setmetatable({}, { __mode = "k" })
 local function shownPrice(p: string)
 	local giftKey = if currentPlayer then ProductCatalog.GiftKey(p) else nil
-	return if giftKey then LivePrice.Get(giftKey) else LivePrice.Get(p)
+	return LivePrice.Verified(giftKey or p) or "OFF"
 end
 local function refreshPriceLabels()
 	for instance, v in pairs(object) do
 		if instance.Parent and v.amt.Parent and instance:GetAttribute("Owned") ~= true then
-			v.amt.Text = tostring(shownPrice(v.key))
+			local price = shownPrice(v.key)
+			v.amt.Text = tostring(price)
+			v.icon.Visible = type(price) == "number"
 		end
 	end
 end
@@ -479,6 +481,10 @@ local function giftConfirm(p: string): boolean
 end
 local fn
 local function purchase(p: string)
+	if not LivePrice.Verified(p) then
+		NoticeBanner.Show("PRICE UNAVAILABLE", "Wait for a live Roblox price before buying.", "info")
+		return
+	end
 	if giftConfirm(p) then
 		return
 	end
@@ -651,17 +657,19 @@ local function priceButton(parent, p: number, size: UDim2, position: UDim2, anch
 	amount.Name = "Amount"
 	if productKey and not available(productKey) then
 		frame.RobuxIcon.Visible = false
-		amount.Text = "SOON"
+		amount.Text = "OFF"
 		amount.TextSize = math.floor(offset * 0.43)
 		price.Activated:Connect(comingSoon)
 		return price
 	end
 	if productKey then
-		object[price] = { key = productKey, amt = amount }
+		object[price] = { key = productKey, amt = amount, icon = frame.RobuxIcon }
 		LivePrice.Bind(productKey, p, function(p: number): boolean
 			if not amount.Parent then return false end
 			if price:GetAttribute("Owned") ~= true then
-				amount.Text = tostring(if currentPlayer then shownPrice(productKey) else p)
+				local live = shownPrice(productKey)
+				amount.Text = tostring(live)
+				frame.RobuxIcon.Visible = type(live) == "number"
 			end
 			return true
 		end)
@@ -3537,7 +3545,7 @@ local function packRow(packs, kind: string)
 			sparkle(result, UDim2.fromOffset(xOffset - 24, 64), 18, white, 2.2)
 			sparkle(result, UDim2.fromOffset(xOffset - 40, 30), 14, white, 3.7)
 		end
-		valueTag(result, def.Tag)
+		valueTag(result, ("+%d%%"):format(math.round(def.Pct * 100)))
 
 		local frame15 = new("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0),
@@ -3842,7 +3850,7 @@ local function refreshPassOwned()
 		if amount then
 			amount.Text = v and "OWNED" or tostring(shownPrice(k))
 		end
-		if robuxIcon then robuxIcon.Visible = not v end
+		if robuxIcon then robuxIcon.Visible = not v and LivePrice.Verified(k) ~= nil end
 	end
 end
 for _, v4 in ipairs({ "x2Cash", "x2Power", "x2Luck", "x2Speed", "AutoTrain", "AutoSkip", "VIP" }) do
@@ -4222,7 +4230,7 @@ local function exclusiveCreatures(exclusives)
 	fromRGB(150, 70, 240)
 	fromRGB(104, 36, 196)
 	local function buyExclusive(data)
-		if not available(data.Key) then comingSoon() return end
+		if not LivePrice.Verified(data.Key) then comingSoon() return end
 		if currentPlayer then
 			pcall(NoticeBanner.Show, "CAN'T GIFT THIS", "Exclusive creatures can only be bought for yourself", "info")
 			return
@@ -4259,16 +4267,19 @@ local function exclusiveCreatures(exclusives)
 		})
 		if not available(creature.Key) then
 			frame15.RobuxIcon.Visible = false
-			textLabel.Text = "SOON"
+			textLabel.Text = "OFF"
 			textLabel.TextSize = math.floor(offset * 0.45)
 			buy.Activated:Connect(comingSoon)
 			return buy
 		end
 		LivePrice.Bind(creature.Key, creature.Robux, function(p: number): boolean
 			if not textLabel.Parent then return false end
-			textLabel.Text = tostring(p)
+			local live = LivePrice.Verified(creature.Key)
+			textLabel.Text = tostring(live or "OFF")
+			frame15.RobuxIcon.Visible = live ~= nil
 			return true
 		end)
+		object[buy] = { key = creature.Key, amt = textLabel, icon = frame15.RobuxIcon }
 		buy.Activated:Connect(function() buyExclusive(creature) end)
 		return buy
 	end
@@ -4431,11 +4442,11 @@ local function exclusiveCreatures(exclusives)
 				require(Shared:WaitForChild("CreatureViewer")).Open({
 					petId = creature.PetId, name = creature2.Name, rarity = creature2.Rarity, look = look, price = creature.Key, robux = creature.Robux,
 					badge = ("×%g"):format(v4),
-					nowTitle = riftRefIncome > 0 and "YOUR BEST ANIMAL NOW" or "FOR EXAMPLE, AN ANIMAL WITH", now = "$"
+					nowTitle = riftRefIncome > 0 and "BEST REGULAR BASE" or "FOR EXAMPLE, AN ANIMAL WITH", now = "$"
 						.. NumberFormat.Abbreviate(riftRefIncome2) .. "/s",
 					withTitle = "THIS CREATURE EARNS", with = "$" .. NumberFormat.Abbreviate(riftRefIncome2 * v4)
 						.. "/s",
-					note = ("Always ×%g of your best animal, so it grows with you."):format(v4)
+					note = ("×%g base income of your best regular pet. Mutations excluded."):format(v4)
 						.. (v.Active() and " It joins your Realm I animals." or ""),
 					onBuy = function() buyExclusive(creature) end,
 				})
@@ -4510,7 +4521,7 @@ local function exclusiveCreatures(exclusives)
 		gloss(frame17, 13, 0.55, 31)
 		shine(frame17, 13, 3, 0.5, 0.25).ZIndex = 31
 
-		text(frame17, foundCreature.BestValue and "BEST VALUE" or "FEATURED", 17, white, 2.2, {
+		text(frame17, "GUARANTEED", 17, white, 2.2, {
 			Size = UDim2.fromScale(1, 1),
 			ZIndex = 32,
 		})
@@ -4661,9 +4672,9 @@ end
 divider("Featured", "Featured")
 
 exclusiveCreatures(RobuxShopConfig.Exclusives)
-divider("Cash Packs", "Cash", "BASED ON BALANCE AT DELIVERY")
+divider("Cash Packs", "Cash", "AT DELIVERY  •  $2,500 MIN BASE")
 packRow(RobuxShopConfig.CashPacks, "Cash")
-divider("Power Packs", "Power", "BASED ON POWER AT DELIVERY")
+divider("Power Packs", "Power", "AT DELIVERY  •  25 MIN BASE")
 packRow(RobuxShopConfig.PowerPacks, "Power")
 divider("Training Boost", "Potions", "15 MINUTES")
 potionRow()
@@ -4998,21 +5009,22 @@ list3:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 end)
 
 local function fit()
-	local viewportSize = Workspace.CurrentCamera.ViewportSize
+	local viewportSize = gui.AbsoluteSize
+	if viewportSize.X < 1 or viewportSize.Y < 1 then return end
 	local height = game:GetService("GuiService").TopbarInset.Height
 	local y = math.max(160, viewportSize.Y - height - 16)
 
 	local clamped = math.clamp((760 - y) / 760 * 0.4 + 0.86, 0.86, 1)
 	clamped = math.min(clamped, if y < 520 and not UIKit.OnPhone() then 0.9 else 1)
 	clamped = math.min(clamped, MenuMotion.DesktopFrac(y, 0.72))
-	local scale = math.max(0.4, math.min(y * clamped / yOffset, viewportSize.X * 0.94 / 902))
+	local scale = math.min(y * clamped / yOffset, viewportSize.X * 0.94 / 902)
 	uiScale.Scale = scale
 	if fn2 then fn2(scale < 0.65) end
 	local parent = uiScale.Parent
 	parent.Position = UDim2.new(0.5, 0, 0, height + 8 + math.max(y, parent.Size.Y.Offset * scale) / 2)
 end
 fit()
-Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 game:GetService("GuiService"):GetPropertyChangedSignal("TopbarInset"):Connect(fit)
 local function openShop()
 	if debounce or LocalPlayer:GetAttribute("IsThrowing") == true then return end
@@ -5020,6 +5032,8 @@ local function openShop()
 	MenuMotion.Opened("RobuxShop")
 	UIFeedback.Open("ShopOpen")
 	fit()
+	refreshPriceLabels()
+	refreshPassOwned()
 	refreshPacks()
 	gui.Enabled = true
 	task.defer(updateThumb)
@@ -5028,7 +5042,8 @@ local function openShop()
 	MenuMotion.PlayOpen(uiScale2, canvasGroup)
 	UIFeedback.Focus(true)
 	UIFeedback.PopText(gui, 0.36)
-	burst()
+	local quiet = LocalPlayer:GetAttribute("PerformanceMode") or game:GetService("GuiService").ReducedMotionEnabled
+	if not quiet then burst() end
 
 	count2 += 1
 	local thisCount = count2
@@ -5048,9 +5063,12 @@ local function openShop()
 	end)
 	local startTime = os.clock()
 	local byGuiObject = {}
+	local previous = -1
 	if renderSteppedConnection then renderSteppedConnection:Disconnect() end
 	renderSteppedConnection = RunService.RenderStepped:Connect(function()
 		local elapsed = os.clock() - startTime
+		if quiet or elapsed - previous < (if UserInputService.TouchEnabled then 1/30 else 1/60) then return end
+		previous = elapsed
 
 		local y = list3.AbsolutePosition.Y - 40
 		local y2 = list3.AbsolutePosition.Y + list3.AbsoluteWindowSize.Y + 40

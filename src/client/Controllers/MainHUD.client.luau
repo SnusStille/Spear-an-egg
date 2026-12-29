@@ -1619,6 +1619,8 @@ local function refTile(
 		end
 	end)
 	instance4.MouseLeave:Connect(function() hoverLook(false) end)
+	instance4.SelectionGained:Connect(function() hoverLook(true) end)
+	instance4.SelectionLost:Connect(function() hoverLook(false) end)
 	if icon then attentionWiggle(holder, instance4, icon, value) end
 	local lastSelected = false
 	local function setSelected(selected: boolean)
@@ -1649,11 +1651,11 @@ end
 local hasShopCart = HudAssets.Icons.ShopCart ~= nil
 local v
 local result2, result3, result4, result5
-local spearsTile, titlesTile
+local titlesTile
 
 if hasShopCart then
 	local function tile(rail, row, name, icon, caption, style, delayTime)
-		return refTile(rail, HudAssets.Rail.Width / 2, HudAssets.RailRow(row, 3), HudAssets.Rail.Tile, name, icon, caption, style, delayTime)
+		return refTile(rail, HudAssets.Rail.Width / 2, HudAssets.RailRow(row, if rail == instance3 then 2 else 3), HudAssets.Rail.Tile, name, icon, caption, style, delayTime)
 	end
 	result3 = tile(instance2, 1, "Shop", "ShopBasket", "Shop", options5, 3)
 	result2 = tile(instance2, 2, "Index", "IndexBook", "Index", options4, 8)
@@ -1700,9 +1702,8 @@ if hasShopCart then
 
 	result3.holder:SetAttribute("AlwaysWiggle", true)
 
-	spearsTile = tile(instance3, 1, "Spears", "Spear", "Spears", options5, 4)
-	result4 = tile(instance3, 2, "Animals", "Paw", "Pets", options4, 6)
-	local refTile4 = tile(instance3, 3, "Trophy", "Trophy", "Titles", options4, 11)
+	result4 = tile(instance3, 1, "Animals", "Paw", "Pets", options4, 6)
+	local refTile4 = tile(instance3, 2, "Trophy", "Trophy", "Titles", options4, 11)
 	titlesTile = refTile4
 	if refTile4.icon then iconFx(refTile4.button, refTile4.icon, options2) end
 	local guiObject4 = new("Frame", {
@@ -1769,7 +1770,7 @@ task.spawn(function()
 	local extras = result5 and result5.extras or {}
 	for _, childNames in ipairs({
 		{ result2, "PetIndexGui" }, { result3, "RobuxShopGui" }, { result5, "SettingsPanel" },
-		{ result4, "CreaturePanelGui" }, { spearsTile, "SpearShopGui" }, { titlesTile, "TitlesGui" },
+		{ result4, "CreaturePanelGui" }, { titlesTile, "TitlesGui" },
 		{ extras.backpack, "AnimalsGui" }, { extras.daily, "DailyRewardsGui" }, { extras.log, "UpdateLogGui" },
 		{ v, "QuestsGui" },
 	}) do
@@ -1901,12 +1902,6 @@ local function toggleShop(controllerName, apiName)
 	end
 end
 
-if spearsTile then
-	spearsTile.button.Activated:Connect(function()
-		closeAnimals()
-		toggleShop("SpearShopController", "SpearShopApi")
-	end)
-end
 result3.button.Activated:Connect(function()
 	local petIndexApi = api("PetIndexController", "PetIndexApi")
 	if petIndexApi then petIndexApi:Invoke("Close") end
@@ -2347,13 +2342,6 @@ do
 		return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("AttentionBadge"))
 	end
 
-	local instance4, v4 -- captured from code that is gone
-	local function syncNew()
-		local newSpears = instance4:GetAttribute("NewSpears")
-		local flag = type(newSpears) == "string" and newSpears ~= ""
-		v4.Set(flag);
-		(nil).holder:SetAttribute("Attention", if flag then 1 else 0)
-	end
 
 	local guiObject4, v5, v6 -- captured from code that is gone
 	local function unused3()

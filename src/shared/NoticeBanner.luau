@@ -46,6 +46,7 @@ local currentNoticeBanner
 local frame, guiObject, state, uiStroke, uiScale
 local count = 0
 local v = 1
+local lastWidth = 0
 
 local currentKindIcon
 local xOffset = 0
@@ -68,7 +69,8 @@ local function build()
 		and not UserInputService.MouseEnabled
 		and vector.X > 24
 		and math.min(vector.X, vector.Y) < 600
-	v = if v2 then math.min(0.73, (vector.X - 24) / 470) else 1
+	lastWidth = vector.X
+	v = math.min(if v2 then 0.78 else 1, math.max(0.4, (vector.X - 24) / 470))
 	local function px(x: number): number
 		return math.round(x * v)
 	end
@@ -180,7 +182,13 @@ local function sfx(childName: string, volume: number, playbackSpeed: number)
 end
 
 function NoticeBanner.Show(text: string, text2: string?, value: string?, value2: number?, flag: boolean?)
+	local camera = workspace.CurrentCamera
+	if currentNoticeBanner and camera and camera.ViewportSize.X ~= lastWidth then
+		currentNoticeBanner:Destroy()
+		currentNoticeBanner = nil
+	end
 	if not currentNoticeBanner or not currentNoticeBanner.Parent then build() end
+	local reduced = game:GetService("GuiService").ReducedMotionEnabled
 	local info = infos[value or "info"] or infos.info
 	count += 1
 	local thisCount = count
@@ -209,7 +217,7 @@ function NoticeBanner.Show(text: string, text2: string?, value: string?, value2:
 	state.Size = UDim2.new(1, -xOffset, if textWrapped then 0.56 else 0.4, 0)
 	if currentKindIcon then
 		currentKindIcon.Image = Icons[info.icon] or ""
-		currentKindIcon.Rotation = -18
+		currentKindIcon.Rotation = if reduced then 0 else -18
 		TweenService:Create(currentKindIcon, TweenInfo.new(0.45, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), {
 			Rotation = 0,
 		}):Play()
@@ -220,7 +228,7 @@ function NoticeBanner.Show(text: string, text2: string?, value: string?, value2:
 	)
 	uiStroke.Color = info.edge
 	frame.Visible = true
-	uiScale.Scale = 0.6
+	uiScale.Scale = if reduced then 1 else 0.86
 	frame.BackgroundTransparency = 0.08
 	TweenService:Create(uiScale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 		Scale = 1,
@@ -235,11 +243,11 @@ function NoticeBanner.Show(text: string, text2: string?, value: string?, value2:
 		end
 	end
 	local duration = value2 or 2.6
-	if value == "ok" or value == "income" then duration = math.min(duration, 1.8) end
+	if not value2 and (value == "ok" or value == "income") and not textWrapped then duration = 2 end
 	task.delay(duration, function()
 		if count ~= thisCount then return end
 		local tweenInfo = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		local tween = TweenService:Create(uiScale, tweenInfo, { Scale = 0.85 })
+		local tween = TweenService:Create(uiScale, tweenInfo, { Scale = if reduced then 1 else 0.85 })
 		table.insert(tweens, tween)
 		for _, item in ipairs(list) do
 			local tween2 = TweenService:Create(item[1], tweenInfo, { [item[2]] = 1 })

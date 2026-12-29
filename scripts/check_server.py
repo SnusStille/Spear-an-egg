@@ -68,7 +68,7 @@ function game:GetService(k) return services[k] end
 function game:BindToClose(f) self.close=f end
 local mods={
  PowerConfig={DirectPower=true,PerHitAt=function() return 1 end},
- PlotConfig={ReleasedMax=function() return 6 end},
+ PlotRoam={Area=nop},PlotConfig={Tier=function() return {Slots=2} end,ReleasedMax=function() return 6 end},
  ZoneConfig={Zones={{Id="Meadow"},{Id="Forest"},{Id="Future"}}},
  PetConfig={WorldHasRealPets=function(id) return id~="Future" end,
   Get=function(id) return {Id=id} end,GetMoneyPerSecond=function(cfg) return if cfg.Id=="Meadow_2" then 30 else 0 end,
@@ -81,7 +81,7 @@ local mods={
 local function require(k) return mods[k] or {} end
 local factories={}
 """
-for name in 'ThrowConfig ThrowMath ThrowTargeting NumberFormat SpearCatalog TitleConfig DailyRewardConfig QuestConfig HunterGuildConfig FeedbackConfig OwnerConfig ShopBindings RobuxShopConfig LuckySpinConfig VoidSpearConfig OfflineIncomeConfig TrainingBubbleConfig VipConfig ProductCatalog OwnerAuth LiveEventConfig FeedbackService AchievementService DataService ShopService AdminRewards ProgressionService AdminService PlotService TrainingService ThrowService EventsAndWorldService'.split():
+for name in 'GiantEggConfig ThrowConfig ThrowMath ThrowTargeting NumberFormat SpearCatalog TitleConfig DailyRewardConfig QuestConfig HunterGuildConfig FeedbackConfig OwnerConfig ShopBindings RobuxShopConfig LuckySpinConfig VoidSpearConfig OfflineIncomeConfig TrainingBubbleConfig VipConfig ProductCatalog OwnerAuth LiveEventConfig FeedbackService AchievementService DataService ShopService AdminRewards ProgressionService AdminService PlotService TrainingService ThrowService EventsAndWorldService'.split():
  path=next(src.glob('**/'+name+'.luau'))
  p+='factories.'+name+'=function()\n'+path.read_text()+'\nend\n'
  if name=="ShopBindings":
@@ -125,7 +125,7 @@ local owner=game.CreatorId
 local prompted,paid={},{}
 function market:UserOwnsGamePassAsync(uid,id) return id==mods.ShopBindings.Passes.VIP or paid[id]==true end
 function market:PromptGamePassPurchase(player,id) table.insert(prompted,id) end
-function market:GetProductInfoAsync(id,kind) return {IsForSale=true,Creator={CreatorTargetId=owner}} end
+function market:GetProductInfoAsync(id,kind) return {IsForSale=not self.offSale,PriceInRobux=if self.missingPrice then nil else 25,Creator={CreatorTargetId=owner}} end
 """
  if name not in ('FeedbackService','AchievementService','DataService' ,'ShopService','AdminRewards','ProgressionService','AdminService','PlotService','ThrowService','EventsAndWorldService'): p+='mods.'+name+'=factories.'+name+'()\n'
 p+="""
@@ -171,6 +171,11 @@ local cash=mods.ShopBindings.Passes.x2Cash
 owner=0
 check("reject foreign creator",not buy(plr,"Buy","x2Cash").ok and #prompted==0)
 owner=game.CreatorId now+=4
+market.offSale=true
+check("refuse delisted pass",not buy(plr,"Buy","x2Cash").ok and #prompted==0)
+market.offSale=false now+=4 market.missingPrice=true
+check("refuse price lookup failure",not buy(plr,"Buy","x2Cash").ok and #prompted==0)
+market.missingPrice=false now+=4
 check("only valid prompt",buy(plr,"Buy","x2Cash").ok and prompted[1]==cash and not d.OwnedPasses["2xMoney"])
 check("cooldown",not buy(plr,"Buy","x2Cash").ok and #prompted==1)
 market.PromptGamePassPurchaseFinished.fire(plr,cash,true)
@@ -213,6 +218,22 @@ check("egg counters",d.TotalHatches==11 and d.GiantEggsBroken==3)
 check("quests+guild",d.Quests and d.Quests.claimed and d.HunterGuild and d.HunterGuild.rr==2)
 d.Money=201 game.close() boot("D") d=D.Load(plr)
 check("restart after BindToClose",not plr.kicked and d.Money==201)
+reset() P.rows["101"]={_schema=500,Money=30} D.Load(plr) D.Save(plr)
+check("future data version protected",plr.kicked and P.writes==0)
+reset() P.rows["101"]={ProcessedPurchases=false} D.Load(plr) D.Save(plr)
+check("malformed receipt ledger protected",plr.kicked and P.writes==0)
+reset() P.GetAsync=function() players.PlayerRemoving.fire(plr) return {Money=99} end
+check("disconnect during load",D.Load(plr)==nil and D.Profiles[plr]==nil and not D.Meta[plr] and P.writes==0 and L.rows["101"].ts==0)
+reset() d=D.Load(plr)
+do
+ local other=table.clone(node) other.Name="Rejoin" other.UserId=101 function other:Kick() self.kicked=true end
+ services.HttpService.GenerateGUID=function() return "rejoin" end
+ D.Load(other)
+ check("same server connection cannot steal active lock",other.kicked and P.reads==1 and not D.Get(other))
+ services.HttpService.GenerateGUID=function() return "offline" end
+ check("independent limiters",D.Allow(plr,"A",1,1) and not D.Allow(plr,"A",1,1) and D.Allow(plr,"B",1,1))
+ now+=1 check("limiter replenishes",D.Allow(plr,"A",1,1))
+end
 reset() P.failRead=true D.Load(plr) D.Save(plr)
 check("failed read never overwrites",plr.kicked and P.reads==4 and P.writes==0)
 reset() L.rows["101"]={job="busy",ts=now} D.Load(plr) D.Save(plr)
@@ -353,10 +374,15 @@ do
 end
 local claim=remote.ThrowSlot.OnServerInvoke
 local a=claim(plr,"Claim",0)
-local b=claim({UserId=102},"Claim",0)
+local second=table.clone(node) second.UserId=102 second.Name="Second"
+D.Load(second)
+local b=claim(second,"Claim",0)
+check("slot rejects nonfinite input",claim(plr,"Claim",0/0)==nil and claim(plr,"Claim",math.huge)==nil)
+check("slot rejects unloaded user",claim({},"Claim",0)==nil)
 check("two simulated players get separate slots",math.abs(a-b)>=6)
 local opt={HatchId="h1",PetId="Meadow_1",Mutation={Size="Normal",Visual="Normal"}}
 mods.ThrowService.PendingThrows[plr]={token="test",options={opt},defaultIndex=1}
+check("invalid hatch input preserves pending token",not remote.EggEncounterPick.OnServerInvoke(plr,"test",0/0).ok and not remote.EggEncounterPick.OnServerInvoke(plr,"test",2).ok)
 check("hatch + tutorial",remote.EggEncounterPick.OnServerInvoke(plr,"test",1).ok and d.Pets.h1 and d.TutorialStep==2)
 check("one hatch per pick",not remote.TutorialEggPick.OnServerInvoke(plr,"test",1).ok and d.TotalHatches==1)
 local inv=remote.PetInventory.OnServerInvoke
@@ -365,6 +391,32 @@ check("locked pet retained",inv(plr,"Lock","h1",true).ok and not inv(plr,"Sell",
 inv(plr,"Lock","h1",false)
 local sold=inv(plr,"SellMany",{"h1","h1"},true)
 check("single payout",sold.count==1 and d.Money==100 and not d.Pets.h1)
+do
+ check("sold pet removed from hotbar",d.Hotbar=="")
+ mods.PlotService.Assigned[plr]=table.clone(node)
+ local money=d.Money
+ for i=1,3 do d.Pets["test"..i]={PetId="Meadow_1",Income=i,Locked=false} end
+ check("reject NaN plot coordinates",not mods.PlotService.PlacePetAt(plr,"test1",0/0,0,0))
+ check("best two fill two slots",inv(plr,"EquipBest").placed==2 and d.PlacedPets.test2 and d.PlacedPets.test3 and not d.PlacedPets.test1)
+ check("arrange stable",inv(plr,"EquipBest").placed==0)
+ check("inventory PickUp spelling",inv(plr,"PickUp","test2").ok and not d.PlacedPets.test2)
+ check("unequip all",inv(plr,"UnequipAll").ok and not next(d.PlacedPets))
+ check("confirm sale",inv(plr,"Sell","test3",false).needConfirm and d.Pets.test3~=nil)
+ check("sale reply matches payout",inv(plr,"Sell","test3",true).price==75 and d.Money==money+75 and not inv(plr,"Sell","test3",true).ok)
+ for i=1,200 do d.Pets["batch"..i]={PetId="Meadow_1",Income=1} end
+ local syncs=0 D.SyncAttributes=function() syncs+=1 end
+ local sell=inv(plr,"SellAll",true)
+ check("202 pet batch single recompute",sell.count==202 and sell.total==5075 and syncs<=2 and not next(d.Pets))
+ D.SyncAttributes=nop d.Money=money
+ mods.PlotService.Assigned[plr]=nil
+end
+do
+ local fallback={HatchId="fresh",PetId="Meadow_1",Mutation={Size="Normal",Visual="Normal"}}
+ mods.ThrowService.PendingThrows[plr]={token="again",options={fallback},defaultIndex=1}
+ mods.ThrowService.Settle(plr)
+ mods.ThrowService.Settle(plr)
+ check("respawn settles once and frees slot",d.TotalHatches==2 and d.Pets.fresh and mods.ThrowService.Slots[plr]==nil)
+end
 local admin={UserId=mods.OwnerConfig.OWNER_USER_ID}
 local liveAdmin=remote.LiveEventAdmin.OnServerInvoke
 local a=liveAdmin(admin,"boosts",{seconds=3,luck=7,money=3,xp=4})
@@ -388,6 +440,8 @@ local pre=d.Money
 check("grant money",grant(admin,"grant",{scope="player",userId=plr.UserId,reward="money",qty=17}).ok and d.Money==pre+17)
 check("grant power",grant(admin,"grant",{scope="server",reward="power",qty=33}).ok and d.Power>=33)
 check("pet gift",grant(admin,"grant",{scope="server",reward="pet:Meadow_1",qty=1}).ok and d.Pets.offline)
+check("duplicate server UID cannot replace pet",not D.AddPet(plr,"Meadow_1","Normal","Normal",{Uid="offline"}))
+services.HttpService.GenerateGUID=function() issued+=1 return "other"..issued end
 local realm=remote.RealmLaunchAdmin.OnServerInvoke
 check("pause resume",realm(admin,"pause",{on=true}).s.paused and realm(admin,"pause",{on=false}).open)
 check("realm server",realm(admin,"check").ping==realm(admin,"servers").list.new[1].ping and not realm(admin,"trip").ok)
@@ -405,18 +459,45 @@ task.delay=function(t,f) delayed[t]=f end
 workspace.GetServerTimeNow=os.time
 services.HttpService.JSONEncode=function(_,t) return t end
 vectorMetatable.__sub=function() return {Magnitude=5} end
-plr.Character={FindFirstChild=function() return {Position=Vector3.new()} end}
+local health={Health=100}
+plr.Character={FindFirstChild=function() return {Position=Vector3.new()} end,FindFirstChildOfClass=function() return health end}
 CFrame.lookAt=Vector3.new
-mods.GiantEggConfig={Damage=function() return 1,false end,MaxHP=function() return 100 end,Worlds={"Meadow"}, Center=Vector3.new(),Slots={0,27},Ring=13.4,MaxDistance=46,Fall=3,Fight=45,After=6,Gone=4}
+local cfg=mods.GiantEggConfig
+check("synchronized 5min clock",cfg.Next(301)==299 and cfg.Next(300)==300 and cfg.WorldOf(1)~=cfg.WorldOf(2))
+check("gold at tenth",cfg.Roll(.02,9)==3 and cfg.Roll(.9999,9)==4 and cfg.Roll(.01,8)==1)
+local strikes={last=-100,tokens=5,refill=0,since=0,charge=0}
+check("forged finisher denied",not cfg.Strike(strikes,"finish",0) and not cfg.Strike(strikes,"f",0) and not cfg.Strike(strikes,"perfect",0))
+for i=1,12 do assert(cfg.Strike(strikes,"a",i)==(if i%3==0 then "accent" else "hit")) end
+check("rush consumes 12 charges",not cfg.Strike(strikes,"rush",12.1) and strikes.charge==0 and not cfg.Strike(strikes,"f",12.2))
+for i=1,5 do assert(cfg.Strike(strikes,"r",12+i*.2)=="rush") end
+check("one finisher per rush",cfg.Strike(strikes,"f",13.5)=="finish" and not cfg.Strike(strikes,"f",14))
+cfg.Damage=function() return 1,false end cfg.MaxHP=function() return 100 end
+cfg.Fall=3
 mods.ProgressionService={TrackProgress=nop}
-mods.PetConfig.GetWorldPets=function() return {{Id="Meadow_1",DisplayName="Mouse"}} end
+mods.PetConfig.GetWorldPets=function(world) return {{Id=world.."_1",DisplayName="Mouse"}} end
+mods.PetConfig.Rescues={{Id="CinderKite",DisplayName="Cinder Kite",Goal=3},{Id="AuroraFawn",DisplayName="Aurora Fawn",Goal=8}}
+mods.RarityRatingConfig={Chances=function(world) return {[world.."_1"]=1} end}
+services.HttpService.GenerateGUID=function() issued+=1 return "pet"..issued end
 local world=factories.EventsAndWorldService()
 world.Init()
-local egg=world.SpawnGiantEgg()
+do
+ local count={Standard=0,Ember=0,Aurora=0}
+ for i=1,1000 do count[cfg.FormOf(i)]+=1 end
+ check("form schedule over 1000 cycles",count.Standard==600 and count.Ember==300 and count.Aurora==100)
+end
+check("clock starts enabled",world.Scheduled and node.GiantEggSchedule)
+world.SetEggSchedule(false)
+check("admin disables clock",not world.Scheduled and not node.GiantEggSchedule)
+local egg=world.SpawnGiantEgg("Celestial")
 check("giant egg fall",type(egg.id)=="number" and node.GiantEgg.phase=="fall" and node.GiantEgg.landAt==now+3 and not remote.GiantEggJoin.OnServerInvoke(plr).ok)
 now+=3 delayed[3]()
 local joined=remote.GiantEggJoin.OnServerInvoke(plr)
 check("giant egg joined",joined.ok and joined.at and joined.n==0 and plr.GiantEggFight==egg.id and node.GiantEgg.phase=="fight")
+health.Health=0
+remote.GiantEggAct.OnServerEvent.fire(plr,"hit","hit")
+check("dead player cannot deal damage",egg.hp==100)
+health.Health=100
+d.GiantEggGoldIn=1
 remote.GiantEggAct.OnServerEvent.fire(plr,"hit","hit")
 remote.GiantEggAct.OnServerEvent.fire(plr,"hit","hit")
 check("giant egg hit cooldown",world.EggState.hp==99)
@@ -426,12 +507,15 @@ egg.hp=1
 local broken=d.GiantEggsBroken
 remote.GiantEggAct.OnServerEvent.fire(plr,"hit","hit")
 check("giant egg burst",node.GiantEgg.phase=="burst" and d.GiantEggsBroken==broken+1)
+remote.GiantEggAct.OnServerEvent.fire(plr,"hit","hit")
+check("gold resets and no world bypass",d.GiantEggsBroken==1 and d.GiantEggGoldIn==10 and d.DiscoveredPets.Meadow_1 and not d.DiscoveredPets.Celestial_1)
 delayed[6]()
 check("giant egg cleanup",node.GiantEgg==nil and plr.GiantEggFight==nil)
-world.SpawnGiantEgg()
+local escaping=world.SpawnGiantEgg()
 now+=3 delayed[3]()
 remote.GiantEggJoin.OnServerInvoke(plr)
-now+=45 delayed[48]()
+local limit=escaping.endAt-escaping.landAt
+now+=limit delayed[3+limit]()
 check("timeout no reward",node.GiantEgg.phase=="gone" and d.GiantEggsBroken==broken+1)
 players.PlayerRemoving.fire(plr)
 check("giant egg clears player on disconnect",world.EggState.players[plr]==nil)
@@ -496,6 +580,7 @@ do
  end
  shop(plr,"Seen","not_an_item")
  check("no arbitrary Seen keys",not d.PurchasedSpearsSeen.not_an_item)
+ now+=4 -- allow the per-player limiter to recover after the full limited catalog
  local sp=mods.SpearCatalog.List[2]
  d.Money=sp.Price
  check("cash spear charged once",shop(plr,"Buy",sp.Id).ok and d.Money==0 and shop(plr,"Buy",sp.Id).ok and d.Money==0)

@@ -60,7 +60,8 @@ local function notice(p: string, p2: string?)
 end
 
 local dict2 = {
-	["Coming soon"] = { "COMING SOON!", "Robux purchases unlock at launch" },
+	["Coming soon"] = { "SHOP PREVIEW", "Sales are currently off for this item." },
+	["Price unavailable"] = { "PRICE UNAVAILABLE", "Roblox could not confirm a live price. Try again shortly." },
 	["Already owned"] = { "ALREADY OWNED", "You already have this pass" },
 	["Max level"] = { "MAX LEVEL", "Your machine is already at the highest level" },
 	["Max Power reached"] = { "MAX POWER", "You already have max Power. It rises with every new world!" },
@@ -93,6 +94,19 @@ local function buy(value: string)
 	return result
 end
 
+-- Dialog events are informational only. The server confirms entitlements
+-- and only ProcessReceipt may grant a repeatable product.
+local market = game:GetService("MarketplaceService")
+market.PromptProductPurchaseFinished:Connect(function(uid, id, purchased)
+	if uid == LocalPlayer.UserId and not purchased and ProductCatalog.ByProductId(id) then
+		notice("PURCHASE CLOSED", "No purchase was confirmed.")
+	end
+end)
+market.PromptGamePassPurchaseFinished:Connect(function(player, id, purchased)
+	if player == LocalPlayer and not purchased and ProductCatalog.ByPassId(id) then
+		notice("PASS PURCHASE CLOSED", "No purchase was confirmed.")
+	end
+end)
 local idSet = {}
 local chancesById = {}
 for _, v2 in ipairs(ProductCatalog.RiftOdds()) do
@@ -469,6 +483,8 @@ local GiftUI = require(script:WaitForChild("GiftUI"))
 PurchaseResult.OnClientEvent:Connect(function(kind: string, data)
 	if kind == "Granted" then
 		present(data)
+	elseif kind == "PendingPass" then
+		notice("VERIFYING PASS", "Roblox hasn't confirmed ownership yet. Rejoin to refresh. Don't buy again.")
 	elseif kind == "Held" and type(data) == "table" then
 		notice(
 			"RIFT EGGS SAVED",

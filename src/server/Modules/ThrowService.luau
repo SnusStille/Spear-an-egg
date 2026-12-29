@@ -98,13 +98,15 @@ end
 local function grantPendingOption(player, pending, index)
 	local data = DataService.Get(player)
 	if not data or not pending or pending.claimed then return nil end
-	pending.claimed = true
 	local opt = pending.options[index] or pending.options[pending.defaultIndex] or pending.options[1]
 	if not opt then return nil end
+	pending.claimed = true
 	local pet, isNew = DataService.AddPet(player, opt.PetId, opt.Mutation.Size, opt.Mutation.Visual, {
 		Uid = opt.HatchId,
 		Fresh = data.TutorialStep == 1,
 	})
+	if not pet then return nil end
+	opt.InstanceId = pet.Uid
 	data.TotalHatches = (data.TotalHatches or 0) + 1
 	local oneIn = tonumber(opt.Rating) or tonumber(opt.OneIn) or 1
 	if oneIn > (data.BestLuck or 1) then
@@ -235,17 +237,33 @@ function ThrowService.EquipSpear(player, spearId)
 	spear.Parent = char
 end
 
+-- Use the already rolled default, never a new roll on death or leaving.
+-- Once the server accepted a throw a consumed Void charge has been spent.
+function ThrowService.Settle(player)
+	local pending = ThrowService.PendingThrows[player]
+	if pending and not pending.claimed then grantPendingOption(player, pending, pending.defaultIndex) end
+	ThrowService.PendingThrows[player] = nil
+	ThrowService.Slots[player], ThrowService.MeterStartAt[player] = nil, nil
+	player:SetAttribute("IsThrowing", false)
+	player:SetAttribute("InThrowCinematic", false)
+	player:SetAttribute("ThrowMeterActive", false)
+end
+
 function ThrowService.Init()
+	DataService.SettleThrow = ThrowService.Settle
 	local throwSlot = Remotes:FindFirstChild("ThrowSlot")
 	if throwSlot and throwSlot:IsA("RemoteFunction") then
 		throwSlot.OnServerInvoke = function(player, action, desiredX)
+			if action ~= "Release" and not DataService.Allow(player, "throwSlot", 6, 16) then return nil end
 			if action == "Claim" then
 				local map = workspace:FindFirstChild("Map")
 				local field = map and map:FindFirstChild("Field")
 				local throwLine = field and field:FindFirstChild("ThrowLine")
 				local zone = throwLine and throwLine:FindFirstChild("ThrowZone")
 				local halfX = if zone then math.max(0, zone.Size.X / 2 - 4) else 32
-				local targetX = math.clamp(tonumber(desiredX) or 0, -halfX, halfX)
+				local x = tonumber(desiredX) or 0
+				if x ~= x or math.abs(x) == math.huge then return nil end
+				local targetX = math.clamp(x, -halfX, halfX)
 				local minGap = 6
 				local function isFree(x)
 					for p, sx in pairs(ThrowService.Slots) do
@@ -270,6 +288,7 @@ function ThrowService.Init()
 						end
 					end
 				end
+				if not isFree(chosen) then return nil end
 				ThrowService.Slots[player] = chosen
 				return chosen
 			elseif action == "Release" then
@@ -283,6 +302,7 @@ function ThrowService.Init()
 	local spearHandling = Remotes:FindFirstChild("SpearHandling")
 	if spearHandling and spearHandling:IsA("RemoteEvent") then
 		spearHandling.OnServerEvent:Connect(function(player, state)
+			if not DataService.Allow(player, "spearHandling", 20, 40) then return end
 			local char = player.Character
 			local drawn = nil
 			if state == "Draw" or state == "Held" then
@@ -304,6 +324,7 @@ function ThrowService.Init()
 	local meterStart = Remotes:FindFirstChild("MeterStart")
 	if meterStart and meterStart:IsA("RemoteEvent") then
 		meterStart.OnServerEvent:Connect(function(player)
+			if not DataService.Allow(player, "meterStart", 6, 16) then return end
 			ThrowService.MeterStartAt[player] = os.clock()
 			player:SetAttribute("ThrowMeterActive", true)
 		end)
@@ -313,6 +334,7 @@ function ThrowService.Init()
 	local voidSpearFx = Remotes:FindFirstChild("VoidSpearFx")
 	if voidSpear and voidSpear:IsA("RemoteFunction") then
 		voidSpear.OnServerInvoke = function(player, action, arg)
+			if not DataService.Allow(player, "voidSpear", 6, 16) then return { ok = false, reason = "Slow down", why = "Try again shortly" } end
 			local data = DataService.Get(player)
 			if not data then return { ok = false } end
 			if action == "State" then
@@ -364,7 +386,8 @@ function ThrowService.Init()
 	local throwStarted = Remotes:FindFirstChild("ThrowStarted")
 	local throwRejected = Remotes:FindFirstChild("ThrowRejected")
 	if throwRequest and throwRequest:IsA("RemoteEvent") then
-		throwRequest.OnServerEvent:Connect(function(player, clientMeterValue, useVoidFlag)
+		throwRequest.OnServerEvent:Connect(function(player, _clientMeterValue, useVoidFlag)
+			if not DataService.Allow(player, "throwRequest", 6, 16) then return end
 			local data = DataService.Get(player)
 			if not data then return end
 			local now = os.clock()
@@ -412,8 +435,8 @@ function ThrowService.Init()
 				)
 				ThrowService.MeterStartAt[player] = nil
 			else
-				-- No server-timed meter: accept the claim but never perfect.
-				meterValue = math.clamp(tonumber(clientMeterValue) or 0, 0, ThrowConfig.MeterMax - 1)
+				-- SECURITY: an untimed throw gets base distance only.
+				meterValue = 0
 			end
 			local isPerfect = meterValue >= ThrowConfig.MeterMax
 			local targetOrder = tonumber(player:GetAttribute("ThrowTarget")) or 0
@@ -547,6 +570,11 @@ function ThrowService.Init()
 				end
 			end
 
+			-- Release the session even if the cinematic client disconnects mid-return.
+			task.delay(duration + 60, function()
+				local p = ThrowService.PendingThrows[player]
+				if p and p.token == token then ThrowService.Settle(player) end
+			end)
 			task.delay(duration + 12, function()
 				local p = ThrowService.PendingThrows[player]
 				if p and p.token == token and not p.claimed then
@@ -557,6 +585,7 @@ function ThrowService.Init()
 	end
 
 	local function handlePick(player, token, index)
+		if not DataService.Allow(player, "eggChoice", 4, 10) then return { ok = false, reason = "busy" } end
 		local p = ThrowService.PendingThrows[player]
 		if not p or p.claimed then
 			return { ok = false, reason = "stale" }
@@ -566,10 +595,13 @@ function ThrowService.Init()
 		if p.token ~= token then
 			return { ok = false, reason = "token" }
 		end
-		local idx = math.clamp(math.floor(tonumber(index) or p.defaultIndex), 1, #p.options)
+		local idx = tonumber(index)
+		if not idx or idx % 1 ~= 0 or idx < 1 or idx > #p.options then
+			return { ok = false, reason = "index" }
+		end
 		local opt = grantPendingOption(player, p, idx)
 		if not opt then return { ok = false, reason = "fail" } end
-		return { ok = true, index = idx, hatch = opt }
+		return { ok = true, index = idx, hatch = opt, Mutation = opt.Mutation, InstanceId = opt.InstanceId, IsNew = opt.IsNew }
 	end
 
 	local eggPick = Remotes:FindFirstChild("EggEncounterPick")
@@ -598,8 +630,21 @@ function ThrowService.Init()
 	local throwReturn = Remotes:FindFirstChild("ThrowReturn")
 	if throwReturn and throwReturn:IsA("RemoteEvent") then
 		throwReturn.OnServerEvent:Connect(function(player, where)
+			if not DataService.Allow(player, "throwReturn", 3, 6) then return end
 			local p = ThrowService.PendingThrows[player]
-			if p and not p.claimed and os.clock() >= (p.landAt or 0) - 0.75 then
+			if not p then return end
+			if not p.claimed and os.clock() < (p.landAt or 0) - 0.75 then
+				-- Keep the server landing time authoritative even when the
+				-- client returns before the animation finishes.
+				if not p.returnQueued then
+					p.returnQueued = true
+					task.delay(p.landAt - os.clock(), function()
+						if ThrowService.PendingThrows[player] == p then ThrowService.Settle(player) end
+					end)
+				end
+				return
+			end
+			if not p.claimed then
 				grantPendingOption(player, p, p.defaultIndex)
 			end
 			ThrowService.PendingThrows[player] = nil

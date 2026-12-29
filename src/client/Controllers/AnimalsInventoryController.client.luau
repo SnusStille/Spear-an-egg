@@ -330,6 +330,15 @@ local function makeCard(stringValue, p)
 	}, guiObject)
 	local name2 = p.Name or petId
 	local rarity = PetConfig.GetRarity(p.Rarity)
+	local edgeColor = rarity.Color or color2
+	new("UIStroke", { Color = edgeColor, Thickness = 1.6, Transparency = 0.26 }, guiObject)
+	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(edgeColor:Lerp(color, 0.25), color2) }, guiObject)
+	local visual = stringValue:GetAttribute("Visual")
+	local size = stringValue:GetAttribute("Size")
+	local tag = if visual and visual ~= "Normal" then visual elseif size and size ~= "Normal" then size else p.Rarity
+	local chip = text(guiObject, "Trait", string.upper(tag or ""), 10, UDim2.fromOffset(5, 3), UDim2.new(1, -24, 0, 14), 8)
+	chip.TextXAlignment, chip.TextColor3 = Enum.TextXAlignment.Left, edgeColor:Lerp(color, 0.34)
+	chip.TextTruncate = Enum.TextTruncate.AtEnd
 	local instanceDisplayMoneyPerSecond = PetConfig.GetInstanceDisplayMoneyPerSecond(
 		p,
 		stringValue:GetAttribute("Size"),
@@ -365,7 +374,7 @@ local function makeCard(stringValue, p)
 	}, guiObject)
 	instance:SetAttribute("NoUIFeedback", true)
 	local card = {
-		frame = guiObject, vp = vp, lock = lock, name = name2, petId = petId,
+		frame = guiObject, vp = vp, lock = lock, incomeLabel = income, name = name2, petId = petId,
 		t = tonumber(stringValue:GetAttribute("T")) or 0, income = instanceDisplayMoneyPerSecond, rarity = rarity
 			and rarity.Order
 			or 0,
@@ -468,10 +477,18 @@ fn = function()
 			local v5 = valuesByKey[name]
 			if v4 then
 				count += 1
-				if pattern == "" or string.find(string.lower(v3.Name or stringValue.Value), pattern, 1, true) then
+				local searchable = table.concat({ v3.Name or stringValue.Value, v3.Rarity or "",
+					stringValue:GetAttribute("Visual") or "", stringValue:GetAttribute("Size") or "",
+					if stringValue:GetAttribute("Locked") then "locked" else "" }, " ")
+				if pattern == "" or string.find(string.lower(searchable), pattern, 1, true) then
 					if not v5 then
 						v5 = makeCard(stringValue, v3)
 						valuesByKey[name] = v5
+					end
+					-- Cached cards must follow the best regular pet after a sale.
+					if PetConfig.IsRift(v3) then
+						v5.income = PetConfig.GetDisplayMoneyPerSecond(v3, LocalPlayer, stringValue:GetAttribute("Bonus"))
+						v5.incomeLabel.Text = "$" .. NumberFormat.Abbreviate(v5.income) .. "/s"
 					end
 					v5.placed = set[name] == true
 					v5.locked = stringValue:GetAttribute("Locked") == true
@@ -506,7 +523,7 @@ fn = function()
 	end
 
 	text2.Text = text5 == "Backpack" and "Animals" or text5
-	text3.Text = ("Animals: %d"):format(if text5 == "Backpack" then count2 else count)
+	text3.Text = if pattern ~= "" then ("%d of %d"):format(#list, count) else ("Animals: %d"):format(if text5 == "Backpack" then count2 else count)
 	text4.Visible = #list == 0
 	if pattern ~= "" and count > 0 then
 		text4.Text = "No matching animals."
@@ -557,10 +574,12 @@ local function openMenu()
 	fit()
 	cancelMotion()
 	instance.BackgroundTransparency = 0.38
+	local target = instance.Position
+	if not game:GetService("GuiService").ReducedMotionEnabled then instance.Position = target + UDim2.fromOffset(0, 14) end
 	gui.Enabled = true
 	instance.Active = true
 	fn()
-	tween = TweenService:Create(instance, TweenInfo.new(0.09, Enum.EasingStyle.Quad), { BackgroundTransparency = 0.25 })
+	tween = TweenService:Create(instance, TweenInfo.new(0.16, Enum.EasingStyle.Quad), { Position = target, BackgroundTransparency = 0.25 })
 	tween:Play()
 	UIFeedback.Open()
 end
@@ -571,6 +590,9 @@ local function onActivated()
 	hidePopup()
 	textBox:ReleaseFocus()
 	gui.Enabled = false
+	for _, card in pairs(valuesByKey) do
+		if card.mounted then unmount(card.vp) card.mounted = false end
+	end
 	instance.Active = false
 	cancelMotion()
 	MenuMotion.Closed("Animals")
@@ -626,7 +648,7 @@ fn2 = function(kind, ...)
 	end
 	hidePopup()
 	if not result.ok then
-		if result.msg then NoticeBanner.Show("ANIMALS", result.msg, "warn", 2) end
+		NoticeBanner.Show("ANIMALS", result.msg or "Try again in a moment.", "warn", 2)
 	elseif kind == "Lock" then
 		local value = valuesByKey[v]
 		if value then
@@ -689,6 +711,7 @@ local function bindInventory(instance)
 			if value then
 				value.locked = child:GetAttribute("Locked") == true
 				value.lock.Visible = value.locked
+				if textBox.Text ~= "" then onBarChanged() end
 			end
 		end)
 	end

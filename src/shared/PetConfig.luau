@@ -759,6 +759,21 @@ for slot, item in ipairs(list) do
 	dict[v.Id] = v
 end
 
+-- Rescue milestones are outside the six discovery slots for each biome.
+PetConfig.Rescues = {}
+for i, spec in ipairs({
+	{ "CinderKite", "Cinder Kite", 3, 12, "Rare" },
+	{ "AuroraFawn", "Aurora Fawn", 8, 24, "Epic" },
+}) do
+	local pet = {
+		Id = spec[1], Model = spec[1], DisplayName = spec[2], Name = spec[2], Goal = spec[3],
+		Income = spec[4], MoneyPerSecond = spec[4], Rarity = spec[5], Tier = spec[5],
+		WorldId = "Meadow", Slot = i, Limited = true, Placeholder = false,
+	}
+	dict[pet.Id] = pet
+	table.insert(PetConfig.Rescues, pet)
+end
+
 function PetConfig.Get(key: string)
 	return dict[key]
 end
