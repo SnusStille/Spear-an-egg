@@ -70,7 +70,10 @@ local mods={
  PowerConfig={DirectPower=true,PerHitAt=function() return 1 end},
  PlotConfig={ReleasedMax=function() return 6 end},
  ZoneConfig={Zones={{Id="Meadow"},{Id="Forest"},{Id="Future"}}},
- PetConfig={WorldHasRealPets=function(id) return id~="Future" end},
+ PetConfig={WorldHasRealPets=function(id) return id~="Future" end,
+  Get=function(id) return {Id=id} end,GetMoneyPerSecond=function(cfg) return if cfg.Id=="Meadow_2" then 30 else 0 end,
+  RiftIncome=function(_,base,bonus) return base*(1+bonus/100) end},
+ MutationConfig={IsSize=nop,IsVisual=nop,Apply=function(income) return income end,ShouldAutoLock=nop},
  EconomyConfig={PlotIncomeMultiplier=function() return 1 end,Machine={MaxLevel=18},XPToNext=function() return 10 end,
   WorldUnlockPower=function(id) return if id=="Meadow" then 0 else 100 end},
  IndexConfig={LuckMultiplier=function() return 1 end,IsClaimableWorld=nop,DiscoveryCashFor=function() return 0 end},
@@ -161,8 +164,8 @@ end
 check("10001 meter samples",bounded)
 local d=D.Load(plr)
 local buy=remote.Purchase.OnServerInvoke
-check("catalog allowlist",#buy(plr,"Catalog").products==9)
-check("unsupported purchases",not buy(plr,"Buy","VIP").ok and not buy(plr,"Buy",100).ok and not buy(plr,"Buy","AutoTrain").ok)
+check("catalog allowlist",#buy(plr,"Catalog").products==16)
+check("unsupported purchases",not buy(plr,"Buy","VIP").ok and not buy(plr,"Buy",100).ok and not buy(plr,"Buy","Gift_AutoTrain").ok and not buy(plr,"Buy","x2Luck").ok)
 check("zero receipt cannot grant",receipt(0,"pidzero")=="pending")
 local cash=mods.ShopBindings.Passes.x2Cash
 owner=0
@@ -239,11 +242,14 @@ reset() P.failRead=true D.Load(plr)
 check("receipt during poisoned profile",receipt(bubble,"bad")=="pending" and P.writes==0)
 reset() d=D.Load(plr)
 local n=0
+local oldGuid=services.HttpService.GenerateGUID
+local issued=0
+services.HttpService.GenerateGUID=function() issued+=1 return "test"..issued end
 for _,i in mods.ProductCatalog.Items do
  local decision="n/a"
  if not i.Pass and i.Id>0 then
   n+=1
-  local beforeGrant={d.SpinTickets,d.TrainBubbleCredit,d.LuckCharges,d.Money,d.Power}
+  local beforeGrant={d.SpinTickets,d.TrainBubbleCredit,d.LuckCharges,d.Money,d.Power,d.Boosts.Power,issued}
   local id="order"..n
   decision=receipt(i.Id,id)
   if decision=="granted" then
@@ -252,6 +258,10 @@ for _,i in mods.ProductCatalog.Items do
    local same=r=="granted" and P.rows["101"].ProcessedPurchases[id]
    if i.Kind=="Cash" then same=same and d.Money==beforeGrant[4]+math.max(beforeGrant[4],2500)*i.Pct
    elseif i.Kind=="Power" then same=same and d.Power==beforeGrant[5]+math.floor(math.max(beforeGrant[5],25)*i.Pct)
+   elseif i.Kind=="Exclusive" then
+    local pet=d.Pets["test"..issued]
+    same=same and issued==beforeGrant[7]+1 and pet.PetId==i.PetId and pet.Locked and pet.Bonus==i.Bonus and pet.Income==4*(1+i.Bonus/100)
+   elseif i.Key=="TrainingPotion" then same=same and d.Boosts.Power==beforeGrant[6]+900
    elseif i.Kind=="Spin" then same=same and d.SpinTickets==beforeGrant[1]+i.Spins
    elseif i.Kind=="TrainBubble" then same=same and d.TrainBubbleCredit==beforeGrant[2]+1
    elseif i.Kind=="AutoTrain" then same=same and d.OwnedPasses.AutoTrain==true
@@ -262,6 +272,33 @@ for _,i in mods.ProductCatalog.Items do
  end
  print("ITEM",i.Key,i.Kind,i.Id,i.Robux,i.Random==true,i.Retired==true,decision)
 end
+do
+ local exclusive=mods.ProductCatalog.Get("Exclusive_Rift_6")
+ local pet=d.Pets.test4
+ check("four separate exclusives delivered",pet and issued==4 and pet.PetId==exclusive.PetId and pet.Income==52)
+ local regular=D.AddPet(plr,"Meadow_2","Normal","Normal")
+ check("best non-exclusive updates exclusives",pet.Income==390 and d.Pets.test1.Income==75 and plr.RiftRefIncome==30)
+ D.RemovePet(plr,regular.Uid)
+ check("selling the reference pet recomputes income",pet.Income==52 and plr.RiftRefIncome==4)
+ now+=95 boot("B") d=D.Load(plr)
+ check("exclusive rejoin",d.Pets.test4 and d.Pets.test4.Income==52 and d.Pets.test4.Locked)
+ local purchase=remote.Purchase.OnServerInvoke
+ for _,key in {"AutoTrain","AutoSkip"} do
+  local id=mods.ProductCatalog.Get(key).Id
+  now+=5
+  check("verified prompt "..key,purchase(plr,"Buy",key).ok and prompted[#prompted]==id)
+  paid[id]=true
+  market.PromptGamePassPurchaseFinished.fire(plr,id,true)
+  check("pass benefit "..key,d.OwnedPasses[key]==true)
+  paid[id]=nil
+ end
+ D.IsStudio=true
+ check("training boost once",purchase(plr,"Buy","TrainingPotion").ok and purchase(plr,"SimConfirm",lastSim,true).ok and d.Boosts.Power==1800)
+ d.Boosts.Power=86000
+ check("reject full potion timer",not purchase(plr,"Buy","TrainingPotion").ok)
+ D.IsStudio=false
+end
+services.HttpService.GenerateGUID=oldGuid
 reset() d=D.Load(plr)
 mods.PetConfig={WorldHasRealPets=mods.PetConfig.WorldHasRealPets,List={{Id="Meadow_1",DisplayName="Mouse"}},Get=function() return {DisplayName="Mouse"} end,GetMoneyPerSecond=function() return 4 end}
 mods.MutationConfig={IsSize=nop,IsVisual=nop,Apply=function(income) return income end,ShouldAutoLock=nop}

@@ -8,13 +8,13 @@ local EMIL_USER_ID = 1361211403
 local groups = {
 	{
 		userId = OwnerConfig.GetOwnerUserId,
-		paths = { "Lobby/AstralHost/Host", "Lobby/HunterGuild" },
+		paths = { "Lobby/AstralHost/Host", "Lobby/TiredDev/Fyo" },
 	},
 	{
 		userId = function()
 			return EMIL_USER_ID
 		end,
-		paths = { "Lobby/TiredDev/Fyo", "SpearShop/ShopKeeper" },
+		paths = { "Lobby/HunterGuild", "SpearShop/ShopKeeper" },
 	},
 }
 

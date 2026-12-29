@@ -900,8 +900,7 @@ local function applyDistractions(p: number)
 
 	local mainHUD = instance:FindFirstChild("MainHUD")
 	if mainHUD then
-		local shop = mainHUD:FindFirstChild("Shop", true)
-		if shop and shop:IsA("GuiObject") then remember(shop, "Visible", false) end
+		-- Keep Shop accessible. The tutorial already pauses while RobuxShopGui is open.
 		for _, guiObject in ipairs(mainHUD:GetDescendants()) do
 			if
 				guiObject:IsA("GuiObject")

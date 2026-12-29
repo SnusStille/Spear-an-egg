@@ -2,7 +2,10 @@
 -- These are catalog IDs, never API keys. Developer products are receipt-only.
 local OwnerConfig = require(script.Parent:WaitForChild("OwnerConfig"))
 local settings = game:GetService("ReplicatedStorage")
-local checkoutApproved = settings:GetAttribute("StilleCheckout") == true
+-- The offline installer substitutes only verified numeric catalog IDs in a new copy.
+local linked = {} -- STILLEDEV_CATALOG
+local checkout = settings:GetAttribute("StilleCheckout")
+local checkoutApproved = checkout == true or (checkout == nil and linked.Enabled == true)
 local correctOwner = game.CreatorType == Enum.CreatorType.User and game.CreatorId == OwnerConfig.GetOwnerUserId()
 local correctUniverse = game.GameId == 10796398333 and correctOwner
 
@@ -11,6 +14,7 @@ local passes = {
 	x2Power = 0,
 	x2Luck = 0,
 	AutoSkip = 0,
+	AutoTrain = 0,
 	VIP = 0,
 	x2Speed = 0,
 }
@@ -74,11 +78,14 @@ local products = {
 }
 
 -- Place attributes survive a Rojo source sync. Expose only supported items.
-for _, key in { "x2Cash", "x2Power" } do
-	passes[key] = settings:GetAttribute("StillePass_" .. key) or passes[key]
+for _, key in { "x2Cash", "x2Power", "AutoSkip", "AutoTrain" } do
+	passes[key] = settings:GetAttribute("StillePass_" .. key) or linked[key] or passes[key]
 end
-for _, key in { "Cash1", "Cash2", "Cash3", "Cash4", "Power1", "Power2", "Power3" } do
-	products[key] = settings:GetAttribute("StilleProduct_" .. key) or products[key]
+for _, key in {
+	"Cash1", "Cash2", "Cash3", "Cash4", "Power1", "Power2", "Power3", "TrainingPotion",
+	"Exclusive_Rift_3", "Exclusive_Rift_4", "Exclusive_Rift_5", "Exclusive_Rift_6",
+} do
+	products[key] = settings:GetAttribute("StilleProduct_" .. key) or linked[key] or products[key]
 end
 
 -- Fail closed for staging, invalid or ambiguous IDs. Keep saved player data intact.

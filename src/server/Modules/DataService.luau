@@ -365,8 +365,6 @@ function DataService.SyncAttributes(player)
 	player:SetAttribute("StarterPackEligible", true)
 	player:SetAttribute("DataSaving", if DataService.IsStudio then "studio" else "datastore")
 	player:SetAttribute("DataLoaded", true)
-	player:SetAttribute("RiftRefIncome", 4)
-	player:SetAttribute("RiftRefPet", "Meadow_1")
 	local now = os.time()
 	for _, name in ipairs({ "Luck", "Money", "Power" }) do
 		local left = math.max(0, math.ceil(data.Boosts[name] or 0))
@@ -398,6 +396,33 @@ function DataService.CreatePetInstance(player, uid, pet)
 	return sv
 end
 
+-- Update on inventory changes only. Never let a purchased creature amplify
+-- itself or another exclusive. Retain the starter baseline for an empty bag.
+local function refreshExclusiveIncome(player, data)
+	local best, bestId = 4, "Meadow_1"
+	local exclusive = {}
+	for uid, pet in pairs(data.Pets) do
+		if type(pet.PetId) == "string" and string.sub(pet.PetId, 1, 5) == "Rift_" then
+			if (tonumber(pet.Bonus) or 0) > 0 then exclusive[uid] = pet end
+		elseif pet.PetId then
+			local cfg = PetConfig.Get(pet.PetId)
+			local base = if cfg and not cfg.Limited then PetConfig.GetMoneyPerSecond(cfg) else 0
+			if base > best then best, bestId = base, pet.PetId end
+		end
+	end
+	player:SetAttribute("RiftRefIncome", best)
+	player:SetAttribute("RiftRefPet", bestId)
+	local inventory = player:FindFirstChild("PetInventory")
+	for uid, pet in pairs(exclusive) do
+		local income = PetConfig.RiftIncome(pet.PetId, best, pet.Bonus)
+		if pet.Income ~= income then
+			pet.Income = income
+			local value = inventory and inventory:FindFirstChild(uid)
+			if value then value:SetAttribute("Income", income) end
+		end
+	end
+end
+
 function DataService.AddPet(player, petId, size, visual, opts)
 	local data = DataService.Profiles[player]
 	if not data then return nil end
@@ -422,9 +447,10 @@ function DataService.AddPet(player, petId, size, visual, opts)
 		Locked = shouldLock == true,
 		T = os.time(),
 		Fresh = opts.Fresh == true,
-		Bonus = 0,
+		Bonus = opts.Bonus or 0,
 	}
 	data.Pets[uid] = pet
+	refreshExclusiveIncome(player, data)
 	DataService.CreatePetInstance(player, uid, pet)
 
 	local disc = ensureFolder(player, "DiscoveredPets")
@@ -452,6 +478,7 @@ function DataService.RemovePet(player, uid)
 	if not data or not data.Pets[uid] then return false end
 	data.Pets[uid] = nil
 	data.PlacedPets[uid] = nil
+	refreshExclusiveIncome(player, data)
 	local inv = player:FindFirstChild("PetInventory")
 	if inv then
 		local sv = inv:FindFirstChild(uid)
@@ -563,7 +590,8 @@ function DataService.AddBoost(player, boostName, seconds)
 	local data = DataService.Profiles[player]
 	if not data then return end
 	if data.Boosts[boostName] == nil then return end
-	data.Boosts[boostName] = math.min(86400, (tonumber(data.Boosts[boostName]) or 0) + (tonumber(seconds) or 0))
+	local current = tonumber(data.Boosts[boostName]) or 0
+	data.Boosts[boostName] = math.max(current, math.min(86400, current + (tonumber(seconds) or 0)))
 	DataService.SyncAttributes(player)
 end
 
@@ -814,6 +842,7 @@ function DataService.Load(player)
 		if ok then ensureBoolValue(mutFolder, mk, true) end
 	end
 
+	refreshExclusiveIncome(player, data)
 	ensureFolder(player, "PetInventory")
 	for uid, pet in pairs(data.Pets) do
 		DataService.CreatePetInstance(player, uid, pet)

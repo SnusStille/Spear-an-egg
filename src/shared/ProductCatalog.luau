@@ -281,19 +281,27 @@ add({
 	Random = false,
 })
 
-ProductCatalog.AutoTrainPassId = 0
+ProductCatalog.AutoTrainPassId = ShopBindings.Passes.AutoTrain
 
 ProductCatalog.AutoTrainProductId = ShopBindings.Products.AutoTrain
 ProductCatalog.AutoTrainRobux = 199
 add({
 	Key = "AutoTrain",
-	Kind = "AutoTrain",
+	Kind = "Pass",
 	Name = "Auto Train",
 	Robux = ProductCatalog.AutoTrainRobux,
-	Id = ProductCatalog.AutoTrainProductId,
-	Pass = false,
+	Id = ProductCatalog.AutoTrainPassId,
+	Pass = true,
 	Random = false,
 })
+
+-- Only finish old receipts if an earlier product mapping has been retained.
+if ProductCatalog.AutoTrainProductId > 0 then
+	add({
+		Key = "LegacyAutoTrain", Kind = "AutoTrain", Name = "Auto Train", Robux = ProductCatalog.AutoTrainRobux,
+		Id = ProductCatalog.AutoTrainProductId, Pass = false, Retired = true,
+	})
+end
 
 ProductCatalog.SpeedPassId = ShopBindings.Passes.x2Speed
 ProductCatalog.SpeedRobux = 249
@@ -324,6 +332,15 @@ add({
 	Pass = false, Random = false,
 	Count = rainbow.Mult or 50,
 })
+-- Deterministic rewards with a server grant path. Shared by the shop and checkout.
+function ProductCatalog.Supported(item)
+	if not item or item.Retired or item.Random then return false end
+	if item.Pass then
+		return item.Key == "x2Cash" or item.Key == "x2Power" or item.Key == "AutoSkip" or item.Key == "AutoTrain"
+	end
+	return item.Kind == "Cash" or item.Kind == "Power" or item.Kind == "Exclusive" or item.Key == "TrainingPotion"
+end
+
 ProductCatalog.Items = items
 function ProductCatalog.Get(value)
 	return if type(value) == "string" then dict[value] else nil

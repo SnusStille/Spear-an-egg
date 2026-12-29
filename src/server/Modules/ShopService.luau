@@ -92,7 +92,7 @@ end
 
 -- Only these existing passes deliver the advertised benefits server-side.
 -- SECURITY: no caller-supplied price, Roblox ID, receipt or ownership flag.
-local passFields = { x2Cash = "2xMoney", x2Power = "2xPower" }
+local passFields = { x2Cash = "2xMoney", x2Power = "2xPower", AutoSkip = "AutoSkip", AutoTrain = "AutoTrain" }
 local attempts = setmetatable({}, { __mode = "k" })
 
 local function activeProfile(player, data)
@@ -110,9 +110,7 @@ local function verifyPass(player, data, item)
 	return owned
 end
 
-local function supported(item)
-	return item ~= nil and (passFields[item.Key] ~= nil or item.Kind == "Cash" or item.Kind == "Power")
-end
+local supported = ProductCatalog.Supported
 
 local function packAmount(data, item)
 	if item.Kind == "Cash" then return shopConfig.CashBase(data.Money) * item.Pct end
@@ -126,6 +124,25 @@ local function grantPack(player, item, amount)
 	else
 		DataService.AddPower(player, amount)
 	end
+end
+
+-- SECURITY: grant the exact catalog pet only. The client never supplies a
+-- bonus, instance ID, rarity, duration or item quantity.
+local function grantExtra(player, data, item)
+	if item.Kind == "Exclusive" then
+		if not PetConfig.Get(item.PetId) then return false end
+		local pet = DataService.AddPet(player, item.PetId, "Normal", "Normal", {
+			Locked = true, Bonus = item.Bonus,
+		})
+		return pet ~= nil
+	elseif item.Key == "TrainingPotion" then
+		-- A confirmed purchase always gets all 15 minutes, even if a separate
+		-- reward filled the timer while the purchase window was open.
+		data.Boosts.Power = (tonumber(data.Boosts.Power) or 0) + item.Seconds
+		DataService.SyncAttributes(player)
+		return true
+	end
+	return false
 end
 
 local function present(player, id, item, amount)
@@ -155,6 +172,10 @@ local function requestPurchase(player, data, key)
 	local unavailable = { ok = false, reason = "Coming soon" }
 	local item = ProductCatalog.Get(key)
 	if not supported(item) or not activeProfile(player, data) then return unavailable end
+	if item.Key == "TrainingPotion" and (tonumber(data.Boosts.Power) or 0) + item.Seconds > 86400 then
+		return { ok = false, reason = "Potion time is full" }
+	end
+	if item.Kind == "Exclusive" and not PetConfig.Get(item.PetId) then return unavailable end
 	if DataService.IsStudio then
 		if not purchaseResult then return unavailable end
 		if item.Pass and data.OwnedPasses[passFields[key]] then return { ok = false, reason = "Already owned" } end
@@ -173,11 +194,12 @@ local function requestPurchase(player, data, key)
 	end)
 	if not ok or not info or not info.IsForSale or not activeProfile(player, data) then return unavailable end
 	if item.Pass then
-		if not info.Creator or (info.Creator.CreatorTargetId or info.Creator.Id) ~= game.CreatorId then return unavailable end
+		if not info.Creator or info.Creator.CreatorType == "Group"
+			or (info.Creator.CreatorTargetId or info.Creator.Id) ~= game.CreatorId then return unavailable end
 		local owned = verifyPass(player, data, item)
 		if owned == true then return { ok = false, reason = "Already owned" } end
 		if owned ~= false then return unavailable end
-	else
+	elseif item.Kind == "Cash" or item.Kind == "Power" then
 		local balance = if item.Kind == "Cash" then data.Money else data.Power
 		if balance + packAmount(data, item) > 1e300 then return { ok = false, reason = "Balance limit" } end
 	end
@@ -363,8 +385,10 @@ function ShopService.Init()
 				if item.Pass then
 					data.OwnedPasses[passFields[item.Key]] = true
 					DataService.SyncAttributes(player)
-				else
+				elseif amount then
 					grantPack(player, item, amount)
+				elseif not grantExtra(player, data, item) then
+					return { ok = false }
 				end
 				present(player, pending.token, item, amount)
 				return { ok = true }
@@ -420,6 +444,8 @@ function ShopService.Init()
 			if balance + amount > 1e300 then return Enum.ProductPurchaseDecision.NotProcessedYet end
 			grantPack(player, item, amount)
 			granted = true
+		elseif item and supported(item) then
+			granted = grantExtra(player, data, item)
 		elseif VoidSpearConfig.IsProduct(pid) then
 			local bundle = VoidSpearConfig.BundleForProduct(pid)
 			local cnt = bundle and bundle.Count or 1
@@ -461,7 +487,7 @@ function ShopService.Init()
 			data.TotalRobuxSpent = (data.TotalRobuxSpent or 0) + spent
 		end
 		data.ProcessedPurchases[purchaseId] = true
-		meta.pendingReceipts[purchaseId] = if amount then { item = item, amount = amount } else true
+		meta.pendingReceipts[purchaseId] = if amount or supported(item) then { item = item, amount = amount } else true
 		return confirm()
 	end
 end

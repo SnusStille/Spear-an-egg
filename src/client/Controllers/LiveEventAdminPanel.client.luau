@@ -1779,7 +1779,7 @@ do
 					end
 				end)
 				textButton5.Name = "Gift_" .. images[2]
-				if images[3] == "essence" then
+				if images[3] == "essence" and ReplicatedStorage.Shared:FindFirstChild("EssenceUI") then
 					pcall(function()
 						require(ReplicatedStorage.Shared:WaitForChild("EssenceUI")).Icon(textButton5, {
 							AnchorPoint = Vector2.new(0.5, 0),
@@ -4144,7 +4144,7 @@ button(frame11, "Grant reward…", textColor3, UDim2.new(1, 0, 0, 38), function(
 	end
 end)
 
-if result2 then
+if result2 and ReplicatedStorage.Shared:FindFirstChild("Realm2Catalog") then
 	local result12 = result2
 	local ZoneConfig = require(ReplicatedStorage.Shared:WaitForChild("ZoneConfig"))
 	local Realm2Catalog = require(ReplicatedStorage.Shared:WaitForChild("Realm2Catalog"))
@@ -6978,8 +6978,8 @@ do
 	end
 	local launch = Instance.new("BindableEvent")
 	launch.Name = "OpenAdmin"
-	launch.Event:Connect(function()
-		if not frame.Visible then flip() end
+	launch.Event:Connect(function(action)
+		if action == "Toggle" or not frame.Visible then flip() end
 	end)
 	launch.Parent = script
 	textButton2.Activated:Connect(flip)

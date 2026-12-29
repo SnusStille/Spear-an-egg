@@ -150,7 +150,7 @@ local module = luau.load(
 )()
 module.Init()
 for _, r in { tired, shop, guild, host } do
-	local id = if r == tired or r == shop then emil else 1
+	local id = if r == guild or r == shop then emil else 1
 	assert(r.SpawnAvatarUserId == id and r.StilledevSkin.sourced == tostring(id))
 	assert(r.Head.Transparency == 1 and r.Head.face.Transparency == 1 and r.Old.Handle.Transparency == 1)
 	assert(r.StilledevSkin.Head.Size.Y == 1.25 and r.StilledevSkin.appliedScale == 0.8)

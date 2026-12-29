@@ -874,11 +874,8 @@ function PetConfig.RiftIncome(id: string, riftRefIncome: number, value)
 	then
 		return 0
 	end
-	local v = PetConfig.RiftBonusPct(id)
-	if type(value) == "number" and value == value and value >= 0 and value <= 5000 then
-		v = value
-	end
-	return riftRefIncome * (1 + v / 100)
+	local bonus = if type(value) == "number" and value > 0 and value <= 5000 then value else PetConfig.RiftBonusPct(id)
+	return riftRefIncome * (1 + bonus / 100)
 end
 
 function PetConfig.GetDisplayMoneyPerSecond(props, p, value)

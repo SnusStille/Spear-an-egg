@@ -445,6 +445,11 @@ end
 local currentPlayer
 
 local ProductCatalog = require(Shared:WaitForChild("ProductCatalog"))
+local function available(key)
+	local item = ProductCatalog.Get(key)
+	return ProductCatalog.Supported(item)
+		and (RunService:IsStudio() or (ProductCatalog.PaidEnabled and item.Id > 0))
+end
 local object = setmetatable({}, { __mode = "k" })
 local function shownPrice(p: string)
 	local giftKey = if currentPlayer then ProductCatalog.GiftKey(p) else nil
@@ -644,6 +649,13 @@ local function priceButton(parent, p: number, size: UDim2, position: UDim2, anch
 		ZIndex = 8,
 	})
 	amount.Name = "Amount"
+	if productKey and not available(productKey) then
+		frame.RobuxIcon.Visible = false
+		amount.Text = "SOON"
+		amount.TextSize = math.floor(offset * 0.43)
+		price.Activated:Connect(comingSoon)
+		return price
+	end
 	if productKey then
 		object[price] = { key = productKey, amt = amount }
 		LivePrice.Bind(productKey, p, function(p: number): boolean
@@ -854,32 +866,13 @@ local textLabel = text(frame5, "Shop", 38, white, 3.6, {
 })
 grad(textLabel, { { 0, white }, { 1, fromRGB(255, 248, 214) } })
 
-local textButton2, frame9 = glossyButton(
-	frame5, fromRGB(120, 210, 255), fromRGB(60, 160, 255), fromRGB(30, 104, 230), UDim2.fromOffset(136, 44),
-	UDim2.new(1, -72, 0.5, 0), Vector2.new(1, 0.5), 12
-)
-local imageLabel = new("ImageLabel", {
-	BackgroundTransparency = 1,
-	Image = ShopFxAssets.Gift,
-	ScaleType = Enum.ScaleType.Fit,
-	Size = UDim2.fromOffset(40, 40),
-	LayoutOrder = 1,
-	ZIndex = 8,
-}, frame9)
-text(frame9, "GIFT!", 27, white, 2.8, {
-	AutomaticSize = Enum.AutomaticSize.X,
-	Size = UDim2.fromOffset(0, 44),
-	LayoutOrder = 2,
-	ZIndex = 8,
+-- Do not advertise a gift flow without a supported delivery path.
+local status = if RunService:IsStudio() then "STUDIO  •  TEST ONLY"
+	elseif ProductCatalog.PaidEnabled then "STILLEDEV" else "PREVIEW  •  SALES OFF"
+text(frame5, status, 19, white, 2, {
+	Position = UDim2.new(1, -380, 0, 6), Size = UDim2.fromOffset(302, 46),
+	TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 5,
 })
-animate(function(x) imageLabel.Rotation = math.sin(x * 3) * 8 end)
-textButton2.Activated:Connect(function()
-	if fn then
-		fn()
-		return
-	end
-	comingSoon()
-end)
 
 local hit = UIKit.Close(frame5, { px = 48, position = UDim2.new(1, -14, 0.5, -2), anchor = Vector2.new(1, 0.5), z = 6 }).hit
 
@@ -3618,12 +3611,7 @@ local function potionRow()
 			Art = "rbxassetid://91888380548629",
 			Look = { fromRGB(255, 150, 166), fromRGB(232, 66, 96), fromRGB(150, 20, 52) },
 		},
-		{
-			Key = "LuckPotion",
-			Title = "x2 LUCK",
-			Art = "rbxassetid://129999605379344",
-			Look = { fromRGB(160, 250, 140), fromRGB(52, 196, 84), fromRGB(14, 120, 52) },
-		},
+
 	}
 	for layoutOrder, item in ipairs(list) do
 		local frame13 = card(frame, UDim2.fromOffset(262, 178), item.Look[1], item.Look[2], item.Look[3])
@@ -3850,13 +3838,14 @@ local function refreshPassOwned()
 		local amount = instance:FindFirstChild("Amount", true)
 		local robuxIcon = instance:FindFirstChild("RobuxIcon", true)
 		local v = owned and not currentPlayer
+		if not available(k) and not v then continue end
 		if amount then
 			amount.Text = v and "OWNED" or tostring(shownPrice(k))
 		end
 		if robuxIcon then robuxIcon.Visible = not v end
 	end
 end
-for _, v4 in ipairs({ "x2Cash", "x2Power", "x2Luck", "x2Speed", "AutoTrain", "VIP" }) do
+for _, v4 in ipairs({ "x2Cash", "x2Power", "x2Luck", "x2Speed", "AutoTrain", "AutoSkip", "VIP" }) do
 	LocalPlayer:GetAttributeChangedSignal("Pass_" .. v4):Connect(refreshPassOwned)
 end
 
@@ -4233,6 +4222,7 @@ local function exclusiveCreatures(exclusives)
 	fromRGB(150, 70, 240)
 	fromRGB(104, 36, 196)
 	local function buyExclusive(data)
+		if not available(data.Key) then comingSoon() return end
 		if currentPlayer then
 			pcall(NoticeBanner.Show, "CAN'T GIFT THIS", "Exclusive creatures can only be bought for yourself", "info")
 			return
@@ -4267,6 +4257,13 @@ local function exclusiveCreatures(exclusives)
 			LayoutOrder = 2,
 			ZIndex = 46,
 		})
+		if not available(creature.Key) then
+			frame15.RobuxIcon.Visible = false
+			textLabel.Text = "SOON"
+			textLabel.TextSize = math.floor(offset * 0.45)
+			buy.Activated:Connect(comingSoon)
+			return buy
+		end
 		LivePrice.Bind(creature.Key, creature.Robux, function(p: number): boolean
 			if not textLabel.Parent then return false end
 			textLabel.Text = tostring(p)
@@ -4663,71 +4660,25 @@ end
 
 divider("Featured", "Featured")
 
-local VipConfig = require(Shared:WaitForChild("VipConfig"))
-if VipConfig.OnSale() then
-	local success, result3 = pcall(function()
-		return require(Shared:WaitForChild("VipShop")).Card({
-			new = new, corner = corner, stroke = stroke, grad = grad, text = text, card = card, glintRim = glintRim, sweep = sweep, animate = animate,
-			priceButton = priceButton,
-			list = list3, W = 740, GOLD = colorSequence2, Robux = ShopFxAssets.Robux, Sparkle = ShopFxAssets.Sparkle, gui = gui, close = function()
-				closeShop()
-			end,
-		})
-	end)
-	if success then
-		instances.VIP = result3
-	else
-		warn("[RobuxShop] VIP card", result3)
-	end
-end
-
-if RobuxShopConfig.Exclusives and RobuxShopConfig.RiftVault.Retired then
-	exclusiveCreatures(RobuxShopConfig.Exclusives)
-else
-	riftVault(RobuxShopConfig.RiftVault)
-end
-voidSpears()
-
-local function approved(kind: string): boolean
-	if RunService:IsStudio() and ReplicatedStorage:GetAttribute("DebugShopPreview") == true then
-		return true
-	end
-	local result = ProductCatalog.Get(kind)
-	if not result or result.Id == 0 or ProductCatalog.PaidEnabled ~= true then return false end
-	if kind == "StarterPack" then return RobuxShopConfig.StarterPack.SaleEnabled == true end
-	return true
-end
-if approved("StarterPack") and not v.Active() then starterPack() end
-divider(v.Active() and "Void Essence Packs" or "Cash Packs", "Cash", v.Active() and "FOR REALM II" or "BASED ON BALANCE AT DELIVERY")
+exclusiveCreatures(RobuxShopConfig.Exclusives)
+divider("Cash Packs", "Cash", "BASED ON BALANCE AT DELIVERY")
 packRow(RobuxShopConfig.CashPacks, "Cash")
 divider("Power Packs", "Power", "BASED ON POWER AT DELIVERY")
 packRow(RobuxShopConfig.PowerPacks, "Power")
-divider("Potions", "Potions", "IN BOTH REALMS")
+divider("Training Boost", "Potions", "15 MINUTES")
 potionRow()
-divider("Gamepasses", "Passes", "IN BOTH REALMS")
+divider("Gamepasses", "Passes", "PERMANENT")
 for _, pass in ipairs(RobuxShopConfig.Passes) do
-	passCard(pass)
+	if ProductCatalog.Supported(ProductCatalog.Get(pass.Id)) then passCard(pass) end
 end
-if approved("x2Speed") then
-	passCard({
-		Id = "x2Speed",
-		Name = "x2 Training Speed",
-		Desc = "Your swings and hits are twice as fast, forever!",
-		Robux = tonumber(ProductCatalog.SpeedRobux) or 249,
-		Icon = "Speed",
-		IconKey = "Speed",
-		Badge = "x2",
-	})
-end
-if approved("AutoTrain") then
-	passCard({
-		Id = "AutoTrain", Name = "Auto Train", Desc = "A see-through copy of you keeps training while you throw and explore!",
-		Robux = tonumber(ProductCatalog.AutoTrainRobux) or 199,
-		Icon = "Auto",
-		IconKey = "Power",
-		Badge = "AUTO",
-	})
-end
+passCard({
+	Id = "AutoTrain", Name = "Auto Train", Desc = "Train while exploring. Turn it on in Settings.",
+	Robux = ProductCatalog.AutoTrainRobux, Icon = "Auto", IconKey = "Power", Badge = "AUTO",
+})
+passCard({
+	Id = "AutoSkip", Name = "Quick Hatch", Desc = "Skip hatch animations. Turn it on in Settings.",
+	Robux = ProductCatalog.AutoSkipRobux, Icon = "Speed", IconKey = "Speed", Badge = "SKIP",
+})
 
 refreshPassOwned()
 divider("Codes", "Free")

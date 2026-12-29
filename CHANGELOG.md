@@ -107,3 +107,9 @@ security, persistence, and infrastructure only.
   implemented (purchases stay pending safely until wired).
 - First Studio Rojo sync must be verified in a place copy.
 - Provenance of `(CU)`-marked material to be confirmed by Stilledev.
+
+## TEST 09
+
+- Restore Shop during the tutorial, align both HUD columns and add a staff shortcut next to Settings.
+- Swap the Dev and Hunter Guild avatars. Keep existing access checks.
+- Support four passes and twelve deterministic products. Recompute guaranteed Rift pets from the best ordinary pet on inventory changes and reload. Real checkout defaults to off.

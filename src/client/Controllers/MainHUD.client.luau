@@ -33,24 +33,7 @@ local function strip(name: string, x: number, xOffset: number)
 
 	local function fit()
 		local isTouch = require(Shared:WaitForChild("TouchLayout")).IsTouch()
-		local scale = math.max(HudAssets.Scale(instance.AbsoluteSize.Y), (isTouch and 54 or 48) / 86)
-		if not UserInputService.TouchEnabled then scale *= 1.1 end
-		object.Scale = math.clamp(scale, 0.4, 2.2)
-		if name == "LeftRail" then
-			local y = instance.AbsoluteSize.Y
-			local scale2 = object.Scale
-
-			local sum = y / 2 + (596 - DESIGN_H / 2) * scale2
-			local v = if isTouch then math.max(0, sum - (y - 24 - y * 0.193)) else 0
-			if isTouch or UserInputService.TouchEnabled and y < 520 then
-				v += math.clamp(
-					y / 2 + (314 - DESIGN_H / 2) * scale2 - v - (game:GetService("GuiService").TopbarInset.Height + 10),
-					0,
-					y * 0.085
-				)
-			end
-			instance2.Position = UDim2.new(x, 0, 0.5, -math.floor(v))
-		end
+		object.Scale = HudAssets.RailScale(instance.AbsoluteSize.Y, isTouch)
 	end
 	if name == "LeftRail" then
 		pcall(function()
@@ -64,8 +47,8 @@ local function strip(name: string, x: number, xOffset: number)
 	task.defer(fit)
 	return instance2
 end
-local instance2 = strip("LeftRail", 0, 200)
-local instance3 = strip("RightRail", 1, 140)
+local instance2 = strip("LeftRail", 0, HudAssets.Rail.Width)
+local instance3 = strip("RightRail", 1, HudAssets.Rail.Width)
 
 local color = Color3.fromRGB(16, 18, 28)
 
@@ -1187,6 +1170,21 @@ local function topbarSettings()
 		return { frame = object, button = button2, hl = hl, setSelected = setSelected, holder = object, pop = object2 }
 	end
 
+	-- Only staff see this shortcut. Authorization stays in OwnerAuth on the server.
+	local staff = circle("Admin", 4)
+	staff.frame.Visible = false
+	staff.button.Text = "Admin"
+	staff.button.TextColor3 = Color3.fromRGB(232, 238, 255)
+	staff.button.Font = HudStyle.FONT
+	staff.button.TextSize = 16
+	local function staffVisible()
+		local role = LocalPlayer:GetAttribute("StilleRole")
+		staff.frame.Visible = role == "Owner" or role == "Admin" or game:GetService("RunService"):IsStudio()
+	end
+	LocalPlayer:GetAttributeChangedSignal("StilleRole"):Connect(staffVisible)
+	staffVisible()
+	extras.staff = staff
+
 	local backpack = circle("Backpack", 2)
 	new("ImageLabel", {
 		Name = "Icon", BackgroundTransparency = 1, Image = "rbxasset://textures/ui/TopBar/inventoryOn.png", ScaleType = Enum.ScaleType.Fit, AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1240,7 +1238,8 @@ local function topbarSettings()
 	local tween
 	local function dailyState(yOffset: number)
 		local dailyClaimable = LocalPlayer:GetAttribute("DailyClaimable") == true
-		local xOffset = if dailyClaimable then yOffset + 74 else yOffset
+		local showLabel = dailyClaimable and gui.AbsoluteSize.X >= 350
+		local xOffset = if showLabel then yOffset + 74 else yOffset
 		if tween then tween:Cancel() end
 		if currentDailyClaimable == nil or reducedMotion() then
 			daily.frame.Size = UDim2.fromOffset(xOffset, yOffset)
@@ -1251,8 +1250,8 @@ local function topbarSettings()
 				})
 			tween:Play()
 		end
-		HudStyle.tween(object3, 0.2, { TextTransparency = if dailyClaimable then 0 else 1 })
-		HudStyle.tween(object4, 0.2, { Transparency = if dailyClaimable then 0 else 1 })
+		HudStyle.tween(object3, 0.2, { TextTransparency = if showLabel then 0 else 1 })
+		HudStyle.tween(object4, 0.2, { Transparency = if showLabel then 0 else 1 })
 		object2.Position = UDim2.new(0, yOffset / 2, 0.5, 0)
 		object2.Size = UDim2.fromOffset(yOffset * 0.68, yOffset * 0.68)
 
@@ -1263,7 +1262,7 @@ local function topbarSettings()
 	extras.daily = daily
 	extras.dailyState = dailyState
 
-	local log = circle("UpdateLog", 4)
+	local log = circle("UpdateLog", 5)
 	log.frame.Visible = false
 	local object5 = new("ImageLabel", {
 		Name = "Scroll",
@@ -1327,6 +1326,8 @@ local function topbarSettings()
 	end)
 	local function place()
 		local height = GuiService.TopbarInset.Height
+		local diameter = if height < 30 then 44 else math.min(44, height - 4)
+		staff.frame.Size = UDim2.fromOffset(72, diameter)
 		if height < 30 then
 			gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 			guiObject.AnchorPoint = Vector2.new(0, 0)
@@ -1357,6 +1358,7 @@ local function topbarSettings()
 		dailyState(if height < 30 then 44 else math.min(44, height - 4))
 	end)
 	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(place)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 	pcall(function() GuiService:GetPropertyChangedSignal("PreferredTransparency"):Connect(place) end)
 	place()
 	instance:SetAttribute("NoPressShade", true)
@@ -1647,12 +1649,15 @@ end
 local hasShopCart = HudAssets.Icons.ShopCart ~= nil
 local v
 local result2, result3, result4, result5
+local spearsTile, titlesTile
 
 if hasShopCart then
-	result3 = refTile(instance2, 53, 357, 86, "Shop", "ShopBasket", "Shop", options4, 3)
-	result2 = refTile(instance2, 53, 455, 86, "Index", "IndexBook", "Index", options4, 8)
-
-	local refTile2 = refTile(instance2, 53, 553, 86, "Quests", "Quests", "Quests", options4, 9)
+	local function tile(rail, row, name, icon, caption, style, delayTime)
+		return refTile(rail, HudAssets.Rail.Width / 2, HudAssets.RailRow(row, 3), HudAssets.Rail.Tile, name, icon, caption, style, delayTime)
+	end
+	result3 = tile(instance2, 1, "Shop", "ShopBasket", "Shop", options5, 3)
+	result2 = tile(instance2, 2, "Index", "IndexBook", "Index", options4, 8)
+	local refTile2 = tile(instance2, 3, "Quests", "Quests", "Quests", options4, 9)
 	v = refTile2
 	if refTile2.icon then iconFx(refTile2.button, refTile2.icon, options2) end
 	local guiObject = new("Frame", {
@@ -1695,10 +1700,10 @@ if hasShopCart then
 
 	result3.holder:SetAttribute("AlwaysWiggle", true)
 
-	result4 = refTile(instance3, 87, 383, 86, "Animals", "Paw", nil, options5, 6)
-	if result4.icon then result4.icon.Size = UDim2.fromOffset(77.4, 77.4) end
-
-	local refTile4 = refTile(instance3, 87, 285, 86, "Trophy", "Trophy", nil, options4, 11)
+	spearsTile = tile(instance3, 1, "Spears", "Spear", "Spears", options5, 4)
+	result4 = tile(instance3, 2, "Animals", "Paw", "Pets", options4, 6)
+	local refTile4 = tile(instance3, 3, "Trophy", "Trophy", "Titles", options4, 11)
+	titlesTile = refTile4
 	if refTile4.icon then iconFx(refTile4.button, refTile4.icon, options2) end
 	local guiObject4 = new("Frame", {
 		Name = "RewardBadge",
@@ -1764,7 +1769,7 @@ task.spawn(function()
 	local extras = result5 and result5.extras or {}
 	for _, childNames in ipairs({
 		{ result2, "PetIndexGui" }, { result3, "RobuxShopGui" }, { result5, "SettingsPanel" },
-		{ result4, "CreaturePanelGui" }, { nil, "SpearShopGui" },
+		{ result4, "CreaturePanelGui" }, { spearsTile, "SpearShopGui" }, { titlesTile, "TitlesGui" },
 		{ extras.backpack, "AnimalsGui" }, { extras.daily, "DailyRewardsGui" }, { extras.log, "UpdateLogGui" },
 		{ v, "QuestsGui" },
 	}) do
@@ -1886,14 +1891,29 @@ result2.button.Activated:Connect(function()
 	local petIndexApi = api("PetIndexController", "PetIndexApi")
 	if petIndexApi then petIndexApi:Invoke("Toggle") end
 end)
+local function toggleShop(controllerName, apiName)
+	local controller = parent:FindFirstChild(controllerName) or parent:WaitForChild(controllerName, 5)
+	local door = controller and controller:WaitForChild(apiName, 5)
+	local ok, opened = pcall(function() return door:Invoke("Toggle") end)
+	if not ok or opened == nil then
+		warn("[MainHUD] Could not open", controllerName, opened)
+		require(Shared:WaitForChild("NoticeBanner")).Show("SHOP", "Still loading. Try again in a moment.", "info", 3)
+	end
+end
+
+if spearsTile then
+	spearsTile.button.Activated:Connect(function()
+		closeAnimals()
+		toggleShop("SpearShopController", "SpearShopApi")
+	end)
+end
 result3.button.Activated:Connect(function()
 	local petIndexApi = api("PetIndexController", "PetIndexApi")
 	if petIndexApi then petIndexApi:Invoke("Close") end
 	closeAnimals()
 	local spearShopApi = api("SpearShopController", "SpearShopApi")
 	if spearShopApi then spearShopApi:Invoke("Close") end
-	local robuxShopApi = api("RobuxShopController", "RobuxShopApi")
-	if robuxShopApi then robuxShopApi:Invoke("Toggle") end
+	toggleShop("RobuxShopController", "RobuxShopApi")
 end)
 
 local debounce = false
@@ -1932,6 +1952,16 @@ result4.button.Activated:Connect(function()
 	end
 end)
 if result5 and result5.extras then
+	result5.extras.staff.button.Activated:Connect(function()
+		closeAnimals()
+		local panel = parent:WaitForChild("LiveEventAdminPanel", 5)
+		local launch = panel and panel:WaitForChild("OpenAdmin", 6)
+		if launch and launch:IsA("BindableEvent") then
+			launch:Fire("Toggle")
+		else
+			require(Shared:WaitForChild("NoticeBanner")).Show("ADMIN", "Panel unavailable. Check Studio Output.", "warn", 3)
+		end
+	end)
 	result5.extras.backpack.button.Activated:Connect(function()
 		closeSettings()
 		local animalsApi = api("AnimalsInventoryController", "AnimalsApi")

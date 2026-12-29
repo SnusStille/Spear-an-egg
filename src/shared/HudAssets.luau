@@ -63,6 +63,21 @@ HudAssets.TextStyle = { MaxSize = 46, Stroke = 3.4, Shadow = 3 }
 HudAssets.DESIGN_H = 810
 HudAssets.DESIGN_W = 1440
 
+-- Both sides share a centre line, a ten-unit safe margin and three 86-unit tiles.
+HudAssets.Rail = { Width = 106, Tile = 86, Step = 98 }
+function HudAssets.RailScale(height: number, touch: boolean): number
+	local designScale = height / HudAssets.DESIGN_H * (if touch then 1 else 1.1)
+	local minTile = if touch then 52 else 48
+	local maxTile = if touch then 76 else 104
+	local railHeight = HudAssets.Rail.Tile + 2 * HudAssets.Rail.Step
+	local room = math.max(1, height * (if touch then 0.49 else 0.56))
+	return math.min(math.clamp(designScale, minTile / HudAssets.Rail.Tile, maxTile / HudAssets.Rail.Tile), room / railHeight)
+end
+
+function HudAssets.RailRow(row: number, count: number): number
+	return HudAssets.DESIGN_H / 2 + (row - (count + 1) / 2) * HudAssets.Rail.Step
+end
+
 function HudAssets.Scale(x: number): number
 	return math.clamp(x / HudAssets.DESIGN_H, 0.4, 2)
 end

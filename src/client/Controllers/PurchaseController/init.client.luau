@@ -104,6 +104,7 @@ local texts = {
 	x2Power = "x2 Power is now active!",
 	x2Luck = "x2 Luck is now active!",
 	AutoSkip = "Quick Hatch is yours! Switch it on in Settings",
+	AutoTrain = "Auto Train is yours! Switch it on in Settings",
 	VIP = "You are VIP now! Wear the title in the Titles menu",
 }
 

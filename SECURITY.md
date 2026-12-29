@@ -98,3 +98,7 @@ exposed keys. URLs in code are `roblox.com/asset` / asset-delivery only.
   client's purchase UI.
 - Secrets live outside git (Studio/Creator Dashboard or a secrets
   manager). CI runs gitleaks on every push.
+
+## TEST 09 shop
+
+Checkout remains off by default. Only a user-owned Stille6912 universe 10796398333 with an explicit checkout flag and linked IDs can enable it. The 4 supported passes are x2Cash, x2Power, AutoTrain and AutoSkip (Quick Hatch). The 12 supported developer products are four cash packs, three power packs, TrainingPotion and four guaranteed Rift pets. Pass ownership and receipt grants are checked on the server. Keep IDs stable for pending receipts. Do not enable legacy VIP, gifts, spins or paid random rewards without reviewing grants, eligibility and odds. Never put API keys in the place. Studio simulations do not verify live payments.
