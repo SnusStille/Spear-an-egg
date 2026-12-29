@@ -22,9 +22,12 @@ ENDPOINTS = {
     "Pass": (f"/game-passes/v1/universes/{UNIVERSE}/game-passes", "gamePasses", "gamePassId"),
     "Product": (f"/developer-products/v2/universes/{UNIVERSE}/developer-products", "developerProducts", "productId"),
 }
+# Public game pass IDs verified by universe, owner and product-info.
+# Never POST an existing pass, even if a list page is missing or it was renamed.
+VERIFIED_PASSES = {'x2Cash': 2134724932, 'x2Power': 2134353570}
 CATALOG = [
-    ("Pass", "x2Cash", "x2 Cash", 85, "Double income from pets placed on your plot."),
-    ("Pass", "x2Power", "x2 Power", 129, "Double your training power per hit."),
+    ("Pass", "x2Cash", "x2Cash", 85, "x2Cash your money"),
+    ("Pass", "x2Power", "x2Power", 129, "x2Power"),
     ("Pass", "AutoTrain", "Auto Train", 199, "Enable automatic training in Settings. Requires a training machine."),
     ("Pass", "AutoSkip", "Quick Hatch", 199, "Skip hatch animations using Settings."),
 ]
@@ -92,7 +95,7 @@ def inventory(api):
             result = api("GET", base + "/creator?" + urlencode(query))
             check(isinstance(result.get(rows), list), "Okänt katalogformat")
             for row in result[rows]:
-                key = (kind, row["name"].strip().casefold())
+                key = (kind, "".join(row["name"].split()).casefold())
                 by_name.setdefault(key, []).append(row)
             nxt = result.get("nextPageToken")
             if not nxt:
@@ -107,9 +110,10 @@ def inspect(api, previous):
     rows = inventory(api)
     current, inactive = {}, set()
     for kind, key, name, price, desc in CATALOG:
-        matches = rows.get((kind, name.casefold()), [])
+        matches = rows.get((kind, "".join(name.split()).casefold()), [])
         check(len(matches) <= 1, "Dubbla namn i Creator Hub för " + name)
         if not matches:
+            check(key not in VERIFIED_PASSES, "Befintligt pass saknas i listan. Ingen kopia skapas för " + name)
             check(key not in previous, "Sparat ID saknas i Roblox-listan för " + name)
             continue
         row = matches[0]
@@ -128,6 +132,9 @@ def inspect(api, previous):
 
 
 def validate(ids):
+    check(isinstance(ids, dict) and set(ids) <= {row[1] for row in CATALOG}, "Okänd ID-lista")
+    for key, expected in VERIFIED_PASSES.items():
+        check(ids.get(key, expected) == expected, "Fel ID för befintligt pass " + key)
     for kind in ENDPOINTS:
         values = [ids[k] for t, k, *_ in CATALOG if kind == t and k in ids]
         check(all(type(v) is int and 0 < v < 2**53 for v in values), "Ogiltigt ID")
@@ -197,7 +204,7 @@ def write_csv(path):
         w = csv.writer(file)
         w.writerow(["Type", "Key", "Name", "Robux", "Description", "ID"])
         for row in CATALOG:
-            w.writerow([*row, ""])
+            w.writerow([*row, VERIFIED_PASSES.get(row[1], "")])
 
 
 def main():

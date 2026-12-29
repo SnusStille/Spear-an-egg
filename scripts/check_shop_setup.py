@@ -10,6 +10,9 @@ import stilledev_shop as shop
 class RobloxFixture:
     def __init__(self):
         self.items = {t: [] for t in shop.ENDPOINTS}
+        for key, cost, desc in [("x2Cash", 85, "x2Cash your money"), ("x2Power", 129, "x2Power")]:
+            self.items["Pass"].append({"gamePassId": shop.VERIFIED_PASSES[key], "name": key,
+                "description": desc, "isForSale": True, "priceInformation": {"defaultPriceInRobux": cost}})
         self.owner = shop.OWNER
         self.writes = []
         self.interrupt = False
@@ -60,17 +63,34 @@ class ShopTests(TestCase):
         self.assertEqual(len(self.ids), 16)
         self.assertEqual(len(re.findall(r"Stille(Pass|Product)_\w+=", cmd)), 16)
         self.assertEqual(cmd, self.prepare())
-        self.assertEqual(self.api.writes, ["POST"]*16)
+        self.assertEqual(self.api.writes, ["POST"]*14)
         shop.activate(self.api, self.ids)
         shop.activate(self.api, self.ids)
-        self.assertEqual(self.api.writes, ["POST"]*16+["PATCH"]*16)
+        self.assertEqual(self.api.writes, ["POST"]*14+["PATCH"]*14)
 
     def test_lost_response(self):
         self.api.interrupt = True
         self.assertRaises(TimeoutError, self.prepare)
-        self.assertEqual(len(self.ids), 4)
+        self.assertEqual(len(self.ids), 6)
         self.prepare()
-        self.assertEqual(len(self.api.writes), 16)
+        self.assertEqual(len(self.api.writes), 14)
+
+    def test_missing_existing_pass_never_created(self):
+        self.api.items["Pass"].pop()
+        self.assertRaises(ValueError, self.prepare)
+        self.assertFalse(self.api.writes)
+
+    def test_wrong_pass_id_stops_before_writing(self):
+        self.api.items["Pass"][0]["gamePassId"] += 1
+        self.assertRaises(ValueError, self.prepare)
+        self.assertFalse(self.api.writes)
+
+    def test_alias_collision(self):
+        clone = deepcopy(self.api.items["Pass"][0])
+        clone["name"] = "x2 Cash"
+        self.api.items["Pass"].append(clone)
+        self.assertRaises(ValueError, self.prepare)
+        self.assertFalse(self.api.writes)
 
     def test_wrong_owner(self):
         self.api.owner = 0
@@ -86,13 +106,13 @@ class ShopTests(TestCase):
         self.prepare()
         self.api.items["Product"][0]["universeId"] = 0
         self.assertRaises(ValueError, shop.activate, self.api, self.ids)
-        self.assertEqual(len(self.api.writes), 16)
+        self.assertEqual(len(self.api.writes), 14)
 
     def test_altered_price(self):
         self.prepare()
         self.api.items["Pass"][1]["priceInformation"]["defaultPriceInRobux"] = 1
         self.assertRaises(ValueError, shop.activate, self.api, self.ids)
-        self.assertEqual(len(self.api.writes), 16)
+        self.assertEqual(len(self.api.writes), 14)
 
     def test_conflicts(self):
         self.prepare()

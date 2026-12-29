@@ -1,5 +1,7 @@
 # Spear an Egg! · Stilledev · TEST 10
 
+> **Nyare spelfil** · [TEST 10 PASS](../TEST-10-PASS/README.md) innehåller två verifierade pass. Använd den för x2Cash och x2Power. Skapa inga kopior av dem. Rapporten nedan avser den äldre filen.
+
 **Beslut för Stille** · Testa lokalt nu. Vänta med offentlig lansering och försäljning tills ni har verifierat sparning, rättigheter, prestanda och köp i Roblox.
 
 [Öppna hela spelet i Studio](Spear-an-Egg-Stilledev-TEST-10.rbxl) · [De två nya djuren](TEST-10-Rescue-Pets.png) · [Alla 68 shopposter](Shop.csv) · [224 serverkontroller](Server-tests.txt)
