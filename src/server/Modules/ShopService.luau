@@ -66,14 +66,7 @@ local function buyBestSpear(player)
 	if not data then return { ok = false, reason = "no_data" } end
 	local best = nil
 	for _, sp in ipairs(SpearCatalog.List or {}) do
-		if
-			not data.OwnedSpears[sp.Id]
-			and sp.Price
-			and sp.Price <= data.Money
-			and not sp.Limited
-			and not sp.Exclusive
-			and not sp.TokenPrice
-		then
+		if not data.OwnedSpears[sp.Id] and sp.Price and sp.Price <= data.Money and (not sp.Limited and not sp.Exclusive) then
 			if not best or (sp.Luck or 1) > (best.Luck or 1) then
 				best = sp
 			end

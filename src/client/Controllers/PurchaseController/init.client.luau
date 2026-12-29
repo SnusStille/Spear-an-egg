@@ -77,13 +77,6 @@ local lastTime = 0
 local function buy(value: string)
 	if os.clock() - lastTime < 1 then return { ok = false, reason = "Slow down" } end
 	lastTime = os.clock()
-	-- Paid sales are gated in ProductCatalog until the Stilledev products
-	-- exist and every receipt kind has a tested grant handler. Studio
-	-- keeps the simulated purchase path for local testing.
-	if ProductCatalog.PaidEnabled ~= true and not game:GetService("RunService"):IsStudio() then
-		notice("COMING SOON!", "Robux purchases unlock at launch")
-		return { ok = false, reason = "Coming soon" }
-	end
 	local success, result = pcall(function() return Purchase:InvokeServer("Buy", value) end)
 	if not success or type(result) ~= "table" then
 		notice("TRY AGAIN", "The shop didn't answer")

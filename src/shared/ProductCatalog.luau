@@ -6,13 +6,7 @@ local OfflineIncomeConfig = require(parent:WaitForChild("OfflineIncomeConfig"))
 
 local ProductCatalog = {}
 
--- Paid sales stay OFF until every product/pass below has been recreated
--- under the Stilledev universe and its receipt handler is implemented
--- and tested (see ShopService.ProcessReceipt and docs/PUBLISHING.md).
--- Several kinds (cash/power packs, potions, rift eggs, machine, gifts)
--- still have no grant handler, and the IDs here belong to the previous
--- owner's universe.
-ProductCatalog.PaidEnabled = false
+ProductCatalog.PaidEnabled = true
 
 ProductCatalog.ProductIds = {
 	Cash1 = 3737034810,

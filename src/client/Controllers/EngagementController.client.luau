@@ -193,17 +193,11 @@ end
 local function showOffline(amount: number, callback)
 	local xOffset = 980
 	local scale = uiScale(980)
-	-- EssenceConfig does not exist in this build's Shared folder. Load it
-	-- defensively (unguarded WaitForChild here yielded forever) and fall
-	-- back to the plain cash banner.
-	local essenceOk, EssenceConfig = pcall(function()
-		return require(Shared:WaitForChild("EssenceConfig", 2))
-	end)
-	local flag = essenceOk and type(EssenceConfig) == "table" and EssenceConfig.Active() == true
+	local flag = require(Shared:WaitForChild("EssenceConfig")).Active() == true
 	if flag then
 		xOffset = game:GetService("TextService")
 			:GetTextSize(
-				("Your Realm II plot earns %s Void Essence a day while you're offline!"):format(EssenceConfig.Short(amount)),
+				("Your Realm II plot earns %s Void Essence a day while you're offline!"):format(require(Shared:WaitForChild("EssenceConfig")).Short(amount)),
 				38,
 				FredokaOne,
 				Vector2.new(9999, 200)
