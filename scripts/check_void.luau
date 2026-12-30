@@ -98,8 +98,13 @@ local remote = {
 	SetAttribute = function(self, k, x)
 		self[k] = x
 	end,
-	FireClient = function(self, p, k, x)
+	FireClient = function(self, p, k, x, y, z, extra)
 		p[k] = x
+		if k == "Shop" then
+			p.pages = y
+		elseif k == "Hatched" then
+			p.reward = extra
+		end
 	end,
 }
 local prompts, clock = {}, 3600
@@ -211,7 +216,7 @@ local function touch(p, id, move)
 	error("missing prompt " .. id)
 end
 local function send(p, action)
-	remote.OnServerEvent.fire(p, action, 999999, "FakePetId")
+	remote.OnServerEvent.fire(p, action, p.Shop, "FakePetId")
 end
 local function visitShop(p)
 	p.Character.root.Position = origin
@@ -229,6 +234,7 @@ send(a, "Pickaxe")
 check("no remote pickup", not ra.Pickaxe)
 visitShop(a)
 send(a, "Pickaxe")
+check("archive hides missing logs", #a.pages == 0)
 check("talk to Mira", ra.Pickaxe and a.Progress.pickaxe)
 a.active = false
 touch(a, "Crystal1", true)
@@ -272,6 +278,8 @@ send(a, "Golden")
 check("no forged or unpaid mutation", total == 0)
 send(a, "Hatch")
 send(a, "Hatch")
+check("show hatch details", a.reward.price == 0 and a.reward.stored == false and a.reward.size == "Normal")
+check("veins reset after trading", next(a.Progress.mined) == nil)
 check("one hatch for six", total == 1 and ra.Hunts == 1 and not next(ra.Crystals) and a.Hatched == "The Crowned Rift")
 for i = 1, 6 do
 	touch(a, "Note" .. i, true)
@@ -294,17 +302,29 @@ for i = 1, 34 do
 	send(a, "Strike")
 	send(b, "Strike")
 end
+check(
+	"damage capped and shared",
+	a.Result.damage + b.Result.damage == 13000 and a.Result.earned and b.Result.earned and not c.Result
+)
 check("two contributors paid, idle unpaid", remote.HP == 0 and ra.Pearls == 5 and rb.Pearls == 5 and rc.Pearls == 0)
 check("rejoin same window never pays twice", not service.Pay(ra, { start = 3600 }, 5) and ra.Pearls == 5)
 send(a, "Summon")
 send(a, "Strike")
 check("no manual summon", remote.HP == 0 and ra.Wins == 1)
 visitShop(a)
+check("read recovered notes at Mira", #a.pages == 6 and a.pages[1].day == "1" and a.pages[6].day == "???")
+local oldOffer = a.Shop
+visitShop(a)
+remote.OnServerEvent.fire(a, "Hatch", oldOffer)
+check("expired shop packet ignored", ra.Eggs == 3)
 send(a, "Void")
 check("cost checked on server", ra.Eggs == 3 and ra.Pearls == 5)
 send(a, "Golden")
 send(a, "Golden")
 check("guaranteed infusion", last == "Golden" and ra.Pearls == 0 and ra.Eggs == 2)
+send(a, "Hatch")
+check("no second debit from open offer", ra.Eggs == 2)
+visitShop(a)
 send(a, "Close")
 send(a, "Hatch")
 check("closed shop denies exchange", ra.Eggs == 2)
@@ -320,8 +340,10 @@ check("no early spawn", remote.HP == 0)
 clock = 5400
 assert(coroutine.resume(job))
 check("automatic next spawn", remote.HP == 19500 and remote.Ends == 6000)
+send(b, "Strike")
 clock = 6000
 assert(coroutine.resume(job))
+check("timeout recap", b.Result.won == false and b.Result.damage == 200 and not b.Result.earned)
 check("timeout no pearls", remote.HP == 0 and rb.Pearls == 5)
 local dist = {}
 for i = 1, 100 do

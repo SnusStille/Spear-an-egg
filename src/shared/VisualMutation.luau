@@ -79,6 +79,14 @@ VisualMutation.ValidId = validId
 local function skinsFor(childName: string?, childName2: string): Instance?
 	local mutationSkins = ReplicatedStorage:FindFirstChild("MutationSkins")
 	local mutationSkin = mutationSkins and childName and mutationSkins:FindFirstChild(childName)
+	-- Forest pets retain the exact rig and mesh names of their source pet.
+	-- Keep explicit skins first so future unique finishes always take priority.
+	if mutationSkins and childName and not mutationSkin then
+		local spec = require(script.Parent.PetConfig).Get(childName)
+		if spec and spec.SourceId then
+			mutationSkin = mutationSkins:FindFirstChild(spec.SourceId)
+		end
+	end
 	return mutationSkin and mutationSkin:FindFirstChild(childName2)
 end
 VisualMutation.SkinsFor = skinsFor

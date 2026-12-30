@@ -26,7 +26,7 @@ overwrite earlier stubs):
    (`TrackProgress`), so they cannot be forged by clients.
 7. **EventsAndWorldService** — leaderboards (60 s cycle), giant-egg fight,
    world event state attributes.
-8. **VoidRealmService** — original map interactions, boss, free eggs.
+8. **VoidRealmService** — mining, recovered logs, dragon fights and Mira’s forge.
    Hooks into `EventsAndWorldService.OnForestReady` and uses the server
    visitor list. `VoidRealmController` draws the encounter for visitors.
 9. **AdminService** — owner/admin panels (live events, realm launch,
@@ -67,7 +67,12 @@ Remotes live under `ReplicatedStorage/Remotes` and the
 RemoteEvent on startup. Clients request Sync, Strike, Pickaxe, Close, Hatch or one of the
 three fixed infusions. The server schedules the dragon and checks range,
 profile health, equipped weapons, cooldowns and balances.
-ProximityPrompts on the original landmarks handle collection.
+ProximityPrompts on the original landmarks handle collection. Mira sends
+a short-lived offer ID and the pages the player has found. Pickaxe, Close
+and hatch requests must return that ID. A successful hatch sends the awarded
+pet and cost to the client for a 3D reveal. VisualMutation resolves skins
+through the configured source rig when a forest pet lacks its own folder.
+Dragon damage, critical hits and the end-of-fight report are server computed.
 Handlers by service:
 
 | Service | RemoteFunctions | Notable RemoteEvents |

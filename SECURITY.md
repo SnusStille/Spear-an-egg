@@ -81,8 +81,11 @@ exposed keys. URLs in code are `roblox.com/asset` / asset-delivery only.
    Santa checkout and opening require server policy approval. Only
    ProcessReceipt fulfills a live purchase. Santa listings were activated after the owner
    confirmed publication of TEST 14. The Void shop requires a recent server
-   prompt and proximity to Mira. The server selects costs and tracks the last
-   rewarded half-hour in the saved profile.
+   prompt and proximity to Mira. Each offer is tied to one player and character
+   and expires after 90 seconds. The server consumes the offer before charging
+   for a hatch. A failed grant restores the cost and allows a retry if no newer
+   offer exists. Only the server selects costs, calculates damage and records
+   the last rewarded half-hour in the saved profile.
 5. **Verify asset ownership.** Animation/audio/model asset IDs in the
    place were uploaded under the previous account. Under a new owner they
    must be re-uploaded/transferred or they will fail to load. Test every

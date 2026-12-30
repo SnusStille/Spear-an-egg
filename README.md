@@ -9,9 +9,9 @@ is synced into Roblox Studio with [Rojo](https://rojo.space). The original
 binary place file (`Spear and Hatch.rbxl`) is kept in git history as the
 restorable source of truth — see [docs/RECOVERY.md](docs/RECOVERY.md).
 
-> **TEST 15** · [Full Roblox Studio place](releases/TEST-15/Spear-an-Egg-Stilledev-TEST-15.rbxl) · [Swedish test guide](releases/TEST-15/README.md) · [Previous release](releases/TEST-14/README.md)
+> **TEST 16** · [Full Roblox Studio place](releases/TEST-16/Spear-an-Egg-Stilledev-TEST-16.rbxl) · [Swedish test guide](releases/TEST-16/README.md) · [Previous release](releases/TEST-15/README.md)
 >
-> Meet Mira in the Voided Forest, mine six crystals, defeat the half-hour Void Dragon and forge mutations with pearls. The 20 shop listings were verified on sale after TEST 14 went live. The root place is a historical backup.
+> Hatch a Void pet at Mira’s forge, revisit recovered journal pages and see your contribution to each dragon hunt. The full place includes all 20 shop links. The root place is a historical backup.
 
 ## Quickstart
 

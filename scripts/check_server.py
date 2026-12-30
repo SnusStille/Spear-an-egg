@@ -108,7 +108,7 @@ print("PASS default config all IDs unlinked, checkout disabled")
     assert len(rows)==len(snapshot)==len(CATALOG)
    import json
    p+="local santaIds={}\n"
-   for key,uid in json.loads(Path("releases/TEST-15/Santa-IDs.json").read_text()).items():
+   for key,uid in json.loads(Path("releases/TEST-16/Santa-IDs.json").read_text()).items():
     assert key in ("SantaEgg1","SantaEgg3","SantaEgg10","SantaEgg50") and isinstance(uid,int)
     p+=f"config.StilleProduct_{key}={uid} santaIds.{key}={uid}\n"
    p+="local catalogSnapshot={}\n"

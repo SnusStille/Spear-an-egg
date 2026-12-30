@@ -130,3 +130,45 @@ for _, name in { "SpearHandlingController", "ThrowController" } do
 	assert(sp.Controllers[name].Source == fs.readFile("src/client/Controllers/" .. name .. ".client.luau"))
 end
 print("PASS merchant, pickaxe, egg, dragon, 84 bones, 29 meshes, 8 effects and repaired map")
+
+-- Verify the same lookup used in Pets on each real forest mesh. Restrict
+-- execution to the lookup helper, with the actual shipping instance tree.
+local lua = require("@lune/luau")
+local visual = rs.Shared.VisualMutation
+assert(visual.Source == fs.readFile("src/shared/VisualMutation.luau"))
+local lookup = visual.Source:sub(
+	assert(visual.Source:find("local function skinsFor", 1, true)),
+	assert(visual.Source:find("VisualMutation.SkinsFor =", 1, true)) - 1
+)
+local specs = {}
+local config = rs.Shared.PetConfig.Source
+for id, slot in config:gmatch('{ "([%w]+)", "[^"]+", (%d+), Color3%.fromRGB') do
+	specs[id] = { SourceId = "ShatteredReality_" .. slot }
+end
+local skin = lua.load(
+	lookup .. "\nreturn skinsFor",
+	{
+		environment = {
+			ReplicatedStorage = rs,
+			script = visual,
+			require = function(m)
+				assert(m == rs.Shared.PetConfig)
+				return {
+					Get = function(id)
+						return specs[id]
+					end,
+				}
+			end,
+		},
+	}
+)()
+for _, id in { "Duskmaw", "PrismNautilus", "CrownedRift" } do
+	local source = rs.Assets.Pets[specs[id].SourceId]
+	for _, finish in { "Golden", "Chrome", "Void", "Rainbow", "Astral" } do
+		local layer = assert(skin(id, finish))
+		assert(source:FindFirstChild(layer:GetAttribute("Part"), true))
+	end
+end
+assert(skin("Frostpeak_1", "Golden") == rs.MutationSkins.Frostpeak_1.Golden)
+assert(skin("Missing", "Void") == nil)
+print("PASS all 15 forest finishes, original skins and missing pet fallback")

@@ -93,7 +93,17 @@ function Realm.NewFight(now, participants)
 		return nil
 	end
 	local hp = 13000 + math.clamp(participants - 1, 0, 9) * 6500
-	return { hp = hp, max = hp, hits = {}, nextHit = {}, pulse = now + 7, ends = ends, start = start }
+	return {
+		hp = hp,
+		max = hp,
+		hits = {},
+		damage = {},
+		crits = {},
+		nextHit = {},
+		pulse = now + 7,
+		ends = ends,
+		start = start,
+	}
 end
 
 function Realm.Pay(research, round, hits)
@@ -114,8 +124,13 @@ function Realm.Strike(fight, player, now)
 	local damage = if critical then 400 else 200
 	fight.nextHit[player] = now + 0.85
 	fight.hits[player] = (fight.hits[player] or 0) + 1
-	fight.hp = math.max(0, fight.hp - damage)
-	return damage
+	local applied = math.min(damage, fight.hp)
+	fight.damage[player] = (fight.damage[player] or 0) + applied
+	if critical then
+		fight.crits[player] = (fight.crits[player] or 0) + 1
+	end
+	fight.hp -= applied
+	return applied, critical
 end
 
 function Realm.Pulse(fight, player, now, height)
@@ -186,7 +201,10 @@ function Realm.Hatch(player, research, random, choice)
 		research.Pearls += price
 		return
 	end
-	return Mutations.FullName(spec.Name, size, visual), spec.Id, visual
+	return Mutations.FullName(spec.Name, size, visual),
+		spec.Id,
+		visual,
+		{ size = size, income = pet.Income, price = price, stored = stored }
 end
 function Realm.PlaceMerchant(origin)
 	local kit = game:GetService("ServerStorage"):WaitForChild("VoidRelics")
@@ -223,6 +241,17 @@ function Realm.Init(crossing)
 	local fight, center
 	local shopPart, lastSlot
 	local shopping = {}
+	local session = 0
+	local journal = {}
+	local function archive(research)
+		local pages = {}
+		for i, day in days do
+			if research.Notes[day] and journal[i] then
+				table.insert(pages, { day = day, text = journal[i] })
+			end
+		end
+		return pages
+	end
 
 	local function eligible(player)
 		if
@@ -261,6 +290,7 @@ function Realm.Init(crossing)
 	end
 	local function send(player, research)
 		remote:FireClient(player, "Progress", {
+			mined = table.clone(research.Crystals),
 			crystals = count(research.Crystals),
 			notes = count(research.Notes),
 			eggs = research.Eggs,
@@ -283,7 +313,7 @@ function Realm.Init(crossing)
 			end
 			local research, root = eligible(player)
 			-- SECURITY: never accept a client-supplied shard, target or proximity.
-			if not research or (root.Position - part.Position).Magnitude > 15 then
+			if not research or (root.Position - part.Position).Magnitude > object.MaxActivationDistance + 2 then
 				return
 			end
 			if kind == "Crystal" then
@@ -318,22 +348,24 @@ function Realm.Init(crossing)
 		local old = fight
 		fight = nil
 		syncBoss()
-		if not victory then
-			visitors("Notice", "The dragon vanished. It returns on the next half hour.")
-			return
-		end
 		for player, hits in old.hits do
 			local research, root = eligible(player)
-			if research and (root.Position - center).Magnitude <= 120 then
-				local earned = Realm.Pay(research, old, hits)
-				send(player, research)
-				remote:FireClient(
-					player,
-					"Notice",
-					if earned
-						then "Void Dragon defeated! +5 Void Pearls"
-						else "Dragon defeated! Pearls already claimed this cycle."
-				)
+			if research then
+				local inRange = (root.Position - center).Magnitude <= 120
+				local earned = victory and inRange and Realm.Pay(research, old, hits)
+				if earned then
+					send(player, research)
+				end
+				remote:FireClient(player, "Result", {
+					won = victory,
+					earned = earned,
+					inRange = inRange,
+					hits = hits,
+					crits = old.crits[player] or 0,
+					damage = old.damage[player],
+					total = old.max,
+					pearls = research.Pearls,
+				})
 			end
 		end
 	end
@@ -383,6 +415,7 @@ function Realm.Init(crossing)
 			prompt(part, "Crystal", i)
 		end
 		for i, page in pages do
+			journal[i] = page.text
 			prompt(page.part, "Note", i, page.text)
 		end
 		-- The star-shaped crack under the center rock is part of the original map.
@@ -403,9 +436,11 @@ function Realm.Init(crossing)
 			if not record or not byShop(root) or not Data.Allow(player, "voidShop", 2, 3) then
 				return
 			end
-			shopping[player] = workspace:GetServerTimeNow() + 90
+			session += 1
+			shopping[player] =
+				{ id = session, expires = workspace:GetServerTimeNow() + 90, character = player.Character }
 			send(player, record)
-			remote:FireClient(player, "Shop")
+			remote:FireClient(player, "Shop", session, archive(record))
 		end)
 		tickBattle()
 		task.spawn(function()
@@ -415,7 +450,7 @@ function Realm.Init(crossing)
 			end
 		end)
 	end
-	remote.OnServerEvent:Connect(function(player, action)
+	remote.OnServerEvent:Connect(function(player, action, ticket)
 		if not Data.Allow(player, "voidAction", 5, 7) or type(action) ~= "string" then
 			return
 		end
@@ -426,23 +461,41 @@ function Realm.Init(crossing)
 		local now = workspace:GetServerTimeNow()
 		if action == "Sync" then
 			send(player, record)
-		elseif action == "Close" then
+		elseif action == "Close" and shopping[player] and shopping[player].id == ticket then
 			shopping[player] = nil
 		elseif action == "Pickaxe" or cost[action] then
-			if not byShop(root) or now > (shopping[player] or 0) or not Data.Allow(player, "voidHatch", 2, 2) then
+			-- A second tap or a delayed packet from an earlier visit must not
+			-- consume another egg. A fresh server prompt issues a new ticket.
+			local offer = shopping[player]
+			if not offer or offer.id ~= ticket or offer.character ~= player.Character then
+				return
+			end
+			if not byShop(root) or now > offer.expires then
+				shopping[player] = nil
+				return
+			end
+			if not Data.Allow(player, "voidHatch", 2, 2) then
 				return
 			end
 			if action == "Pickaxe" then
+				shopping[player] = nil
 				record.Pickaxe = true
 				send(player, record)
 				remote:FireClient(player, "Notice", "Pickaxe acquired! Hold E near six different crystal veins.")
 				return
 			end
-			local name, id, visual = Realm.Hatch(player, record, rng, action)
+			if not record.Pickaxe and record.Eggs < 1 then
+				return
+			end
+			shopping[player] = nil
+			local name, id, visual, reward = Realm.Hatch(player, record, rng, action)
 			send(player, record)
 			if name then
-				remote:FireClient(player, "Hatched", name, id, visual)
+				remote:FireClient(player, "Hatched", name, id, visual, reward)
 			else
+				if not shopping[player] then
+					shopping[player] = offer
+				end
 				remote:FireClient(player, "Notice", "Check your crystals, pearls and inventory.")
 			end
 		elseif action == "Strike" and fight and (root.Position - center).Magnitude <= 95 then
@@ -455,11 +508,11 @@ function Realm.Init(crossing)
 			if not player.Character:FindFirstChild("EquippedSpear") then
 				return
 			end
-			local damage = Realm.Strike(fight, player, now)
+			local damage, critical = Realm.Strike(fight, player, now)
 			if not damage then
 				return
 			end
-			visitors("Spear", player, root.Position, damage)
+			visitors("Spear", player, root.Position, damage, critical)
 			if fight.hp == 0 then
 				finish(true)
 			else
@@ -471,6 +524,7 @@ function Realm.Init(crossing)
 		shopping[player] = nil
 		if fight then
 			fight.hits[player], fight.nextHit[player] = nil, nil
+			fight.damage[player], fight.crits[player] = nil, nil
 		end
 	end)
 end
