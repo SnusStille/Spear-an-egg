@@ -1,8 +1,9 @@
 """Run from the root of Spear-an-egg. No connections to Roblox or actual accounts."""
 from pathlib import Path
 import shutil,subprocess,sys,tempfile
-linked_shop = '--shop' in sys.argv[1:]
-src=Path(next((a for a in sys.argv[1:] if a != '--shop'), 'src'))
+live_snapshot = '--shop-live' in sys.argv[1:]
+linked_shop = live_snapshot or '--shop' in sys.argv[1:]
+src=Path(next((a for a in sys.argv[1:] if a not in ('--shop','--shop-live')), 'src'))
 p="""
 local now = 1800000000
 local os = {time=function() return now end,clock=function() return now end}
@@ -97,11 +98,22 @@ print("PASS default config all IDs unlinked, checkout disabled")
 """
   if linked_shop:
    from stilledev_shop import CATALOG, VERIFIED_IDS, NEW_ITEMS
+   if live_snapshot:
+    import csv
+    with Path("releases/TEST-12/Shop-live.csv").open(encoding="utf-8-sig") as file:
+     rows=list(csv.DictReader(file))
+    snapshot={r["Nyckel"]:r for r in rows}
+    assert len(rows)==len(snapshot)==len(CATALOG)
    p+="local catalogSnapshot={}\n"
    for kind,key,_,price,_ in CATALOG:
     identifier=VERIFIED_IDS[key]
+    if live_snapshot:
+     row=snapshot[key]
+     assert int(row['ID'])==identifier and int(row['Grundpris i Robux'])==price
+     assert row['Status vid kontroll']=='Till salu'
+     assert row['Attribut i ReplicatedStorage']==f'Stille{kind}_{key}'
     p+=f"config.Stille{kind}_{key}={identifier}\n"
-    p+=f"catalogSnapshot.{key}={{id={identifier}, price={price}, sale={str(key not in NEW_ITEMS).lower()}}}\n"
+    p+=f"catalogSnapshot.{key}={{id={identifier}, price={price}, sale={str(live_snapshot or key not in NEW_ITEMS).lower()}}}\n"
   else:
    test=path.read_text()
    import re,itertools

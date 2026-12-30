@@ -1,0 +1,17 @@
+﻿Typ,Namn i Creator Hub,ID,Grundpris i Robux,Status vid kontroll,Nyckel,Attribut i ReplicatedStorage,Förmån,Kontrollerad UTC
+Game Pass,x2Cash,2134724932,85,Till salu,x2Cash,StillePass_x2Cash,Double income from pets placed on your plot.,2026-12-30 10:10
+Game Pass,x2Power,2134353570,129,Till salu,x2Power,StillePass_x2Power,Double your training power per hit.,2026-12-30 10:10
+Game Pass,Auto Train,2134989123,199,Till salu,AutoTrain,StillePass_AutoTrain,Enable automatic training in Settings. Requires a training machine.,2026-12-30 10:10
+Game Pass,Quick Hatch,2135048772,199,Till salu,AutoSkip,StillePass_AutoSkip,Skip hatch animations using Settings.,2026-12-30 10:10
+Developer Product,Cash1,3754840537,25,Till salu,Cash1,StilleProduct_Cash1,Adds 8% of your cash at delivery. Calculation uses a minimum base of 2500 cash.,2026-12-30 10:10
+Developer Product,Cash2,3754840882,55,Till salu,Cash2,StilleProduct_Cash2,Adds 45% of your cash at delivery. Calculation uses a minimum base of 2500 cash.,2026-12-30 10:10
+Developer Product,Cash3,3754841011,69,Till salu,Cash3,StilleProduct_Cash3,Adds 95% of your cash at delivery. Calculation uses a minimum base of 2500 cash.,2026-12-30 10:10
+Developer Product,Cash4,3754841183,169,Till salu,Cash4,StilleProduct_Cash4,Adds 300% of your cash at delivery. Calculation uses a minimum base of 2500 cash.,2026-12-30 10:10
+Developer Product,Power1,3754841398,35,Till salu,Power1,StilleProduct_Power1,"Adds 160% of your power at delivery, rounded down. Minimum base 25 power.",2026-12-30 10:10
+Developer Product,Power2,3754841553,85,Till salu,Power2,StilleProduct_Power2,"Adds 480% of your power at delivery, rounded down. Minimum base 25 power.",2026-12-30 10:10
+Developer Product,Power3,3754841657,155,Till salu,Power3,StilleProduct_Power3,"Adds 1000% of your power at delivery, rounded down. Minimum base 25 power.",2026-12-30 10:10
+Developer Product,Training Potion,3755653978,9,Till salu,TrainingPotion,StilleProduct_TrainingPotion,Double training power for 15 minutes.,2026-12-30 10:10
+Developer Product,Hexbound Executioner,3755654007,299,Till salu,Exclusive_Rift_3,StilleProduct_Exclusive_Rift_3,One guaranteed Hexbound Executioner. Earns 2.5x your best regular pet's base income. Minimum base 4/s. Mutations excluded.,2026-12-30 10:10
+Developer Product,Eclipse Leviathan,3755654030,599,Till salu,Exclusive_Rift_4,StilleProduct_Exclusive_Rift_4,One guaranteed Eclipse Leviathan. Earns 5x your best regular pet's base income. Minimum base 4/s. Mutations excluded.,2026-12-30 10:10
+Developer Product,Abyssal Sovereign,3755654049,999,Till salu,Exclusive_Rift_5,StilleProduct_Exclusive_Rift_5,One guaranteed Abyssal Sovereign. Earns 8.5x your best regular pet's base income. Minimum base 4/s. Mutations excluded.,2026-12-30 10:10
+Developer Product,The Unwritten,3755654067,1499,Till salu,Exclusive_Rift_6,StilleProduct_Exclusive_Rift_6,One guaranteed The Unwritten. Earns 13x your best regular pet's base income. Minimum base 4/s. Mutations excluded.,2026-12-30 10:10

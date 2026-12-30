@@ -1,0 +1,87 @@
+PASS default config all IDs unlinked, checkout disabled
+PASS wrong creator, wrong universe and studio gate
+PASS	meter endpoints
+PASS	10001 meter samples
+PASS	16 linked items, no legacy AutoTrain product
+PASS	catalog x2Cash
+PASS	catalog x2Power
+PASS	catalog Cash1
+PASS	catalog Cash2
+PASS	catalog Cash3
+PASS	catalog Cash4
+PASS	catalog Power1
+PASS	catalog Power2
+PASS	catalog Power3
+PASS	catalog Exclusive_Rift_3
+PASS	catalog Exclusive_Rift_4
+PASS	catalog Exclusive_Rift_5
+PASS	catalog Exclusive_Rift_6
+PASS	catalog TrainingPotion
+PASS	catalog AutoSkip
+PASS	catalog AutoTrain
+PASS	pass prompt x2Cash
+PASS	cancel x2Cash
+PASS	owned and no repurchase x2Cash
+PASS	pass prompt x2Power
+PASS	cancel x2Power
+PASS	owned and no repurchase x2Power
+PASS	product prompt Cash1
+PASS	failed write and repeat defer receipt
+PASS	one pending notice before save
+PASS	receipt saved once Cash1
+PASS	exact reward Cash1
+PASS	product prompt Cash2
+PASS	receipt saved once Cash2
+PASS	exact reward Cash2
+PASS	product prompt Cash3
+PASS	receipt saved once Cash3
+PASS	exact reward Cash3
+PASS	product prompt Cash4
+PASS	receipt saved once Cash4
+PASS	exact reward Cash4
+PASS	product prompt Power1
+PASS	receipt saved once Power1
+PASS	exact reward Power1
+PASS	product prompt Power2
+PASS	receipt saved once Power2
+PASS	exact reward Power2
+PASS	product prompt Power3
+PASS	receipt saved once Power3
+PASS	exact reward Power3
+PASS	product prompt Exclusive_Rift_3
+PASS	receipt saved once Exclusive_Rift_3
+PASS	exact reward Exclusive_Rift_3
+PASS	product prompt Exclusive_Rift_4
+PASS	receipt saved once Exclusive_Rift_4
+PASS	exact reward Exclusive_Rift_4
+PASS	product prompt Exclusive_Rift_5
+PASS	receipt saved once Exclusive_Rift_5
+PASS	exact reward Exclusive_Rift_5
+PASS	product prompt Exclusive_Rift_6
+PASS	receipt saved once Exclusive_Rift_6
+PASS	exact reward Exclusive_Rift_6
+PASS	product prompt TrainingPotion
+PASS	receipt saved once TrainingPotion
+PASS	exact reward TrainingPotion
+PASS	pass prompt AutoSkip
+PASS	cancel AutoSkip
+PASS	owned and no repurchase AutoSkip
+PASS	pass prompt AutoTrain
+PASS	cancel AutoTrain
+PASS	owned and no repurchase AutoTrain
+PASS	16 confirmations and one pending
+PASS	reload pass x2Power
+PASS	reload pass AutoSkip
+PASS	reload pass x2Cash
+PASS	reload pass AutoTrain
+PASS	replay after rejoin
+PASS	bad code is distinguishable from network failure
+PASS	code at boost cap preserves code and other rewards
+PASS	SPEAR code grants 10 minutes of luck and one spin
+PASS	code replay refused
+PASS	no index cash for Rift pet
+PASS	no index cash for rescue
+PASS	normal index claim
+PASS	index claim once
+PASS	code claim saved on rejoin
+TOTAL_FAILED	0
