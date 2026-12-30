@@ -698,6 +698,7 @@ local function fn(model)
 		fn(model)
 	end
 	table.insert(state.conns, ReplicatedStorage:GetAttributeChangedSignal("Realm2Open"):Connect(again))
+	table.insert(state.conns, game:GetService("Players").LocalPlayer:GetAttributeChangedSignal("StilleRole"):Connect(again))
 	table.insert(state.conns, workspace:GetAttributeChangedSignal("GateHeld"):Connect(again))
 	table.insert(
 		state.conns,
@@ -733,8 +734,8 @@ local function fn(model)
 				text = "REALM II"
 				text2 = "BACK IN A MOMENT"
 			elseif state2 == "open" and state.open then
-				text = "ALL 16 WORLDS UNLOCKED"
-				text2 = "WALK IN!"
+				text = if mine then "ALL 16 WORLDS UNLOCKED" else "STAFF ACCESS"
+				text2 = "ISLAND PREVIEW"
 			elseif state2 == "open" then
 				text = "UNLOCK ALL 16 TO ENTER"
 				text2 = ("%d / %d WORLDS"):format(count3, RealmGate.Total)

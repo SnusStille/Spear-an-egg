@@ -1,0 +1,33 @@
+PASS normal account cannot use staff trip
+PASS cannot return from outside
+PASS last zone alone is insufficient
+PASS local cosmetics grant no trip
+PASS all sixteen worlds
+PASS unfinished tutorial rejected
+PASS unknown route rejected
+PASS distant player rejected
+PASS first departure prepared
+PASS single pending request
+PASS token bound to player
+PASS cancel invalidates ticket
+PASS expired ticket rejected
+PASS position rechecked on commit
+PASS pause blocks pending commit
+PASS respawn invalidates ticket
+PASS enter island
+PASS replay refused
+PASS landing within solid floor
+PASS exit allowed while paused
+PASS back outside mouth
+PASS staff-only visit while paused
+PASS staff return
+PASS staff back without unlock
+PASS return does not retrigger
+PASS repeat visit uses quick journey
+PASS prompt returns player
+PASS walk through ring returns player
+PASS fall recovery
+PASS busy staff cannot interrupt training
+PASS one shared model
+PASS disconnect invalidates ticket
+TOTAL 32

@@ -1,5 +1,5 @@
 local fs, roblox, luau = require("@lune/fs"), require("@lune/roblox"), require("@lune/luau")
-local path = require("@lune/process").args[1] or "releases/TEST-11/Spear-an-Egg-Stilledev-TEST-11.rbxl"
+local path = require("@lune/process").args[1] or "releases/TEST-12/Spear-an-Egg-Stilledev-TEST-12.rbxl"
 local place = roblox.deserializePlace(fs.readFile(path))
 local rs = place:GetService("ReplicatedStorage")
 local expected = require("@lune/serde").decode("json", fs.readFile("releases/TEST-10-SHOP/Stilledev-IDs-10.json"))

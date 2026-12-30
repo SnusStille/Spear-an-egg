@@ -78,6 +78,17 @@ function HudAssets.RailRow(row: number, count: number): number
 	return HudAssets.DESIGN_H / 2 + (row - (count + 1) / 2) * HudAssets.Rail.Step
 end
 
+-- The top bar's safe area already excludes the Roblox controls. When
+-- there is no room beside the three controls, use the next row instead.
+function HudAssets.AdminLayout(width: number, height: number)
+	local fallback = height < 30
+	local diameter = if fallback then 44 else math.min(44, height - 4)
+	local left = (if fallback then 12 else 8) + diameter * 3 + 16 + (if width >= 350 then 74 else 0)
+	local below = width < left + 8 + 72 + 12
+	local y = if below then math.max(56, height) + 6 elseif fallback then 12 else height - diameter - 2
+	return below, y, if below then 44 else diameter
+end
+
 function HudAssets.Scale(x: number): number
 	return math.clamp(x / HudAssets.DESIGN_H, 0.4, 2)
 end

@@ -458,7 +458,7 @@ check("duplicate server UID cannot replace pet",not D.AddPet(plr,"Meadow_1","Nor
 services.HttpService.GenerateGUID=function() issued+=1 return "other"..issued end
 local realm=remote.RealmLaunchAdmin.OnServerInvoke
 check("pause resume",realm(admin,"pause",{on=true}).s.paused and realm(admin,"pause",{on=false}).open)
-check("realm server",realm(admin,"check").ping==realm(admin,"servers").list.new[1].ping and not realm(admin,"trip").ok)
+check("realm server",realm(admin,"check").ping==realm(admin,"servers").list.new[1].ping and not realm(plr,"trip").ok)
 local chest=remote.CommunityChest.OnServerInvoke
 check("non-member",chest(plr,"Claim").reason=="notMember" and d.Money==pre+17)
 services.GroupService.GetGroupsAsync=function() return {{Id=5}} end

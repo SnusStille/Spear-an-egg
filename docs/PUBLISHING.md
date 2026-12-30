@@ -21,7 +21,7 @@ Use the full test export or sync Rojo into a backed-up copy of the current place
 - [ ] Confirm Stille6912 owns the experience as an individual. Community membership is separate.
 - [ ] Optionally add trusted admins to `ADMIN_USER_IDS` in
       `src/server/Modules/OwnerAuth.luau` (numeric UserIds only).
-- [ ] Verify in a private Roblox server that the owner panel appears for Stille only. A test alt
+- [ ] Verify in a private Roblox server that the admin panel appears only for authorized staff. A test alt
       account sees no admin UI and admin remotes return denied.
 
 ## 3. Monetisation
@@ -29,19 +29,20 @@ Use the full test export or sync Rojo into a backed-up copy of the current place
 - In Creator Dashboard select the correct experience under Stille6912.
   Use Monetization → Passes for one-time perks and Developer Products
   for repeatable purchases. Roblox handles payouts to the creator.
-- Use the offline [TEST 05 helper](Stilledev-TEST-05.html) to generate a Studio
-  Command Bar command for ReplicatedStorage attributes. The local place ships
-  with all 61 historical mappings cleared. See [the Swedish setup guide](TEST-05.md).
-- Supported passes are x2Cash and x2Power. Supported Developer Products are
-  Cash1–Cash4 and Power1–Power3. Studio simulates these with a confirmation dialog.
-  In a Roblox server the checkout flag, individual creator and universe must match.
-  A product must be listed in this universe. Verify pass IDs under this exact experience.
+- Use the [full TEST 12 export](../releases/TEST-12/README.md). Its ReplicatedStorage
+  attributes hold all [16 IDs](../releases/TEST-12/Shop.csv). A plain Rojo
+  build lacks those attributes and the complete map.
+- Passes are x2Cash, x2Power, Auto Train and Quick Hatch. Developer products are
+  Cash1–Cash4, Power1–Power3, Training Potion and four guaranteed Rift pets.
+  Studio simulates these with a confirmation dialog. In a Roblox server the
+  checkout flag, individual creator and universe must match. A product must be
+  listed in this universe. Verify pass IDs under this exact experience.
 - Confirm pricing, receipts, rejoin and cancellation under controlled access
   before launch. Keep other products and external sales disabled. To pause
   prompting, set StilleCheckout to false. Retain all sold product IDs, including
   during maintenance, so pending receipts can be fulfilled.
-- Events, rewards and the admin history are local to the current server. Realm II
-  launch and travel remain unavailable. Studio trusts editors for the admin panel,
+- Events, rewards and the admin history are local to the current server. The Realm II
+  preview runs in the same place. Studio trusts editors for the admin panel,
   while the gold badge checks the configured owner UserId.
 - Run `lune run scripts/check_shop.luau` and `lune run scripts/check_spawn.luau`
   for offline checks. In Studio confirm the four spawn avatars, original poses,
@@ -72,10 +73,9 @@ may fail to load (animations especially).
       `SpearAnEgg_sessions` automatically. Join with owner + alt,
       leave, rejoin, verify persistence; watch Output for
       `[DataService]` warnings (docs/DATABASE.md).
-- [ ] Teleport: DimensionCrossing is **not implemented** server-side and
-      its config references former places (10775920583 / 10792220563).
-      Leave doorway features disabled until tickets are properly
-      implemented and place IDs replaced with verified Stilledev ones.
+- [ ] Verify Admin → Realm II → Try the trip and Return to Lobby, then test
+      walking in after completing the tutorial and all 16 worlds. Pause entry
+      with a visitor on the island. Their return should still work.
 - [ ] Marketplace: pass/product prompts from the client UI must resolve
       to the recreated IDs (step 3) — test prompts, don't just test
       grants.

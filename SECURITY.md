@@ -46,7 +46,7 @@ exposed keys. URLs in code are `roblox.com/asset` / asset-delivery only.
 | 11 | `TrainingBubble buyPaid` granted the paid ×50 multiplier for free | Requires a `TrainBubbleCredit` stocked only by `ProcessReceipt` after a real purchase. |
 | 12 | Giant-egg damage: no membership check, no rate limit, client-chosen kind (`"perfect"` = fixed max damage) | Membership required, 5 hits/s cap per player, kind whitelisted to the legit client set (`hit/rush/f/r/a/s`). |
 | 13 | Achievement titles equippable without earning them | Equip requires the achievement's server state to be `claimed`. |
-| 14 | DimensionCrossing `Request` issued hardcoded `studio-ticket` to any caller | Denied by default (admins get `unavailable` — the feature isn't implemented server-side yet). |
+| 14 | DimensionCrossing `Request` issued hardcoded `studio-ticket` to any caller | Single-use tickets expire in 45 seconds. Both request and commit validate the player, character, gate, distance and progression. Staff testing requires server authority. |
 | 15 | Feedback spam surface: unbounded in-memory list | Only configured categories accepted. Roblox broadcast filtering fails closed. Per-server cooldown and daily quota. Only admins can read or moderate the last 200 filtered entries. |
 | 16 | Weak admin fallbacks (`UserId == game.CreatorId`) in stub handlers | All admin checks delegate to `OwnerAuth.IsAdmin`. |
 | 17 | No autosave — server crash rolled everyone back to join-time state | Autosave every 180 s (+ save retries, session heartbeat/release). |
@@ -71,11 +71,11 @@ exposed keys. URLs in code are `roblox.com/asset` / asset-delivery only.
 3. ~~**Set `OWNER_USER_ID`**~~ — **done** (2026-12-28): set to Stille's
    verified UserId in `src/shared/OwnerConfig.luau`. The CreatorId
    fallback remains as a safety net when the place is user-owned.
-4. **DimensionCrossing server side is not implemented** (ticket issue +
-   Commit/teleport). Client exists; Request now denies by default. Decide:
-   implement properly (signed, expiring, server-issued tickets) or remove
-   the client. Its config also references the former public places
-   `10775920583` / `10792220563` — replace before any use.
+4. **DimensionCrossing** uses the local island only. Server-side `OwnerAuth`
+   gates the direct staff trip. A visit grants no currency, world unlocks or
+   saved progression. Returns ignore the entry pause and use the server's
+   lobby portal transform. Historical destination IDs in the archived config
+   are never consulted. Any future cross-place travel needs a separate review.
 5. **Verify asset ownership.** Animation/audio/model asset IDs in the
    place were uploaded under the previous account. Under a new owner they
    must be re-uploaded/transferred or they will fail to load. Test every

@@ -375,6 +375,10 @@ function AdminService.Init(adminRewards)
 			if not isAdmin(player) then
 				return { ok = false, reason = "Not authorized" }
 			end
+			if action == "trip" then
+				if not EventsAndWorldService.AdminTrip then return { ok = false, reason = "Preview unavailable" } end
+				return EventsAndWorldService.AdminTrip(player)
+			end
 			if action == "pause" and type(arg) == "table" and type(arg.on) == "boolean" then
 				ReplicatedStorage:SetAttribute("Realm2State", if arg.on then "paused" else "open")
 				ReplicatedStorage:SetAttribute("Realm2Open", not arg.on)
@@ -384,7 +388,7 @@ function AdminService.Init(adminRewards)
 			elseif action == "check" then
 				AdminService.Ping = HttpService:GenerateGUID(false)
 			elseif action ~= "status" and action ~= "servers" and action ~= "state" then
-				return { ok = false, reason = "Realm II destination is not configured" }
+				return { ok = false, reason = "Unsupported portal action" }
 			end
 			local state = ReplicatedStorage:GetAttribute("Realm2State")
 			local open = ReplicatedStorage:GetAttribute("Realm2Open") == true

@@ -87,6 +87,7 @@ local function setupPlayer(player)
 		ThrowService.EquipSpear(player, player:GetAttribute("EquippedSpearId"))
 	end)
 	player.CharacterRemoving:Connect(function()
+		if EventsAndWorldService.ClearCrossing then EventsAndWorldService.ClearCrossing(player) end
 		if not DataService.Get(player) then return end
 		ThrowService.Settle(player)
 		PlotService.ClearCarriedPet(player)

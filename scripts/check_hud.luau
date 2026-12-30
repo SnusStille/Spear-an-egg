@@ -13,6 +13,23 @@ assert(not source:find("spearsTile") and not source:find('tile(instance3, 1, "Sp
 assert(source:find('RailRow(row, if rail == instance3 then 2 else 3)', 1, true))
 assert(source:find('circle("Admin", 4)', 1, true))
 assert(source:find('toggleShop("RobuxShopController", "RobuxShopApi")', 1, true))
+assert(source:find('"ShopBasket", "Shop", options4', 1, true))
+assert(not source:find('result3.holder:SetAttribute("AlwaysWiggle"', 1, true))
+assert(source:find('staff.frame.Parent = if below then safeHUD else gui', 1, true))
+assert(source:find('staff.frame.Position = UDim2.new(1, -12, 0, y)', 1, true))
+for _, width in {120, 160, 200, 239, 248, 260, 320, 349, 350, 390, 768, 1150, 1920} do
+	for _, height in {0, 28, 36, 46, 58, 64} do
+		local below, y, size = hud.AdminLayout(width, height)
+		local diameter = if height < 30 then 44 else math.min(44, height - 4)
+		local right = (if height < 30 then 12 else 8) + 3 * diameter + 16 + (if width >= 350 then 74 else 0)
+		if below then
+			assert(y >= math.max(56, height) + 6 and size == 44)
+		else
+			assert(width - 84 >= right + 8 and size == diameter and y + size <= math.max(height, 56))
+		end
+	end
+end
+print("PASS matching Shop style and 78 top-right layouts")
 for _, h in { 320, 360, 390, 430, 480, 540, 720, 826, 1080, 1440, 2160 } do
 	for _, touch in { true, false } do
 		local s = hud.RailScale(h, touch)

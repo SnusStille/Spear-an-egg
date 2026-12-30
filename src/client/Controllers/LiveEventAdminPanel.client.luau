@@ -697,7 +697,7 @@ local names = {
 	{ "Home", "🏠", { "Home" }, textColor5 },
 	{ "Events", "✨", { "Events", "Giant Egg", "Blizzard", "Raid", "Awakening", "Egg Hunt", "Disco", "Dance" }, result5 },
 	{ "Announce", "📢", { "Announce" }, color3 },
-	{ "Realm II", "🔮", { "Realm II", "Realm players" }, fromRGB(150, 70, 230) }, { "Give", "🎁", { "Boosts", "Rewards" }, textColor3 },
+	{ "Realm II", "🔮", if result2 and ReplicatedStorage.Shared:FindFirstChild("Realm2Catalog") then { "Realm II", "Realm players" } else { "Realm II" }, fromRGB(150, 70, 230) }, { "Give", "🎁", { "Boosts", "Rewards" }, textColor3 },
 	{ "People", "👥", { "Players", "Moderation", "Security" }, backgroundColor5 },
 	{ "Inbox", "✉", { "Inbox" }, textColor5 },
 }
@@ -1969,433 +1969,71 @@ do
 	end
 
 	do
-		local frame9 = page("Realm II")
-		list(frame9, 10)
-		do
-			local realmLaunchAdmin = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("RealmLaunchAdmin", 20)
-			local frame10 = card(frame9, UDim2.new(1, 0, 0, 88))
-			local textLabel7 = text(frame10, "...", 30, color2, {
-				Font = FredokaOne,
-				Position = UDim2.fromOffset(16, 10),
-				Size = UDim2.new(1, -32, 0, 34),
-			})
-			local textLabel8 = text(frame10, "", 16, result3, {
-				Position = UDim2.fromOffset(16, 50),
-				Size = UDim2.new(1, -32, 0, 24),
-			})
-			local frame11 = box(frame9, 78)
-			list(frame11, 10, true)
-			local function tile(text2)
-				local frame = card(frame11, UDim2.new(1 / 3, -7, 1, 0))
-				text(frame, text2, 14, result3, {
-					FontFace = font,
-					Position = UDim2.fromOffset(14, 9),
-					Size = UDim2.new(1, -24, 0, 18),
-				})
-				return text(frame, "--", 23, color2, {
-					FontFace = font,
-					Position = UDim2.fromOffset(14, 34),
-					Size = UDim2.new(1, -24, 0, 28),
-					TextTruncate = Enum.TextTruncate.AtEnd,
-				})
+		local screen = page("Realm II")
+		list(screen, 12)
+		local remote = ReplicatedStorage.Remotes:WaitForChild("RealmLaunchAdmin", 20)
+		local info = card(screen, UDim2.new(1, 0, 0, 106))
+		local status = text(info, "REALM II  •  ISLAND PREVIEW", 24, color2, {
+			Font = FredokaOne, Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -32, 0, 30),
+		})
+		text(info, "Visit the island in this server. Use the ring or Return to Lobby to get back.", 16, result3, {
+			TextWrapped = true, Position = UDim2.fromOffset(16, 43), Size = UDim2.new(1, -32, 0, 54),
+		})
+		local busy = false
+		local function ask(action, arg)
+			if busy then return end
+			busy = true
+			local ok, response = pcall(function() return remote:InvokeServer(action, arg) end)
+			busy = false
+			if not ok or type(response) ~= "table" or not response.ok then
+				textLabel3.Text = if type(response) == "table" then tostring(response.reason) else "Portal unavailable"
+				textLabel3.TextColor3 = textColor4
+				return
 			end
-			local guiObject = tile("SERVERS READY")
-			local guiObject2 = tile("STILL ON THE OLD VERSION")
-			local guiObject3 = tile("REALM II PLACE")
-			local frame12 = box(frame9, 50)
-			list(frame12, 10, true)
-			local guiObject4, guiObject5
-			local s, list5
-			local ping
-			local function ask(a, b)
-				if not realmLaunchAdmin then
-					return { ok = false, reason = "This server has no launch system" }
-				end
-				local success, result = pcall(function() return realmLaunchAdmin:InvokeServer(a, b) end)
-				if not success or type(result) ~= "table" then
-					result = { ok = false, reason = "No answer from the server" }
-				end
-				if result.s then s = result.s end
-				return result
-			end
-			do
-				local function counts()
-					local count = 0
-					local count2 = 0
-					local count3 = 0
-					local count4 = 0
-					local sum = 0
-					for _, v in ipairs(list5 and list5.new or {}) do
-						if v.realm == 1 then
-							count += 1
-							sum += tonumber(v.players) or 0
-							if v.open then count2 += 1 end
-							if ping and v.ping == ping then
-								count3 += 1
-								if v.via == "message" or v.via == "own" then count4 += 1 end
-							end
-						end
-					end
-					return count, count2, count3, count4, sum
-				end
-				local function draw()
-					if not s then return end
-					local count, count2, _, _, sum = counts()
-					local seconds = (s.countdown or 0) - (s.now or 0)
-					local _state = s.state
-					if (s.place or 0) == 0 then
-						textLabel7.Text, textLabel7.TextColor3 = "REALM II NOT CONNECTED", result4
-						textLabel8.Text = "Local gate • " .. tostring(s.state) .. "  |  Travel needs a destination place."
-					elseif s.paused then
-						textLabel7.Text, textLabel7.TextColor3, textLabel8.Text = "PAUSED", result4, "Nobody new can enter. Players inside keep playing."
-					elseif s.released then
-						textLabel7.Text, textLabel7.TextColor3, textLabel8.Text = "REALM II IS OPEN", textColor3, ("Open in %d of %d servers"):format(count2, count)
-					elseif seconds > 0 then
-						textLabel7.Text, textLabel7.TextColor3, textLabel8.Text = "LOCKED", color2, "Countdown ends in " .. mmss(seconds) .. ". Only your button opens it."
-					else
-						textLabel7.Text, textLabel7.TextColor3, textLabel8.Text = "WAITING FOR YOU", result5, "The countdown is at zero. Press LAUNCH when you are ready."
-					end
-					if s.err then textLabel8.Text = "Global save: " .. s.err end
-					local text2 = if list5 then ("%d   (%d players)"):format(count, sum) else "counting..."
-					local textColor = if count > 0 then textColor3 else result3
-					guiObject.Text = text2
-					guiObject.TextColor3 = textColor
-					local text3
-					if list5 then
-						text3 = if list5.old > 0 then ("%d   RESTART THEM"):format(list5.old) else "0"
-					else
-						text3 = "--"
-					end
-					local textColor6 = if list5 and list5.old > 0 then textColor4 else textColor3
-					guiObject2.Text = text3
-					guiObject2.TextColor3 = textColor6
-					local text4 = (s.place or 0) > 0 and "CONNECTED" or "NOT SET YET"
-					local textColor7 = if (s.place or 0) > 0 then textColor3 else textColor4
-					guiObject3.Text = text4
-					guiObject3.TextColor3 = textColor7
-					local label = guiObject4:FindFirstChild("Label")
-					if label then
-						label.Text = s.released and "REALM II IS LAUNCHED" or "LAUNCH REALM II, GLOBAL"
-					end
-					guiObject4.BackgroundColor3 = if s.released then backgroundColor4 else fromRGB(150, 60, 255)
-					guiObject5.Text = s.paused and "OPEN IT AGAIN" or "PAUSE REALM II"
-					if s.studio then
-						textLabel8.Text ..= "  [Studio: " .. tostring(s.store) .. "]"
-					end
-				end
-				button(frame12, "CHECK SERVERS", backgroundColor5, UDim2.new(1 / 3, -7, 1, 0), function()
-					textLabel3.Text = "Checking this server..."
-					textLabel3.TextColor3 = result4 or result3
-
-					local result = ask("check")
-					if not result.ok then
-						textLabel3.Text = "✗ " .. tostring(result.reason)
-						textLabel3.TextColor3 = textColor4 or result3
-
-						return
-					end
-					ping = result.ping
-					local startTime = os.clock()
-					while os.clock() - startTime < 45 and ping == result.ping do
-						local result12 = ask("servers")
-						if result12.ok then list5 = result12.list end
-						draw()
-						local count, _, count2, count3 = counts()
-						local text2 = ("%d of %d servers answered (%d at once by message)"):format(
-							count2,
-							count,
-							count3
-						)
-							.. (if list5 and list5.old > 0 then ("   %d old servers cannot answer"):format(list5.old) else "")
-						local textColor = if count > 0 and count2 == count then textColor3 else result4
-						textLabel3.Text = text2
-						textLabel3.TextColor3 = textColor or result3
-
-						if count > 0 and count2 == count and os.clock() - startTime > 4 then
-							return
-						end
-						task.wait(1.6)
-					end
-				end)
-				button(frame12, "TRY THE TRIP (ONLY ME)", backgroundColor4, UDim2.new(1 / 3, -7, 1, 0), function()
-					textLabel5.Text = "Go to Realm II now?"
-					textLabel6.Text = "Only you travel. It is the real trip, so you can check it before anybody else can enter."
-					textButton4.Text = "Take me there"
-					textButton4.BackgroundColor3 = backgroundColor5
-					v2 = function()
-						textLabel3.Text = "Travelling..."
-						textLabel3.TextColor3 = result4 or result3
-
-						local result = ask("trip")
-						if not result.ok then
-							textLabel3.Text = "✗ " .. tostring(result.reason)
-							textLabel3.TextColor3 = textColor4 or result3
-						end
-					end
-
-					textButton3.Visible = true
-				end)
-				guiObject5 = button(frame12, "PAUSE REALM II", result4, UDim2.new(1 / 3, -6, 1, 0), function()
-					local on = not (s and s.paused)
-					local text2 = on and "Pause Realm II?" or "Open Realm II again?"
-					local text3 = on and "Nobody new can enter. Players who are inside keep playing."
-						or "Players with all 16 worlds can enter again."
-					local text4 = on and "Pause it" or "Open it"
-					local backgroundColor = if on then result4 else textColor3
-					textLabel5.Text = text2
-					textLabel6.Text = text3
-					textButton4.Text = text4
-					textButton4.BackgroundColor3 = backgroundColor
-					v2 = function()
-						local result = ask("pause", { on = on })
-						local text5
-						if result.ok then
-							text5 = on and "✓ Paused in this server" or "✓ Open again in this server"
-						else
-							text5 = "✗ " .. tostring(result.reason)
-						end
-						local textColor = if result.ok then textColor3 else textColor4
-						textLabel3.Text = text5
-						textLabel3.TextColor3 = textColor or result3
-
-						draw()
-					end
-
-					textButton3.Visible = true
-				end, true)
-				do
-					local frame13 = box(frame9, 50)
-					list(frame13, 10, true)
-					local function mine(what, text2)
-						return function()
-							local result = ask("preview", { what = what })
-							if not result.ok then
-								textLabel3.Text = "✗ " .. tostring(result.reason)
-								textLabel3.TextColor3 = textColor4 or result3
-
-								return
-							end
-
-							textLabel3.Text = text2
-							textLabel3.TextColor3 = textColor3 or result3
-
-							task.wait(0.35)
-							frame.Visible = false
-						end
-					end
-					button(
-						frame13,
-						"TEASER (ONLY ME)",
-						backgroundColor4,
-						UDim2.new(1 / 3, -7, 1, 0),
-						mine("teaser", "Only you see this")
-					)
-					button(
-						frame13,
-						"WATCH THE LAUNCH (ONLY ME)",
-						backgroundColor4,
-						UDim2.new(1 / 3, -7, 1, 0),
-						mine("show", "Only you see this. Nothing opens")
-					)
-					button(frame13, "TEASER FOR EVERYONE", fromRGB(150, 60, 255), UDim2.new(1 / 3, -6, 1, 0), function()
-						local backgroundColor = fromRGB(150, 60, 255)
-						textLabel5.Text = "Play the teaser for everyone?"
-						textLabel6.Text = "Every server shows the short scene at the gate (6 seconds) at the same time. Nothing opens."
-						textButton4.Text = "Play the teaser"
-						textButton4.BackgroundColor3 = backgroundColor
-						v2 = function()
-							textLabel3.Text = "Sending the teaser to every server..."
-							textLabel3.TextColor3 = result4 or result3
-
-							local result = ask("teaser")
-							local text2 = result.ok and "✓ The teaser plays in this server in a few seconds"
-								or "✗ " .. tostring(result.reason)
-							local textColor = if result.ok then textColor3 else textColor4
-							textLabel3.Text = text2
-							textLabel3.TextColor3 = textColor or result3
-
-							if result.ok then
-								task.wait(1.2)
-								frame.Visible = false
-							end
-						end
-
-						textButton3.Visible = true
-					end)
-				end
-				guiObject4 = button(
-					frame9,
-					"LAUNCH REALM II, GLOBAL",
-					fromRGB(150, 60, 255),
-					UDim2.new(1, 0, 0, 82),
-					function()
-						if s and s.released then
-							textLabel3.Text = "Realm II is already open"
-							textLabel3.TextColor3 = textColor3 or result3
-
-							return
-						end
-
-						textLabel3.Text = "Checking everything..."
-						textLabel3.TextColor3 = result4 or result3
-
-						local result = ask("arm")
-						if not result.ok then
-							textLabel3.Text = "✗ " .. tostring(result.reason)
-							textLabel3.TextColor3 = textColor4 or result3
-
-							return
-						end
-						local result12 = ask("servers")
-						if result12.ok then list5 = result12.list end
-						local count, _, _, _, sum = counts()
-						local text2 = ("%d servers, %d players. It starts everywhere at the same second and cannot be undone."):format(
-							count,
-							sum
-						)
-							.. (if list5 and list5.old > 0 then (" %d servers still run the old version and will miss it!"):format(list5.old) else "")
-						local backgroundColor = fromRGB(150, 60, 255)
-						textLabel5.Text = "Open Realm II for everyone?"
-						textLabel6.Text = text2
-						textButton4.Text = "OPEN REALM II"
-						textButton4.BackgroundColor3 = backgroundColor
-						v2 = function()
-							textLabel3.Text = "Launching..."
-							textLabel3.TextColor3 = result4 or result3
-
-							local result13 = ask("launch", { token = result.token })
-							draw()
-							if not result13.ok then
-								textLabel3.Text = "✗ " .. tostring(result13.reason)
-								textLabel3.TextColor3 = textColor4 or result3
-
-								return
-							end
-
-							textLabel3.Text = "✓ LAUNCHED. It starts in a few seconds!"
-							textLabel3.TextColor3 = textColor3 or result3
-
-							task.spawn(function()
-								task.wait(2.2)
-								frame.Visible = false
-								for _ = 1, 24 do
-									local result = ask("servers")
-									if result.ok then
-										list5 = result.list
-										draw()
-										local count, count2 = counts()
-										local text3 = ("✓ Open in %d of %d servers"):format(count2, count)
-										local textColor = if count2 == count then textColor3 else result4
-										textLabel3.Text = text3
-										textLabel3.TextColor3 = textColor or result3
-
-										if count2 == count and count > 0 then
-											break
-										end
-									end
-									task.wait(2)
-								end
-							end)
-						end
-
-						textButton3.Visible = true
-
-						textButton4.Interactable, textButton4.BackgroundTransparency = false, 0.6
-						task.delay(
-							2,
-							function()
-								textButton4.Interactable, textButton4.BackgroundTransparency = true, 0
-							end
-						)
-					end
-				)
-				do
-					local uiGradient = guiObject4:FindFirstChildOfClass("UIGradient")
-					if uiGradient then uiGradient:Destroy() end
-				end
-				guiObject4.Text = ""
-				do
-					local frame13 = new("Frame", {
-						Name = "Face",
-						BackgroundColor3 = color2,
-						BorderSizePixel = 0,
-						Size = UDim2.fromScale(1, 1),
-						ZIndex = 1,
-					}, guiObject4)
-					corner(frame13, 11)
-					new("UIGradient", {
-						Name = "Hot",
-						Color = ColorSequence.new({
-							ColorSequenceKeypoint.new(0, fromRGB(124, 40, 236)),
-							ColorSequenceKeypoint.new(0.55, fromRGB(206, 60, 236)),
-							ColorSequenceKeypoint.new(1, fromRGB(255, 150, 60)),
-						}),
-					}, frame13)
-				end
-
-				do
-					local textLabel9 = new("TextLabel", {
-						Name = "Label",
-						BackgroundTransparency = 1,
-						Size = UDim2.fromScale(1, 1),
-						Text = "LAUNCH REALM II, GLOBAL",
-						Font = FredokaOne,
-						TextSize = 32,
-						TextColor3 = color2,
-						ZIndex = 2,
-					}, guiObject4)
-					new("UIStroke", { Color = fromRGB(24, 12, 40), Thickness = 3 }, textLabel9)
-				end
-				do
-					local textButton5 = button(
-						frame9,
-						"TEST GAME: LOCK IT AGAIN",
-						result4,
-						UDim2.new(1, 0, 0, 40),
-						function()
-							local result = ask("relock")
-							draw()
-							local text2 = result.ok and "✓ Locked again. You can test the launch once more"
-								or "✗ " .. tostring(result.reason)
-							local textColor = if result.ok then textColor3 else textColor4
-							textLabel3.Text = text2
-							textLabel3.TextColor3 = textColor or result3
-						end,
-						true
-					)
-					textButton5.Visible = false
-					text(
-						frame9,
-						"Players stay where they are. Only players with all 16 worlds can walk in.",
-						15,
-						result3,
-						{
-							LayoutOrder = ord(),
-							Size = UDim2.new(1, 0, 0, 20),
-							TextXAlignment = Enum.TextXAlignment.Center,
-						}
-					)
-					local count2 = 0
-					functions["Realm II"] = function()
-						count2 += 1
-						local thisCount = count2
-						local count = 0
-						while thisCount == count2 and frame.Visible and currentKind == "Realm II" do
-							if count % 4 == 0 then
-								local result = ask("servers")
-								if result.ok then list5 = result.list end
-							else
-								ask("status")
-							end
-							count += 1
-							draw()
-							textButton5.Visible = s ~= nil and s.test == true and s.released == true
-							task.wait(1)
-						end
-					end
-				end
-			end
+			textLabel3.TextColor3 = textColor3
+			return response
 		end
+		local trip = button(screen, "TRY THE TRIP (ONLY ME)", fromRGB(128, 69, 225), UDim2.new(1, 0, 0, 60), function()
+			if ask("trip") then
+				frame.Visible = false
+				textLabel3.Text = ""
+			end
+		end)
+		trip.TextSize = 20
+		local actions = box(screen, 48)
+		list(actions, 12, true)
+		local function paused()
+			return ReplicatedStorage:GetAttribute("Realm2Open") ~= true
+		end
+		local pause = button(actions, "PAUSE ENTRY", result4, UDim2.new(0.5, -6, 1, 0), function()
+			local stop = not paused()
+			textLabel5.Text = if stop then "Pause this portal?" else "Reopen this portal?"
+			textLabel6.Text = "Only this server changes. Visitors can always return to the lobby."
+			textButton4.Text = if stop then "Pause entry" else "Reopen"
+			textButton4.BackgroundColor3 = if stop then result4 else textColor3
+			v2 = function()
+				if ask("pause", { on = stop }) then
+					textLabel3.Text = if stop then "Entry paused" else "Entry reopened"
+				end
+			end
+			textButton3.Visible = true
+		end, true)
+		button(actions, "CHECK THIS SERVER", backgroundColor5, UDim2.new(0.5, -6, 1, 0), function()
+			local response = ask("check")
+			if response then textLabel3.Text = if response.open then "Portal open" else "Portal paused" end
+		end)
+		text(screen, "Players need all 16 worlds and a completed tutorial. Staff can test here without changing their progress.", 16, result3, {
+			TextWrapped = true, LayoutOrder = ord(), Size = UDim2.new(1, 0, 0, 68),
+		})
+		local function draw()
+			status.Text = if paused() then "REALM II  •  ENTRY PAUSED" else "REALM II  •  ISLAND PREVIEW"
+			pause.Text = if paused() then "REOPEN ENTRY" else "PAUSE ENTRY"
+			trip.Text = if LocalPlayer:GetAttribute("RealmPreview") then "RETURN TO LOBBY" else "TRY THE TRIP (ONLY ME)"
+		end
+		ReplicatedStorage:GetAttributeChangedSignal("Realm2Open"):Connect(draw)
+		LocalPlayer:GetAttributeChangedSignal("RealmPreview"):Connect(draw)
+		functions["Realm II"] = draw
+		draw()
 	end
 	do
 		local frame9 = page("Events")
@@ -6745,7 +6383,7 @@ do
 		if framesByName["Realm II"] then
 			table.insert(list6, {
 				"🔮",
-				"Realm II: LAUNCH, check servers, pause, teaser",
+				"Realm II • Visit island, return, check or pause entry",
 				"realm 2 ii corruption launch portal lock seal world trainer essence",
 				function() fn("Realm II") end,
 			})

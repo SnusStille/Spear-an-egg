@@ -1037,6 +1037,7 @@ local function eggButton(p, yOffset: number)
 end
 
 local function topbarSettings()
+	local safeHUD = instance
 	local GuiService = game:GetService("GuiService")
 	local gui = new("ScreenGui", {
 		Name = "SettingsTopbar", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 10,
@@ -1173,6 +1174,8 @@ local function topbarSettings()
 	-- Only staff see this shortcut. Authorization stays in OwnerAuth on the server.
 	local staff = circle("Admin", 4)
 	staff.frame.Visible = false
+	staff.frame.Parent = gui
+	staff.frame.AnchorPoint = Vector2.new(1, 0)
 	staff.button.Text = "Admin"
 	staff.button.TextColor3 = Color3.fromRGB(232, 238, 255)
 	staff.button.Font = HudStyle.FONT
@@ -1326,8 +1329,11 @@ local function topbarSettings()
 	end)
 	local function place()
 		local height = GuiService.TopbarInset.Height
-		local diameter = if height < 30 then 44 else math.min(44, height - 4)
-		staff.frame.Size = UDim2.fromOffset(72, diameter)
+		local below, y, staffHeight = HudAssets.AdminLayout(gui.AbsoluteSize.X, height)
+		staff.frame.Parent = if below then safeHUD else gui
+		staff.frame.Position = UDim2.new(1, -12, 0, y)
+		staff.frame.Size = UDim2.fromOffset(72, staffHeight)
+		staff.button.BackgroundTransparency = fn()
 		if height < 30 then
 			gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 			guiObject.AnchorPoint = Vector2.new(0, 0)
@@ -1409,13 +1415,6 @@ local function topbarSettings()
 end
 
 local options4 = { bg = Color3.fromRGB(8, 12, 18), bgT = 0.5, ring = Color3.new(1, 1, 1), ringT = 0.58 }
-local options5 = {
-	bg = Color3.fromRGB(255, 196, 54),
-	bg2 = Color3.fromRGB(244, 136, 22),
-	bgT = 0,
-	ring = Color3.fromRGB(255, 236, 160),
-	ringT = 0.1,
-}
 local function attentionWiggle(holder, instance, icon, value: number?)
 	local rotation = icon.Rotation
 	local TweenService = game:GetService("TweenService")
@@ -1657,7 +1656,7 @@ if hasShopCart then
 	local function tile(rail, row, name, icon, caption, style, delayTime)
 		return refTile(rail, HudAssets.Rail.Width / 2, HudAssets.RailRow(row, if rail == instance3 then 2 else 3), HudAssets.Rail.Tile, name, icon, caption, style, delayTime)
 	end
-	result3 = tile(instance2, 1, "Shop", "ShopBasket", "Shop", options5, 3)
+	result3 = tile(instance2, 1, "Shop", "ShopBasket", "Shop", options4, 3)
 	result2 = tile(instance2, 2, "Index", "IndexBook", "Index", options4, 8)
 	local refTile2 = tile(instance2, 3, "Quests", "Quests", "Quests", options4, 9)
 	v = refTile2
@@ -1699,8 +1698,6 @@ if hasShopCart then
 			task.spawn(function() questsApi:Invoke("Toggle") end)
 		end
 	end)
-
-	result3.holder:SetAttribute("AlwaysWiggle", true)
 
 	result4 = tile(instance3, 1, "Animals", "Paw", "Pets", options4, 6)
 	local refTile4 = tile(instance3, 2, "Trophy", "Trophy", "Titles", options4, 11)
@@ -1753,7 +1750,7 @@ else
 		"Index"
 	)
 	result3 = button(
-		instance2, 62, 454, "Shop", Images.ShopButton, "Shop", HudStyle.Ramps.Gold, Color3.fromRGB(255, 196, 52),
+		instance2, 62, 454, "Shop", Images.ShopButton, "Shop", HudStyle.Ramps.White, Color3.fromRGB(70, 160, 255),
 		"Shop"
 	)
 	result4 = button(

@@ -223,6 +223,203 @@ local function alive(player, member)
 		and (root.Position - GiantEggConfig.Center).Magnitude <= GiantEggConfig.MaxDistance
 end
 
+-- Only one place is owned by this experience. Reuse its Shattered Reality
+-- island for an in-server visit. No place IDs, TeleportData or profile writes.
+local function initCrossing(crossing)
+	local remotes = crossing:FindFirstChild("Remotes")
+	if not remotes or not remotes:FindFirstChild("Request") or not remotes:FindFirstChild("Commit")
+		or not remotes:FindFirstChild("Cancel") then return end
+	local http = game:GetService("HttpService")
+	local requests, visiting = {}, {}
+	local island, floor, exit
+	local function portal()
+		local map = Workspace:FindFirstChild("Map")
+		local lobby = map and map:FindFirstChild("Lobby")
+		return lobby and lobby:FindFirstChild("CorruptionPortal")
+	end
+
+	local function prepareIsland()
+		if island and island.Parent then return true end
+		local assets = ReplicatedStorage:FindFirstChild("Assets")
+		local worlds = assets and assets:FindFirstChild("WorldDioramas")
+		local original = worlds and worlds:FindFirstChild("ShatteredReality")
+		if not original or not original:FindFirstChild("IslandTop") or not original:FindFirstChild("PortalCore") then
+			return false
+		end
+		local model = original:Clone()
+		model.Name = "StilledevRealmPreview"
+		model:ScaleTo(model:GetScale() * 2.4)
+		model:PivotTo(CFrame.new(1800, 480, 1800))
+		model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+		local top = model.IslandTop
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.Anchored = true
+				part.CanCollide = part == top
+				part.CanQuery = part == top
+				part.CanTouch = false
+			end
+		end
+		floor = top.Position + Vector3.yAxis * (top.Size.Y / 2)
+		local core = model.PortalCore.Position
+		exit = Vector3.new(core.X, floor.Y, core.Z)
+		local mark = Instance.new("Attachment")
+		mark.Position = top.CFrame:PointToObjectSpace(exit + Vector3.new(0, 5, 2))
+		mark.Parent = top
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = "Return to lobby"
+		prompt.ObjectText = "Realm I"
+		prompt.RequiresLineOfSight = false
+		prompt.MaxActivationDistance = 13
+		prompt.Parent = mark
+		prompt.Triggered:Connect(function(player)
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if visiting[player] and root and (root.Position - exit).Magnitude <= 18 then
+				visiting[player].returning = true
+			end
+		end)
+		model.Parent = Workspace
+		island = model
+		return true
+	end
+
+	local function clear(player)
+		requests[player], visiting[player] = nil, nil
+		player:SetAttribute("RealmPreview", nil)
+	end
+
+	local function visit(player, character)
+		local root = character:FindFirstChild("HumanoidRootPart")
+		if not root or player.Character ~= character or not prepareIsland() then
+			return { ok = false, reason = "Preview unavailable" }
+		end
+		local gate = portal()
+		if not gate then return { ok = false, reason = "Portal unavailable" } end
+		-- SECURITY: both endpoints are server geometry. The client can never
+		-- choose the return location, target player, destination or grants.
+		local cf = gate:GetPivot()
+		local visitState = { back = cf.Position + cf.LookVector * 14 + Vector3.yAxis * 4 }
+		visiting[player] = visitState
+		requests[player] = nil
+		local spawn = floor + Vector3.new(0, 4, 23)
+		root.AssemblyLinearVelocity = Vector3.zero
+		character:PivotTo(CFrame.lookAt(spawn, exit + Vector3.yAxis * 4))
+		player:SetAttribute("RealmPreview", true)
+		player:SetAttribute("Realm2Visited", true)
+		task.spawn(function()
+			while visiting[player] == visitState do
+				task.wait(0.2)
+				if visiting[player] ~= visitState then return end
+				if player.Character ~= character or not root.Parent then
+					clear(player)
+					return
+				end
+				local offset = root.Position - exit
+				local inDoor = math.abs(offset.X) < 10 and math.abs(offset.Z) < 3
+				if visitState.returning or inDoor or offset.Y < -6 or offset.Magnitude > 75 then
+					local back = visitState.back
+					if Workspace.StreamingEnabled and offset.Y >= -6 then
+						pcall(function() player:RequestStreamAroundAsync(back, 2) end)
+					end
+					if visiting[player] ~= visitState then return end
+					if player.Character == character and root.Parent then
+						root.AssemblyLinearVelocity = Vector3.zero
+						character:PivotTo(CFrame.lookAt(back, back + cf.LookVector))
+					end
+					clear(player)
+					return
+				end
+			end
+		end)
+		return { ok = true, result = "preview" }
+	end
+
+	local function eligible(player, direct)
+		local data = DataService.Get(player)
+		if not data then return "profile not ready" end
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local hum = character and character:FindFirstChildOfClass("Humanoid")
+		if not root or not hum or hum.Health <= 0 or hum.SeatPart or player:GetAttribute("IsThrowing")
+			or player:GetAttribute("IsTraining") or player:GetAttribute("GiantEggFight") or player:GetAttribute("InEncounter") then
+			return "Finish your current action first"
+		end
+		if direct then
+			if not OwnerAuth.IsAdmin(player) then return "Not authorized" end
+			return nil
+		end
+		if ReplicatedStorage:GetAttribute("Realm2Open") ~= true or crossing:GetAttribute("TravelOpen") ~= true then
+			return "paused"
+		end
+		if not OwnerAuth.IsAdmin(player) then
+			if data.TutorialStep ~= 0 then return "finish the tutorial first" end
+			for _, zone in ZoneConfig.Zones do
+				if data.UnlockedWorlds[zone.Id] ~= true then return "last world" end
+			end
+		end
+		local gate = portal()
+		if not gate then return "Portal unavailable" end
+		local delta = gate:GetPivot():PointToObjectSpace(root.Position)
+		if not (math.abs(delta.X) <= 7 and math.abs(delta.Y) <= 10 and delta.Z >= -12 and delta.Z <= 1) then
+			return "step closer"
+		end
+		return nil
+	end
+
+	function EventsAndWorldService.AdminTrip(player)
+		if not OwnerAuth.IsAdmin(player) or not DataService.Allow(player, "realmTrip", 1, 2) then
+			return { ok = false, reason = "Trip unavailable" }
+		end
+		if visiting[player] then
+			visiting[player].returning = true
+			return { ok = true, result = "returning" }
+		end
+		local reason = eligible(player, true)
+		if reason then return { ok = false, reason = reason } end
+		return visit(player, player.Character)
+	end
+
+	remotes.Request.OnServerInvoke = function(player, destination)
+		if destination == "return" and visiting[player] then
+			visiting[player].returning = true
+			return { ok = true, result = "returning" }
+		end
+		if destination ~= "Corruption" or not DataService.Allow(player, "realmRequest", 1, 3) then
+			return { ok = false, reason = "denied" }
+		end
+		local pending = requests[player]
+		if visiting[player] or (pending and pending.character == player.Character and pending.expires > os.clock()) then
+			return { ok = false, reason = "already travelling" }
+		end
+		local reason = eligible(player, false)
+		if reason then return { ok = false, reason = reason } end
+		if not prepareIsland() then return { ok = false, reason = "Preview unavailable" } end
+		local token = http:GenerateGUID(false)
+		requests[player] = { ticket = token, character = player.Character, expires = os.clock() + 45 }
+		return { ok = true, mode = if player:GetAttribute("Realm2Visited") then "quick" else "first", ticket = token }
+	end
+	remotes.Commit.OnServerInvoke = function(player, ticket)
+		local pending = requests[player]
+		if not pending or pending.ticket ~= ticket then return { ok = false, reason = "denied" } end
+		-- SECURITY: consume once and recheck position, live profile, character,
+		-- world progression and pause state after the client cinematic.
+		requests[player] = nil
+		if pending.character ~= player.Character or pending.expires <= os.clock() or visiting[player] then
+			return { ok = false, reason = "expired" }
+		end
+		local reason = eligible(player, false)
+		if reason then return { ok = false, reason = reason } end
+		return visit(player, pending.character)
+	end
+	remotes.Cancel.OnServerEvent:Connect(function(player, ticket)
+		if requests[player] and requests[player].ticket == ticket then requests[player] = nil end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		requests[player], visiting[player] = nil, nil
+	end)
+	EventsAndWorldService.ClearCrossing = clear
+end
+
 function EventsAndWorldService.Init()
 	EventsAndWorldService.SetEggSchedule(GiantEggConfig.On())
 	ReplicatedStorage:SetAttribute("Realm2Open", true)
@@ -348,40 +545,7 @@ function EventsAndWorldService.Init()
 	end
 
 	local dimCrossing = ReplicatedStorage:FindFirstChild("DimensionCrossing")
-	local dcRemotes = dimCrossing and dimCrossing:FindFirstChild("Remotes")
-	if dcRemotes then
-		local req = dcRemotes:FindFirstChild("Request")
-		local commit = dcRemotes:FindFirstChild("Commit")
-		local cancel = dcRemotes:FindFirstChild("Cancel")
-		local arrival = dcRemotes:FindFirstChild("ArrivalDone")
-		local preview = dcRemotes:FindFirstChild("Preview")
-		if req and req:IsA("RemoteFunction") then
-			req.OnServerInvoke = function(player)
-				-- SECURITY: this previously issued a hardcoded
-				-- "studio-ticket" to ANY caller. Real ticket issuance and
-				-- Commit validation are not implemented yet (Commit below
-				-- never teleports), so deny by default. See docs/SECURITY.md.
-				if not OwnerAuth.IsAdmin(player) then
-					return { ok = false, reason = "denied" }
-				end
-				return { ok = false, reason = "unavailable" }
-			end
-		end
-		if commit and commit:IsA("RemoteFunction") then
-			commit.OnServerInvoke = function()
-				return { ok = false, reason = "same_place" }
-			end
-		end
-		if cancel and cancel:IsA("RemoteEvent") then
-			cancel.OnServerEvent:Connect(function() end)
-		end
-		if arrival and arrival:IsA("RemoteEvent") then
-			arrival.OnServerEvent:Connect(function() end)
-		end
-		if preview and preview:IsA("RemoteEvent") then
-			preview.OnServerEvent:Connect(function() end)
-		end
-	end
+	if dimCrossing then initCrossing(dimCrossing) end
 
 	-- AdminService owns all three admin RemoteFunctions.
 	for _, name in ipairs({ "AdminEventReady", "AdminEventAudioDiag", "AdminRaid", "OwnerFling", "Sighting", "HatchReward", "HatchCinematic" }) do
