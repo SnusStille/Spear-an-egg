@@ -1,7 +1,8 @@
 """Run from the root of Spear-an-egg. No connections to Roblox or actual accounts."""
 from pathlib import Path
 import shutil,subprocess,sys,tempfile
-src=Path(sys.argv[1] if len(sys.argv)>1 else 'src')
+linked_shop = '--shop' in sys.argv[1:]
+src=Path(next((a for a in sys.argv[1:] if a != '--shop'), 'src'))
 p="""
 local now = 1800000000
 local os = {time=function() return now end,clock=function() return now end}
@@ -94,12 +95,20 @@ for _,group in {unlinked.Products,unlinked.Passes} do
 end
 print("PASS default config all IDs unlinked, checkout disabled")
 """
-  test=path.read_text()
-  import re,itertools
-  # Local-only fake IDs exercise both current handlers and retired receipt paths.
-  count=itertools.count(100)
-  test=re.sub(r'(\w+) = 0,',lambda m:m.group(1)+' = '+str(next(count))+',',test)
-  p+="factories.ShopBindings=function()\n"+test+"\nend\n"
+  if linked_shop:
+   from stilledev_shop import CATALOG, VERIFIED_IDS, NEW_ITEMS
+   p+="local catalogSnapshot={}\n"
+   for kind,key,_,price,_ in CATALOG:
+    identifier=VERIFIED_IDS[key]
+    p+=f"config.Stille{kind}_{key}={identifier}\n"
+    p+=f"catalogSnapshot.{key}={{id={identifier}, price={price}, sale={str(key not in NEW_ITEMS).lower()}}}\n"
+  else:
+   test=path.read_text()
+   import re,itertools
+   # Local-only fake IDs exercise both current handlers and retired receipt paths.
+   count=itertools.count(100)
+   test=re.sub(r'(\w+) = 0,',lambda m:m.group(1)+' = '+str(next(count))+',',test)
+   p+="factories.ShopBindings=function()\n"+test+"\nend\n"
   p+="""
 config.StilleCheckout=true
 live=false
@@ -162,6 +171,11 @@ for i=0,10000 do
  bounded=bounded and v>=0 and v<=c.MeterMax
 end
 check("10001 meter samples",bounded)
+"""
+if linked_shop:
+ p+=Path("scripts/shop_scenarios.luau").read_text()
+else:
+ p+="""
 local d=D.Load(plr)
 local buy=remote.Purchase.OnServerInvoke
 check("catalog allowlist",#buy(plr,"Catalog").products==16)

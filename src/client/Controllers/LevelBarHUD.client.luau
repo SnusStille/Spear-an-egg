@@ -355,7 +355,7 @@ button.hit.Position = UDim2.fromOffset(-6, -6)
 
 canvasGroup2.Size = UDim2.fromOffset(540, 66)
 
-local ProductCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ProductCatalog"))
+local livePrice = require(Shared:WaitForChild("LivePrice"))
 local lastTime2 = 0
 local button2
 local function owned(): boolean
@@ -364,19 +364,15 @@ local function owned(): boolean
 end
 local function sync()
 	if not button2 then return end
-	local paidEnabled = (
-		(tonumber(ProductCatalog.AutoTrainProductId) or 0) ~= 0
-		or (tonumber(ProductCatalog.AutoTrainPassId) or 0) ~= 0
-	)
-		and ProductCatalog.PaidEnabled == true
 	local visible = owned()
-	button2.holder.Visible = visible or paidEnabled or game:GetService("RunService"):IsStudio()
+	local price = livePrice.Verified("AutoTrain")
+	button2.holder.Visible = visible or price ~= nil
 	if visible then
 		local autoTrainOn = LocalPlayer:GetAttribute("AutoTrainOn") ~= false
 		button2.setText(autoTrainOn and "AUTO ON" or "AUTO OFF")
 		button2.setColors(if autoTrainOn then UIKit.C.Green else UIKit.C.Grey)
 	else
-		button2.setText("GET AUTO")
+		button2.setText(if game:GetService("RunService"):IsStudio() then "AUTO TEST" elseif price then "AUTO "..price.." R$" else "OFF")
 		button2.setColors(UIKit.C.Purple or UIKit.C.Blue)
 	end
 end
@@ -407,17 +403,16 @@ button2 = UIKit.Button(canvasGroup2, {
 				end)
 			end
 		else
-			local purchase = remotes and remotes:FindFirstChild("Purchase")
-			if purchase and purchase:IsA("RemoteFunction") then
-				task.spawn(function()
-					local success, result = pcall(function()
-						return purchase:InvokeServer("Buy", "AutoTrain")
-					end)
-					if success and type(result) == "table" and result.ok == false and result.reason then
-						button2.setText(string.upper(tostring(result.reason)):sub(1, 12))
-						task.delay(2, sync)
-					end
-				end)
+			if not livePrice.Verified("AutoTrain") then
+				sync()
+				return
+			end
+			local controller = script.Parent:FindFirstChild("PurchaseController")
+			local api = controller and controller:FindFirstChild("PurchaseApi")
+			if api then
+				task.spawn(function() api:Invoke("Buy", "AutoTrain") end)
+			else
+				NoticeBanner.Show("SHOP LOADING", "Try again in a moment.", "info")
 			end
 		end
 	end,
@@ -425,6 +420,11 @@ button2 = UIKit.Button(canvasGroup2, {
 button2.hit.Size = UDim2.new(1, 10, 1, 10)
 button2.hit.Position = UDim2.fromOffset(-5, -5)
 sync()
+livePrice.Bind("AutoTrain", nil, function()
+	if not button2.holder.Parent then return false end
+	sync()
+	return true
+end)
 for _, attributeName in ipairs({ "Pass_AutoTrain", "DebugAutoTrainPass", "AutoTrainOn" }) do
 	LocalPlayer:GetAttributeChangedSignal(attributeName):Connect(sync)
 end

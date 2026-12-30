@@ -1,4 +1,5 @@
 """Offline Creator Hub fixtures. No outbound traffic or credentials."""
+import json
 import re
 from copy import deepcopy
 from pathlib import Path
@@ -10,12 +11,13 @@ import stilledev_shop as shop
 class RobloxFixture:
     def __init__(self):
         self.items = {t: [] for t in shop.ENDPOINTS}
-        for key, cost, desc in [("x2Cash", 85, "x2Cash your money"), ("x2Power", 129, "x2Power")]:
-            self.items["Pass"].append({"gamePassId": shop.VERIFIED_PASSES[key], "name": key,
-                "description": desc, "isForSale": True, "priceInformation": {"defaultPriceInRobux": cost}})
+        for kind, key, name, price, desc in shop.CATALOG:
+            field = shop.ENDPOINTS[kind][2]
+            self.items[kind].append({field: shop.VERIFIED_IDS[key], "name": name, "description": desc,
+                "universeId": shop.UNIVERSE, "isForSale": key not in shop.NEW_ITEMS,
+                "priceInformation": {"defaultPriceInRobux": price}})
         self.owner = shop.OWNER
         self.writes = []
-        self.interrupt = False
 
     def __call__(self, method, path, fields=None):
         if path == shop.ROOT:
@@ -28,24 +30,15 @@ class RobloxFixture:
                 if "pageToken=next" in path:
                     return {rows: deepcopy(items[2:])}
                 return {rows: deepcopy(items[:2]), "nextPageToken": "next" if len(items)>2 else ""}
-            if method == "POST":
-                assert fields["isForSale"] == "false"
-                row = {id_key: len(items)+1, "name": fields["name"], "description": fields["description"],
-                       "isForSale": False, "universeId": shop.UNIVERSE,
-                       "priceInformation": {"defaultPriceInRobux": fields["price"]}}
-                items.append(row)
-                self.writes.append(method)
-                if self.interrupt and len(self.writes) == 5:
-                    raise TimeoutError()
-                return deepcopy(row)
+            assert method != "POST"
             uid = int(path[len(base)+1:].split("/")[0])
-            row = items[uid-1]
+            row = next(item for item in items if item[id_key] == uid)
             if method == "GET":
                 return deepcopy(row)
             assert method == "PATCH" and fields["isForSale"] == "true"
             assert fields["price"] == row["priceInformation"]["defaultPriceInRobux"]
             row["isForSale"] = True
-            self.writes.append(method)
+            self.writes.append(uid)
             return {}
         raise AssertionError(path)
 
@@ -63,17 +56,27 @@ class ShopTests(TestCase):
         self.assertEqual(len(self.ids), 16)
         self.assertEqual(len(re.findall(r"Stille(Pass|Product)_\w+=", cmd)), 16)
         self.assertEqual(cmd, self.prepare())
-        self.assertEqual(self.api.writes, ["POST"]*14)
+        self.assertFalse(self.api.writes)
         shop.activate(self.api, self.ids)
         shop.activate(self.api, self.ids)
-        self.assertEqual(self.api.writes, ["POST"]*14+["PATCH"]*14)
+        self.assertCountEqual(self.api.writes, [shop.VERIFIED_IDS[k] for k in shop.NEW_ITEMS])
 
-    def test_lost_response(self):
-        self.api.interrupt = True
-        self.assertRaises(TimeoutError, self.prepare)
-        self.assertEqual(len(self.ids), 6)
+    def test_missing_product_never_recreated(self):
+        self.api.items["Product"].pop()
+        self.assertRaises(ValueError, self.prepare)
+        self.assertFalse(self.api.writes)
+
+    def test_paused_original_untouched(self):
         self.prepare()
-        self.assertEqual(len(self.api.writes), 14)
+        self.api.items["Product"][0]["isForSale"] = False
+        self.assertRaises(ValueError, shop.activate, self.api, self.ids)
+        self.assertFalse(self.api.writes)
+
+    def test_release_ids(self):
+        ids = json.loads(Path("releases/TEST-10-SHOP/Stilledev-IDs-10.json").read_text())
+        self.assertEqual(shop.VERIFIED_IDS, ids)
+        self.assertEqual(len(set(ids.values())), 16)
+        self.assertEqual(len(shop.NEW_ITEMS), 7)
 
     def test_missing_existing_pass_never_created(self):
         self.api.items["Pass"].pop()
@@ -106,13 +109,13 @@ class ShopTests(TestCase):
         self.prepare()
         self.api.items["Product"][0]["universeId"] = 0
         self.assertRaises(ValueError, shop.activate, self.api, self.ids)
-        self.assertEqual(len(self.api.writes), 14)
+        self.assertFalse(self.api.writes)
 
     def test_altered_price(self):
         self.prepare()
         self.api.items["Pass"][1]["priceInformation"]["defaultPriceInRobux"] = 1
         self.assertRaises(ValueError, shop.activate, self.api, self.ids)
-        self.assertEqual(len(self.api.writes), 14)
+        self.assertFalse(self.api.writes)
 
     def test_conflicts(self):
         self.prepare()

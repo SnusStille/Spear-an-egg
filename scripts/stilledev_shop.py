@@ -22,28 +22,47 @@ ENDPOINTS = {
     "Pass": (f"/game-passes/v1/universes/{UNIVERSE}/game-passes", "gamePasses", "gamePassId"),
     "Product": (f"/developer-products/v2/universes/{UNIVERSE}/developer-products", "developerProducts", "productId"),
 }
-# Public game pass IDs verified by universe, owner and product-info.
-# Never POST an existing pass, even if a list page is missing or it was renamed.
-VERIFIED_PASSES = {'x2Cash': 2134724932, 'x2Power': 2134353570}
+# IDs checked against both Creator lists and all individual item records.
+# This release only links existing articles. An unavailable listing must never
+# cause the script to create a duplicate in the owner's experience.
+VERIFIED_IDS = {
+    "x2Cash": 2134724932,
+    "x2Power": 2134353570,
+    "AutoTrain": 2134989123,
+    "AutoSkip": 2135048772,
+    "Cash1": 3754840537,
+    "Cash2": 3754840882,
+    "Cash3": 3754841011,
+    "Cash4": 3754841183,
+    "Power1": 3754841398,
+    "Power2": 3754841553,
+    "Power3": 3754841657,
+    "TrainingPotion": 3755653978,
+    "Exclusive_Rift_3": 3755654007,
+    "Exclusive_Rift_4": 3755654030,
+    "Exclusive_Rift_5": 3755654049,
+    "Exclusive_Rift_6": 3755654067
+}
+NEW_ITEMS = frozenset({"AutoTrain", "AutoSkip", "TrainingPotion",
+                       "Exclusive_Rift_3", "Exclusive_Rift_4", "Exclusive_Rift_5", "Exclusive_Rift_6"})
 CATALOG = [
     ("Pass", "x2Cash", "x2Cash", 85, "x2Cash your money"),
     ("Pass", "x2Power", "x2Power", 129, "x2Power"),
     ("Pass", "AutoTrain", "Auto Train", 199, "Enable automatic training in Settings. Requires a training machine."),
     ("Pass", "AutoSkip", "Quick Hatch", 199, "Skip hatch animations using Settings."),
+    ("Product", "Cash1", "Cash1", 25, ""),
+    ("Product", "Cash2", "Cash2", 55, ""),
+    ("Product", "Cash3", "Cash3", 69, ""),
+    ("Product", "Cash4", "Cash4", 169, ""),
+    ("Product", "Power1", "Power1", 35, ""),
+    ("Product", "Power2", "Power2", 85, ""),
+    ("Product", "Power3", "Power3", 155, ""),
+    ("Product", "TrainingPotion", "Training Potion", 9, "Double training power for 15 minutes."),
+    ("Product", "Exclusive_Rift_3", "Hexbound Executioner", 299, "One guaranteed Hexbound Executioner. Earns 2.5x your best regular pet's base income. Minimum base 4/s. Mutations excluded."),
+    ("Product", "Exclusive_Rift_4", "Eclipse Leviathan", 599, "One guaranteed Eclipse Leviathan. Earns 5x your best regular pet's base income. Minimum base 4/s. Mutations excluded."),
+    ("Product", "Exclusive_Rift_5", "Abyssal Sovereign", 999, "One guaranteed Abyssal Sovereign. Earns 8.5x your best regular pet's base income. Minimum base 4/s. Mutations excluded."),
+    ("Product", "Exclusive_Rift_6", "The Unwritten", 1499, "One guaranteed The Unwritten. Earns 13x your best regular pet's base income. Minimum base 4/s. Mutations excluded."),
 ]
-for index, (cost, percent) in enumerate([(25, 8), (55, 45), (69, 95), (169, 300)], 1):
-    CATALOG.append(("Product", f"Cash{index}", f"Cash Pack {index}", cost,
-                    f"Adds {percent}% of your cash at delivery. Calculation uses a minimum base of 2500 cash."))
-for index, (cost, percent) in enumerate([(35, 160), (85, 480), (155, 1000)], 1):
-    CATALOG.append(("Product", f"Power{index}", f"Power Pack {index}", cost,
-                    f"Adds {percent}% of your power at delivery, rounded down. Minimum base 25 power."))
-CATALOG.append(("Product", "TrainingPotion", "Training Potion", 9, "Double training power for 15 minutes."))
-for i, (name, cost, factor) in enumerate([
-    ("Hexbound Executioner", 299, "2.5"), ("Eclipse Leviathan", 599, "5"),
-    ("Abyssal Sovereign", 999, "8.5"), ("The Unwritten", 1499, "13"),
-], 3):
-    CATALOG.append(("Product", f"Exclusive_Rift_{i}", name, cost,
-                    f"One guaranteed {name}. Earns {factor}x your best regular pet's base income. Minimum base 4/s. Mutations excluded."))
 
 
 def check(ok, message):
@@ -112,18 +131,15 @@ def inspect(api, previous):
     for kind, key, name, price, desc in CATALOG:
         matches = rows.get((kind, "".join(name.split()).casefold()), [])
         check(len(matches) <= 1, "Dubbla namn i Creator Hub för " + name)
-        if not matches:
-            check(key not in VERIFIED_PASSES, "Befintligt pass saknas i listan. Ingen kopia skapas för " + name)
-            check(key not in previous, "Sparat ID saknas i Roblox-listan för " + name)
-            continue
+        check(matches, "Saknas i Creator Hub. Inga kopior skapas. Kontrollera " + name)
         row = matches[0]
         uid = row_id(kind, row)
-        check(row["name"] == name and row.get("description") == desc, "Kontrollera namn/beskrivning för " + name)
+        check(row["name"] == name and (row.get("description") or "") == desc, "Kontrollera namn/beskrivning för " + name)
         check(uid == previous.get(key, uid), "Ändrat ID för " + name)
         listed = row.get("isForSale")
         check(isinstance(listed, bool), "Okänd säljstatus för " + name)
         cost = (row.get("priceInformation") or {}).get("defaultPriceInRobux")
-        check(str(cost) == str(price) or (not listed and cost in (None, 0, "0")), "Avvikande pris för " + name)
+        check(str(cost) == str(price), "Avvikande pris för " + name)
         if not listed:
             inactive.add(key)
         current[key] = uid
@@ -133,8 +149,8 @@ def inspect(api, previous):
 
 def validate(ids):
     check(isinstance(ids, dict) and set(ids) <= {row[1] for row in CATALOG}, "Okänd ID-lista")
-    for key, expected in VERIFIED_PASSES.items():
-        check(ids.get(key, expected) == expected, "Fel ID för befintligt pass " + key)
+    for key, expected in VERIFIED_IDS.items():
+        check(ids.get(key, expected) == expected, "Fel ID för " + key)
     for kind in ENDPOINTS:
         values = [ids[k] for t, k, *_ in CATALOG if kind == t and k in ids]
         check(all(type(v) is int and 0 < v < 2**53 for v in values), "Ogiltigt ID")
@@ -172,28 +188,23 @@ def save(ids):
 
 def prepare(api, known, record):
     ids, _ = inspect(api, known)
-    for kind, key, name, price, desc in CATALOG:
-        if key in ids:
-            continue
-        row = api("POST", ENDPOINTS[kind][0], {
-            "name": name, "description": desc, "price": price, "isForSale": "false"})
-        ids[key] = row_id(kind, row)
-        record(ids)
-        check(row.get("isForSale") is False, "Kontrollera säljstatus för " + name)
-    verified, _ = inspect(api, ids)
-    check(verified == ids, "Katalogen uppdateras fortfarande")
-    record(verified)
-    return studio(verified)
+    check(ids == VERIFIED_IDS, "Ofullständig koppling")
+    record(ids)
+    return studio(ids)
 
 
 def activate(api, known):
     ids, inactive = inspect(api, known)
-    check(len(ids) == len(CATALOG) and ids == known, "Kör SKAPA och installera ID-kopplingen först")
+    check(ids == VERIFIED_IDS == known, "Fel koppling. Kontrollera TEST 10 SHOP.")
+    check(inactive <= NEW_ITEMS, "Säljstatus har ändrats för tidigare artiklar. Kontrollera Creator Hub.")
+    # Only the seven new items may change. Leave prices and the other nine alone.
     for kind, key, name, price, description in CATALOG:
         if key in inactive:
             row = api("GET", ENDPOINTS[kind][0] + f"/{ids[key]}/creator")
             check(row_id(kind, row) == ids[key] and row.get("isForSale") is False
-                  and row["name"] == name and row.get("description") == description, "Varan ändrades. Kontrollera " + name)
+                  and row["name"] == name and row.get("description") == description
+                  and str((row.get("priceInformation") or {}).get("defaultPriceInRobux")) == str(price),
+                  "Varan ändrades. Kontrollera " + name)
             api("PATCH", ENDPOINTS[kind][0] + f"/{ids[key]}", {"price": price, "isForSale": "true"})
     final, remaining = inspect(api, known)
     check(final == known and not remaining, "Verifiera säljstatus i Creator Hub")
@@ -204,7 +215,7 @@ def write_csv(path):
         w = csv.writer(file)
         w.writerow(["Type", "Key", "Name", "Robux", "Description", "ID"])
         for row in CATALOG:
-            w.writerow([*row, VERIFIED_PASSES.get(row[1], "")])
+            w.writerow([*row, VERIFIED_IDS[row[1]]])
 
 
 def main():
@@ -212,8 +223,8 @@ def main():
     for kind, key, name, price, _ in CATALOG:
         print(f"{kind:8} {name:24} {price:4} Robux")
     print("LISTA skapar en lokal CSV. MANUELL läser din ifyllda CSV utan API.")
-    print("KOLLA läser Roblox. SKAPA lägger till saknade artiklar med försäljning av.")
-    print("AKTIVERA slår på försäljning för kopplade artiklar. Inget läge publicerar spelet.")
+    print("KOLLA läser Roblox. KOPPLA skapar en lokal Studio-koppling från verifierade ID.")
+    print("AKTIVERA öppnar försäljning av upp till sju nya artiklar. Inget läge publicerar spelet.")
     action = input("Välj läge eller avsluta med Enter > ").strip().upper()
     known = json.loads(RECORD.read_text()) if RECORD.exists() else {}
     validate(known)
@@ -235,7 +246,7 @@ def main():
         check(input("Bekräfta med GRANSKAT > ") == "GRANSKAT", "Avbrutet")
         cmd = studio(ids)
         save(ids)
-    elif action in ("KOLLA", "SKAPA", "AKTIVERA"):
+    elif action in ("KOLLA", "KOPPLA", "SKAPA", "AKTIVERA"):
         check(sys.stdin.isatty(), "Använd Terminal")
         api = connect(getpass.getpass("Tillfällig Open Cloud-nyckel, sparas aldrig > ").strip())
         ids, inactive = inspect(api, known)
@@ -244,11 +255,10 @@ def main():
         if action == "KOLLA":
             return
         if action == "AKTIVERA":
-            check(input("Är den kopplade versionen testad och publicerad? Skriv STARTA FÖRSÄLJNING > ") == "STARTA FÖRSÄLJNING", "Avbrutet")
-            activate(api, known)
+            check(input("Är TEST 10 SHOP testad, publicerad och alla äldre servrar stängda? Skriv STARTA FÖRSÄLJNING > ") == "STARTA FÖRSÄLJNING", "Avbrutet")
+            activate(api, ids)
             print("Alla 16 artiklar rapporteras till salu. Testa verklig leverans separat.")
             return
-        check(input(f"Skapa {len(CATALOG)-len(ids)} artiklar med försäljning av? Bekräfta med {UNIVERSE} > ") == str(UNIVERSE), "Avbrutet")
         cmd = prepare(api, known, save)
     else:
         return

@@ -1,6 +1,6 @@
 # Spear an Egg! · Stilledev · TEST 10
 
-> **Nyare spelfil** · [TEST 10 PASS](../TEST-10-PASS/README.md) innehåller två verifierade pass. Använd den för x2Cash och x2Power. Skapa inga kopior av dem. Rapporten nedan avser den äldre filen.
+> **Nyare spelfil** · [TEST 10 SHOP](../TEST-10-SHOP/README.md) innehåller alla 16 kopplingar. Skapa inga fler produkter från instruktionerna i den här äldre rapporten.
 
 **Beslut för Stille** · Testa lokalt nu. Vänta med offentlig lansering och försäljning tills ni har verifierat sparning, rättigheter, prestanda och köp i Roblox.
 

@@ -26,6 +26,7 @@ local v = {
 	x2Power = ShopFxAssets.Power3,
 	x2Luck = "rbxassetid://129999605379344",
 	AutoSkip = ShopFxAssets.PassTicket,
+	AutoTrain = ShopFxAssets.Power3,
 	VIP = "rbxassetid://128122307440401",
 }
 local dict = {
@@ -34,6 +35,7 @@ local dict = {
 	x2Power = "x2 POWER FOREVER!",
 	x2Luck = "x2 LUCK FOREVER!",
 	AutoSkip = "QUICK HATCH UNLOCKED!",
+	AutoTrain = "AUTO TRAIN UNLOCKED!",
 	VIP = "WELCOME, VIP!",
 }
 local function showcase(title: string, icon: string?, text: string, color: Color3?, glow: Color3?)
@@ -61,6 +63,7 @@ end
 
 local dict2 = {
 	["Coming soon"] = { "SHOP PREVIEW", "Sales are currently off for this item." },
+	["Slow down"] = { "ONE MOMENT", "Wait a few seconds before another purchase." },
 	["Price unavailable"] = { "PRICE UNAVAILABLE", "Roblox could not confirm a live price. Try again shortly." },
 	["Already owned"] = { "ALREADY OWNED", "You already have this pass" },
 	["Max level"] = { "MAX LEVEL", "Your machine is already at the highest level" },
@@ -74,16 +77,19 @@ local dict2 = {
 	["Gift on its way"] = { "GIFT ON ITS WAY", "Someone is gifting you this pass right now" },
 	["Potion time is full"] = { "POTION TIME IS FULL", "You can keep up to 24 hours of potion time" },
 }
-local lastTime = 0
+local lastTime = -math.huge
+local requesting = false
 local function buy(value: string)
-	if os.clock() - lastTime < 1 then return { ok = false, reason = "Slow down" } end
+	if requesting or os.clock() - lastTime < 1 then return { ok = false, reason = "Slow down" } end
+	requesting = true
 	lastTime = os.clock()
 	local success, result = pcall(function() return Purchase:InvokeServer("Buy", value) end)
+	requesting = false
 	if not success or type(result) ~= "table" then
 		notice("TRY AGAIN", "The shop didn't answer")
 		return { ok = false }
 	end
-	if not result.ok and result.reason ~= "Slow down" then
+	if not result.ok then
 		local entry = dict2[result.reason or ""]
 		if entry then
 			notice(entry[1], entry[2])
@@ -322,9 +328,6 @@ local function present(data, flag: boolean?, flag2: boolean?)
 		local v2 = type(r.P) == "table" and r.P[1] or result and result.PetId
 		local v3 = v2 and PetConfig.Get(v2)
 		local name = string.upper(tostring(v3 and v3.Name or "Exclusive Creature"))
-		local x = tonumber(r.X)
-		if not x and result and result.Bonus then
-		end
 
 		if flag3 then
 			whenFree(function()
@@ -483,6 +486,8 @@ local GiftUI = require(script:WaitForChild("GiftUI"))
 PurchaseResult.OnClientEvent:Connect(function(kind: string, data)
 	if kind == "Granted" then
 		present(data)
+	elseif kind == "PendingProduct" then
+		notice("PURCHASE PENDING", "Saving your reward. Please don't buy it again. Roblox will retry.")
 	elseif kind == "PendingPass" then
 		notice("VERIFYING PASS", "Roblox hasn't confirmed ownership yet. Rejoin to refresh. Don't buy again.")
 	elseif kind == "Held" and type(data) == "table" then

@@ -482,7 +482,7 @@ end
 local fn
 local function purchase(p: string)
 	if not LivePrice.Verified(p) then
-		NoticeBanner.Show("PRICE UNAVAILABLE", "Wait for a live Roblox price before buying.", "info")
+		NoticeBanner.Show("ITEM UNAVAILABLE", "Roblox has no active price for this item.", "info")
 		return
 	end
 	if giftConfirm(p) then
@@ -490,10 +490,13 @@ local function purchase(p: string)
 	end
 	local purchaseApi2 = purchaseApi()
 	if purchaseApi2 then
-		task.spawn(function() pcall(function() purchaseApi2:Invoke("Buy", p) end) end)
+		task.spawn(function()
+			local ok = pcall(function() purchaseApi2:Invoke("Buy", p) end)
+			if not ok then NoticeBanner.Show("SHOP BUSY", "Try again in a moment.", "info") end
+		end)
 		return
 	end
-	comingSoon()
+	NoticeBanner.Show("SHOP LOADING", "Try again in a moment.", "info")
 end
 local function showOdds(p: string)
 	local purchaseApi2 = purchaseApi()
@@ -4230,17 +4233,11 @@ local function exclusiveCreatures(exclusives)
 	fromRGB(150, 70, 240)
 	fromRGB(104, 36, 196)
 	local function buyExclusive(data)
-		if not LivePrice.Verified(data.Key) then comingSoon() return end
 		if currentPlayer then
 			pcall(NoticeBanner.Show, "CAN'T GIFT THIS", "Exclusive creatures can only be bought for yourself", "info")
 			return
 		end
-		local purchaseApi2 = purchaseApi()
-		if purchaseApi2 then
-			task.spawn(function() pcall(function() purchaseApi2:Invoke("Buy", data.Key) end) end)
-			return
-		end
-		comingSoon()
+		purchase(data.Key)
 	end
 	local function buyButton(frame, creature, size: UDim2, position: UDim2, anchorPoint: Vector2?)
 		local offset = size.Y.Offset
@@ -4683,7 +4680,7 @@ for _, pass in ipairs(RobuxShopConfig.Passes) do
 	if ProductCatalog.Supported(ProductCatalog.Get(pass.Id)) then passCard(pass) end
 end
 passCard({
-	Id = "AutoTrain", Name = "Auto Train", Desc = "Train while exploring. Turn it on in Settings.",
+	Id = "AutoTrain", Name = "Auto Train", Desc = "Requires a training machine. Enable in Settings.",
 	Robux = ProductCatalog.AutoTrainRobux, Icon = "Auto", IconKey = "Power", Badge = "AUTO",
 })
 passCard({

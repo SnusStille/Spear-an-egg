@@ -1,5 +1,7 @@
 # Spear an Egg! · TEST 10 PASS
 
+> **Nyare spelfil** · [TEST 10 SHOP](../TEST-10-SHOP/README.md) innehåller alla 16 kopplingar. Skapa inga fler produkter från instruktionerna i den här äldre rapporten.
+
 [Öppna hela spelet i Roblox Studio](Spear-an-Egg-Stilledev-TEST-10-PASS.rbxl)
 
 Den här kopian av TEST 10 har två verifierade, befintliga Game Passes från Stille6912. Robloxs offentliga katalog visade båda till salu. Priser kan variera per region. Roblox kopplar intäkterna till upplevelsens ägare.

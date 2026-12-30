@@ -1,0 +1,85 @@
+local fs, roblox, luau = require("@lune/fs"), require("@lune/roblox"), require("@lune/luau")
+local path = require("@lune/process").args[1] or "releases/TEST-10-SHOP/Spear-an-Egg-Stilledev-TEST-10-SHOP.rbxl"
+local place = roblox.deserializePlace(fs.readFile(path))
+local rs = place:GetService("ReplicatedStorage")
+local expected = require("@lune/serde").decode("json", fs.readFile("releases/TEST-10-SHOP/Stilledev-IDs-10.json"))
+assert(rs:GetAttribute("StilleCheckout") == true)
+assert(rs.Shared.ShopBindings.Source == fs.readFile("src/shared/ShopBindings.luau"))
+local owner = luau.load(
+	rs.Shared.OwnerConfig.Source,
+	{ environment = { game = {
+		GetService = function()
+			return {}
+		end,
+	} } }
+)()
+local function execute(isStudio, universe, creator)
+	local game =
+		{ GameId = universe, CreatorType = roblox.Enum.CreatorType.User, CreatorId = creator or owner.GetOwnerUserId() }
+	function game:GetService(key)
+		if key == "RunService" then
+			return {
+				IsStudio = function()
+					return isStudio
+				end,
+			}
+		end
+		assert(key == "ReplicatedStorage")
+		return rs
+	end
+	local env = {
+		Enum = roblox.Enum,
+		game = game,
+		script = { Parent = {
+			WaitForChild = function()
+				return "OwnerConfig"
+			end,
+		} },
+		require = function(s)
+			assert(s == "OwnerConfig")
+			return owner
+		end,
+	}
+	return luau.load(rs.Shared.ShopBindings.Source, { environment = env })()
+end
+local v = execute(false, 10796398333)
+local wrong = execute(false, 1)
+local studio = execute(true, 10796398333)
+assert(not execute(false, 10796398333, 1).PassCheckout)
+assert(v.PassCheckout and not studio.PassCheckout and not wrong.PassCheckout)
+-- AutoTrain was formerly a developer product. The permanent pass has
+-- the same key, but only the pass is allowed to have a nonzero ID.
+local isPass = { x2Cash = true, x2Power = true, AutoSkip = true, AutoTrain = true }
+local count = 0
+for key, id in expected do
+	local catalog = if isPass[key] then v.Passes else v.Products
+	assert(catalog[key] == id, key)
+	count += 1
+end
+assert(count == 16)
+for key, id in v.Passes do
+	assert(id == (if isPass[key] then expected[key] else 0), key)
+	assert(wrong.Passes[key] == 0, key)
+end
+for key, id in v.Products do
+	assert(id == (if isPass[key] then 0 else expected[key] or 0), key)
+	assert(wrong.Products[key] == 0, key)
+end
+assert(v.Products.AutoTrain == 0)
+local controllers = place:GetService("StarterPlayer").StarterPlayerScripts.Controllers
+for _, name in { "LevelBarHUD", "RobuxShopController", "PurchaseController", "SettingsController" } do
+	local filename = if name == "PurchaseController" then name .. "/init" else name
+	assert(controllers[name].Source == fs.readFile("src/client/Controllers/" .. filename .. ".client.luau"), name)
+	assert(not controllers[name].Disabled, name)
+end
+assert(rs.Shared.OwnerConfig.Source == fs.readFile("src/shared/OwnerConfig.luau"))
+assert(rs.Shared.ProductCatalog.Source == fs.readFile("src/shared/ProductCatalog.luau"))
+assert(
+	place:GetService("ServerScriptService").Modules.ShopService.Source
+		== fs.readFile("src/server/Modules/ShopService.luau")
+)
+assert(
+	place:GetService("ServerScriptService").Modules.DataService.Source
+		== fs.readFile("src/server/Modules/DataService.luau")
+)
+print("PASS", count, "links from full place, Studio checkout off, foreign universe checkout off")

@@ -444,6 +444,11 @@ function ShopService.Init()
 		local function confirm()
 			if meta.pendingReceipts[purchaseId] then
 				if not DataService.Save(player) then
+					local pending = meta.pendingReceipts[purchaseId]
+					if type(pending) == "table" and not pending.notified and purchaseResult and activeProfile(player, data) then
+						pending.notified = true
+						purchaseResult:FireClient(player, "PendingProduct", { Key = pending.item.Key })
+					end
 					return Enum.ProductPurchaseDecision.NotProcessedYet
 				end
 				local notice = meta.pendingReceipts[purchaseId]

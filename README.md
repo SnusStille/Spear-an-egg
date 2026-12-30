@@ -9,11 +9,11 @@ is synced into Roblox Studio with [Rojo](https://rojo.space). The original
 binary place file (`Spear and Hatch.rbxl`) is kept in git history as the
 restorable source of truth — see [docs/RECOVERY.md](docs/RECOVERY.md).
 
-> **TEST 10 PASS** · [Open the full place in Roblox Studio](releases/TEST-10-PASS/Spear-an-Egg-Stilledev-TEST-10-PASS.rbxl) · [Shop status in Swedish](releases/TEST-10-PASS/README.md)
+> **TEST 10 SHOP** · [Full Roblox Studio place](releases/TEST-10-SHOP/Spear-an-Egg-Stilledev-TEST-10-SHOP.rbxl) · [Shop status and release instructions in Swedish](releases/TEST-10-SHOP/README.md)
 >
-> The latest file links the existing x2Cash and x2Power passes. Live checkout requires
-> the correct Roblox universe and owner. Fourteen other items still need verified IDs.
-> The file in the repository root is the original backup.
+> The latest file links all four game passes and twelve developer products.
+> Nine were on sale at verification. Seven newly created items await activation
+> after deployment. The file in the repository root is the original backup.
 
 ## Quickstart
 

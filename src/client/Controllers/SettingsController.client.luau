@@ -642,7 +642,11 @@ local function buyPass(key)
 	end
 	local controller = script.Parent:FindFirstChild("PurchaseController")
 	local api = controller and controller:FindFirstChild("PurchaseApi")
-	if api then api:Invoke("Buy", key) end
+	if api then
+		api:Invoke("Buy", key)
+	else
+		require(Shared:WaitForChild("NoticeBanner")).Show("SHOP LOADING", "Try again in a moment.", "info")
+	end
 end
 button = UIKit.Button(instance2, {
 	name = "GetPass", size = UDim2.fromOffset(130, 44), anchor = Vector2.new(1, 0.5), position = UDim2.new(1, -16, 0.5, -3), colors = UIKit.C.Green,
