@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; font-src data:; style-src 'unsafe-inline'; media-src blob:; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Spear an Egg! · Stilledev Film</title>
+<style>
+@font-face{font-family:Lilita;src:url(data:font/woff2;base64,@FONT@) format('woff2');font-weight:400}
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{color-scheme:dark;--muted:#a8acbe;--mint:#83ffd0}
+body{margin:0;color:#f8f9ff;background:radial-gradient(ellipse at 75% 30%,#272049 0,transparent 58%),#0b0c14;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+main{width:min(1020px,90%);min-height:100vh;margin:auto;display:grid;align-items:center;grid-template-columns:1.26fr 1fr;gap:7%;padding:42px 0}
+header{display:flex;align-items:center;gap:11px;font-size:13px;font-weight:800;letter-spacing:2px}
+header span{font-weight:500;letter-spacing:1px;color:#acaec4;border-left:1px solid #49475e;padding-left:13px;margin-left:4px}
+h1{font:400 clamp(44px,5.3vw,74px)/.98 Lilita,system-ui;margin:38px 0 18px;letter-spacing:-.02em}
+h1 em{font-style:normal;color:var(--mint)}
+p{color:var(--muted);max-width:455px;margin:12px 0 24px}
+ol{list-style:none;padding:0;counter-reset:steps;margin:24px 0 32px}
+li{margin:14px 0;padding-left:47px;position:relative;color:#c5c6d6;line-height:1.45;max-width:460px}
+li::before{counter-increment:steps;content:counter(steps);width:30px;height:30px;display:grid;place-items:center;position:absolute;left:0;top:0;background:#ffffff0b;border:1px solid #ffffff24;font-size:14px;border-radius:100%;font-weight:700}
+b{color:white}button,.download{font:700 16px inherit;font-family:inherit;font-weight:700;font-size:16px;cursor:pointer;display:inline-flex;align-items:center;gap:11px;padding:17px 23px;border:0;border-radius:16px;background:var(--mint);color:#08221d;text-decoration:none}
+button:hover,a:hover{filter:brightness(.92)}button:focus-visible,a:focus-visible{outline:3px solid white;outline-offset:3px}
+#choose{background:none;color:#ece9ff;text-decoration:underline;text-underline-offset:5px;font-weight:500}
+#stop{background:#ffc483}
+aside{position:relative;margin:auto;display:flex;align-items:center;flex-direction:column;max-width:100%;width:min(370px,45vh,100%)}
+.player{position:relative;width:100%;aspect-ratio:9/16;overflow:hidden;border-radius:32px;box-shadow:0 40px 90px #0007,0 0 0 1px #ffffff38;background:#000}
+.player>*{position:absolute;width:100%;height:100%;display:block;object-fit:contain}
+.foot{width:100%;display:flex;justify-content:space-between;font-size:12px;letter-spacing:1px;color:#c0bcda;margin-top:18px}
+#status{font-size:14px;min-height:42px;margin:16px 0 0;color:#b1b2c8}
+#status[data-error="true"]{color:#ffb994}
+progress{display:block;width:100%;margin-top:20px;accent-color:var(--mint);height:8px}
+.actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+@media(max-width:760px){main{grid-template-columns:auto;gap:35px;padding:30px 0}aside{width:80vw;max-width:310px}h1{margin-top:26px}header{font-size:11px}button{font-size:15px}}
+</style></head>
+<body>
+<main><section><header>
+<svg width="26" height="31" viewBox="0 0 26 31"><path fill="#83ffd0" d="M12 0C6 0 0 11 0 18a13 13 0 0026 0C26 11 18 0 12 0"/><path d="M16 4 5 18h7l-3 9 12-15h-7" fill="#121021"/></svg>
+STILLEDEV <span>SPEAR AN EGG!</span></header>
+<h1>Din trailer på<br><em>15 sekunder.</em></h1>
+<p>Filma din karta i Roblox Studio. Klipp, text och musik läggs på automatiskt här på din Mac.</p>
+<ol>
+<li>Öppna <b>FILM-02.rbxl</b> lokalt, utan Rojo. Tryck <b>Play</b> och vänta på starttexten.</li>
+<li>Klicka på <b>Välj Studio-fönster</b> här. Dela enbart fönstret med spelet.</li>
+<li>Gå tillbaka till Studio, tryck <b>R</b> och vänta på <b>KLAR</b>. Kom sedan tillbaka hit för att spara filmen.</li>
+</ol>
+<div class="actions">
+<button id="share"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="13" height="14" rx="3"/><path d="m15 10 7-4v12l-7-4Z"/></svg>Välj Studio-fönster</button>
+<button id="stop" hidden>Avsluta och klipp</button>
+<a class="download" id="save" download="Spear-an-Egg-TikTok.mp4" hidden>Spara MP4 ↓</a>
+<button id="choose">Öppna inspelning</button>
+<input id="file" type="file" accept="video/*,.mov,.mp4,.webm" hidden>
+</div>
+<progress id="progress" max="450" value="0" hidden></progress>
+<p role="status" id="status">Använd Chrome. Videon stannar på din dator. Filmkopian är bara för lokal inspelning.</p>
+<a id="raw" download="Stilledev-tagning.webm" hidden>Spara råklippet</a>
+</section>
+<aside>
+<div class="player">
+<svg id="art" viewBox="0 0 360 640" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<radialGradient id="a"><stop stop-color="#b388ff"/><stop offset=".6" stop-color="#5436c8"/><stop offset="1" stop-color="#211353"/></radialGradient>
+<linearGradient id="b" x2=".24" y2="1"><stop stop-color="#b5fff4"/><stop offset=".4" stop-color="#1ae4ec"/><stop offset="1" stop-color="#1067dc"/></linearGradient>
+<linearGradient id="c" x2=".2" y2="1"><stop stop-color="#fffec6"/><stop offset=".35" stop-color="#ffdc40"/><stop offset="1" stop-color="#ff7315"/></linearGradient>
+<path id="ray" d="M0 -50 -35 -390 30 -440Z"/>
+<path id="star" d="M0 -17 Q1 -1 13 0 Q1 1 0 17 Q-1 1 -13 0 Q-1 -1 0 -17Z"/>
+</defs>
+<path fill="url(#a)" d="M0 0h360v640H0z"/>
+<g transform="translate(176 282)" fill="#b9a2ff" opacity=".12">
+<use href="#ray"/><use href="#ray" transform="rotate(29)"/><use href="#ray" transform="rotate(55)"/><use href="#ray" transform="rotate(88)"/><use href="#ray" transform="rotate(124)"/><use href="#ray" transform="rotate(148)"/>
+<use href="#ray" transform="rotate(181)"/><use href="#ray" transform="rotate(214)"/><use href="#ray" transform="rotate(247)"/><use href="#ray" transform="rotate(283)"/><use href="#ray" transform="rotate(316)"/></g>
+<g fill="#ffee96"><use href="#star" x="49" y="125"/><use href="#star" x="301" y="309"/><use href="#star" x="270" y="98"/><use href="#star" x="79" y="508"/></g>
+<g transform="translate(176 238) rotate(13)" stroke-linejoin="round" stroke="#1b1147" stroke-width="8">
+<path d="M-91 29C-91 -20 -41 -118 0 -118S91 -20 91 29A91 84 0 0 1-91 29Z" fill="url(#b)"/>
+<path fill="#a2fff5" stroke="none" d="M-64 61Q-46 90 2 89T78 41Q66 106 5 105T-64 61"/>
+<g fill="#166ad8" stroke="none"><ellipse cx="-46" cy="3" rx="23" ry="32"/><ellipse cx="9" cy="57" rx="18" ry="22"/><ellipse cx="48" cy="-29" rx="11" ry="16"/></g>
+<path stroke="white" fill="none" stroke-width="12" stroke-linecap="round" d="M-49 -48Q-27 -85 -14 -87"/>
+<path fill="url(#c)" d="M0 -118 20 -64 -2 -36 32 -33 -7 17 10 -16 -22 -23 -6 -63Z" stroke-width="4"/>
+</g>
+<g fill="url(#c)" stroke="#1c1148" stroke-width="7" stroke-linejoin="round" transform="translate(180 250) rotate(47)">
+<path d="M-10 -66h20v260h-20z"/><path d="M0 -201 38 -83 15 -92 20 -61h-40l5 -31 -23 9Z"/>
+<path fill="#fffab4" stroke="none" d="M0 -182 -23 -99 0 -125Z"/>
+<path fill="#f35169" d="M-14 -55Q-46 -54 -53 5L-30 -17 -11 -31ZM-13 -65H13V-40H-13Z"/>
+</g>
+<g transform="translate(180 392) rotate(-6)" text-anchor="middle" stroke-linejoin="round" stroke="#150d32" stroke-width="17" paint-order="stroke" font-family="Lilita" fill="white">
+<text font-size="63" y="0">SPEAR</text><text font-size="76" y="64" fill="url(#c)">AN EGG!</text>
+</g>
+<text x="180" y="588" text-anchor="middle" font-family="Arial" font-weight="700" font-size="11" letter-spacing="3.6" fill="#c6bcff">STILLEDEV FILM</text>
+</svg>
+<canvas id="cut" width="1080" height="1920" hidden></canvas>
+<video id="final" controls playsinline hidden></video>
+</div>
+<div class="foot"><span>1080 × 1920</span><span>9:16 &nbsp; / &nbsp; 30 FPS</span></div>
+</aside></main>
+<script>@MUXER@</script>
+<script>
+const sound = '@MUSIC@';
+@EDITOR@
+</script>
+<!--
+@LICENSES@
+-->
+</body></html>

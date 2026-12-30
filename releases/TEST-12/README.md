@@ -2,7 +2,7 @@
 
 [Öppna hela spelfilen](Spear-an-Egg-Stilledev-TEST-12.rbxl) · [16 artiklar, ID och priser](Shop-live.csv) · [Lokala köptester](Shop-live-tests.txt) · [Lokala portaltester](Portal-tests.txt)
 
-Bygger vidare på TEST 11 i `7d7d5cd`. Säkerhetskopian finns under `backup/before-test12`. Originalet i projektroten är äldre. Inga ändringar har publicerats på Roblox.
+Bygger vidare på TEST 11 i `7d7d5cd`. Säkerhetskopian finns under `backup/before-test12`. Originalet i projektroten är äldre. Stille har bekräftat att TEST 12 är publicerad på Roblox.
 
 ## Testa i Studio
 
