@@ -48,7 +48,7 @@ for _, group in { default.Products, default.Passes } do
 		count += 1
 	end
 end
-assert(count == 62)
+assert(count == 66)
 attributes.StillePass_x2Cash = 1
 attributes.StilleProduct_Cash1 = 2
 attributes.StilleProduct_Gift_Cash1 = 3
@@ -69,4 +69,4 @@ assert(not run(test).PassCheckout and run(test).Passes.x2Cash == 0)
 game.CreatorId = owner
 game.GameId = 0
 assert(not run(test).PassCheckout and run(test).Passes.x2Cash == 0)
-print("PASS 62 disabled bindings, synthetic checkout, duplicate IDs, wrong universe, wrong creator, Studio")
+print("PASS 66 disabled bindings, synthetic checkout, duplicate IDs, wrong universe, wrong creator, Studio")

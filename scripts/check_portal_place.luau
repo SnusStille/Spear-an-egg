@@ -49,3 +49,35 @@ local pivot = w.Map.Lobby.CorruptionPortal.WorldPivotData
 print("Gate", pivot, "Base", a.IslandBase.CFrame, "Floor", a.IslandTop.CFrame, "Ring", a.PortalCore.CFrame)
 assert(pivot.LookVector.X > 0.99 and (pivot.Position - r.Vector3.new(-91.756, 8.06, 32.5)).Magnitude < 0.05)
 print("PASS portal, preview, admin and shop controllers enabled in file")
+local forest = assert(game:GetService("ServerStorage"):FindFirstChild("VoidedForest"))
+local original = r.deserializeModel(fs.readFile("src/assets/VoidedForest.rbxm"))[1]
+local function signature(model)
+	local parts = {}
+	local meshes, lights = 0, 0
+	for _, obj in model:GetDescendants() do
+		assert(not obj:IsA("LuaSourceContainer"))
+		if obj:IsA("BasePart") then
+			assert(obj.Anchored and not obj.CanTouch)
+			local identity = obj.ClassName .. obj.Name .. tostring(obj.CFrame) .. tostring(obj.Size) .. tostring(obj.Color)
+			if obj:IsA("MeshPart") then
+				identity ..= obj.MeshId .. obj.TextureID
+				meshes += 1
+			end
+			table.insert(parts, identity)
+		elseif obj:IsA("PointLight") then
+			lights += 1
+		end
+	end
+	table.sort(parts)
+	assert(#parts == 3215 and meshes == 2894 and lights == 1044)
+	assert(model.PrimaryPart == model["Voided Forest Map"].Baseplate)
+	assert(model.VoidSky.Galaxy:IsA("Sky") and model.VoidSky.Atmosphere:IsA("Atmosphere"))
+	local entry = assert(model:FindFirstChild("VoidEntry", true))
+	local base = model.PrimaryPart
+	local delta = base.CFrame:PointToObjectSpace(entry.CFrame.Position)
+	assert(base.CanCollide and math.abs(delta.X) < base.Size.X / 2 - 10 and math.abs(delta.Z) < base.Size.Z / 2 - 10)
+	assert(math.abs(delta.Y - base.Size.Y / 2) < 0.1)
+	return table.concat(parts, "\n")
+end
+assert(signature(forest) == signature(original))
+print("PASS Voided Forest, 3215 original anchored parts, 2894 meshes, 1044 point lights, entry, sky and no map scripts")

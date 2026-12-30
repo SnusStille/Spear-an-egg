@@ -9,9 +9,9 @@ is synced into Roblox Studio with [Rojo](https://rojo.space). The original
 binary place file (`Spear and Hatch.rbxl`) is kept in git history as the
 restorable source of truth — see [docs/RECOVERY.md](docs/RECOVERY.md).
 
-> **TEST 12** · [Full Roblox Studio place](releases/TEST-12/Spear-an-Egg-Stilledev-TEST-12.rbxl) · [Swedish release notes](releases/TEST-12/README.md) · [Shop catalog](releases/TEST-12/Shop-live.csv)
+> **TEST 13** · [Full Roblox Studio place](releases/TEST-13/Spear-an-Egg-Stilledev-TEST-13.rbxl) · [Swedish test guide](releases/TEST-13/README.md) · [TikTok](media/TEST-13/Spear-an-Egg-TikTok-Final.mp4)
 >
-> This build matches the Shop tile to Index and Quests, moves Admin to the upper right and connects the lobby portal to a walkable preview in the same server. All 16 shop items are linked. Roblox confirmed all 16 on sale on 2026-12-30 at 10:10 UTC. No real purchase was made. The file in the repository root is the original backup.
+> The portal now requires all 16 worlds for everyone and leads to the uploaded Voided Forest. Four Santa Shop products are linked and off sale pending testing. The 16 earlier products remain on sale. The file in the repository root is the original backup. [Previous build](releases/TEST-12/README.md)
 
 ## Quickstart
 

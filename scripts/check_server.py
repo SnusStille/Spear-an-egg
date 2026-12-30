@@ -15,7 +15,8 @@ end
 local function warn(...) end
 local function nop() end
 local workspace={FindFirstChild=nop,GetAttribute=nop,GetServerTimeNow=function() return now end}
-local Random={new=nop}
+local roll=1000
+local Random={new=function() return {NextInteger=function(_,lo,hi) assert(lo==1 and hi==1000) return roll end} end}
 local remote={}
 for _,name in {"RedeemCode","IndexClaim","Feedback","SpearShop","DailyReward","Quests","HunterGuild","Achievements","LiveEventAdmin","OwnerAdmin","RealmLaunchAdmin","FeedbackAdmin","Purchase","PetInventory","ThrowSlot","EggEncounterPick","TutorialEggPick"} do
  remote[name]={IsA=function(_,kind) return kind=="RemoteFunction" end}
@@ -104,6 +105,11 @@ print("PASS default config all IDs unlinked, checkout disabled")
      rows=list(csv.DictReader(file))
     snapshot={r["Nyckel"]:r for r in rows}
     assert len(rows)==len(snapshot)==len(CATALOG)
+   import json
+   p+="local santaIds={}\n"
+   for key,uid in json.loads(Path("releases/TEST-13/Santa-IDs.json").read_text()).items():
+    assert key in ("SantaEgg1","SantaEgg3","SantaEgg10","SantaEgg50") and isinstance(uid,int)
+    p+=f"config.StilleProduct_{key}={uid} santaIds.{key}={uid}\n"
    p+="local catalogSnapshot={}\n"
    for kind,key,_,price,_ in CATALOG:
     identifier=VERIFIED_IDS[key]
@@ -296,7 +302,7 @@ for _,i in mods.ProductCatalog.Items do
  local decision="n/a"
  if not i.Pass and i.Id>0 then
   n+=1
-  local beforeGrant={d.SpinTickets,d.TrainBubbleCredit,d.LuckCharges,d.Money,d.Power,d.Boosts.Power,issued}
+  local beforeGrant={d.SpinTickets,d.TrainBubbleCredit,d.LuckCharges,d.Money,d.Power,d.Boosts.Power,issued,#d.SantaEggs}
   local id="order"..n
   decision=receipt(i.Id,id)
   if decision=="granted" then
@@ -309,6 +315,7 @@ for _,i in mods.ProductCatalog.Items do
     local pet=d.Pets["test"..issued]
     same=same and issued==beforeGrant[7]+1 and pet.PetId==i.PetId and pet.Locked and pet.Bonus==i.Bonus and pet.Income==4*(1+i.Bonus/100)
    elseif i.Key=="TrainingPotion" then same=same and d.Boosts.Power==beforeGrant[6]+900
+   elseif i.Kind=="SantaEgg" then same=same and #d.SantaEggs==beforeGrant[8]+i.Count
    elseif i.Kind=="Spin" then same=same and d.SpinTickets==beforeGrant[1]+i.Spins
    elseif i.Kind=="TrainBubble" then same=same and d.TrainBubbleCredit==beforeGrant[2]+1
    elseif i.Kind=="AutoTrain" then same=same and d.OwnedPasses.AutoTrain==true
@@ -638,7 +645,7 @@ do
   progression.Init()
  end
  initProgression()
- check("schema 3 normalizes numeric toggles",d._schema==3 and plr.ShowMyPets==false and plr.ShowOtherPets==true)
+ check("schema 4 normalizes toggles and initializes sealed eggs",d._schema==4 and #d.SantaEggs==0 and plr.ShowMyPets==false and plr.ShowOtherPets==true)
  check("bad audio and target restored to safe defaults",plr.MusicVolume==1 and plr.SfxVolume==1 and plr.ThrowTarget==0)
  check("private attributes cannot be set by old preferences",plr.StilleRole==nil and plr.AutoSkipOn==false)
  check("old exclusive spear cannot stay equipped",plr.EquippedSpearId=="Master_Spear")

@@ -1,0 +1,61 @@
+PASS normal account cannot use staff trip
+PASS cannot return from outside
+PASS last zone alone is insufficient
+PASS local cosmetics grant no trip
+PASS all sixteen worlds
+PASS unfinished tutorial rejected
+PASS unknown route rejected
+PASS distant player rejected
+PASS first departure prepared
+PASS single pending request
+PASS token bound to player
+PASS cancel invalidates ticket
+PASS expired ticket rejected
+PASS position rechecked on commit
+PASS pause blocks pending commit
+PASS respawn invalidates ticket
+PASS enter forest
+PASS server landing matches preload
+PASS no immediate bounce
+PASS forest exploration beyond old boundary
+PASS replay refused
+PASS landing within solid floor
+PASS exit allowed while paused
+PASS return fade before move
+PASS return state cleared
+PASS back outside mouth
+PASS pause blocks qualified staff
+PASS no staff bypass without Meadow
+PASS no staff bypass without Forest
+PASS no staff bypass without Desert
+PASS no staff bypass without Volcano
+PASS no staff bypass without Savanna
+PASS no staff bypass without Jungle
+PASS no staff bypass without Lagoon
+PASS no staff bypass without Frostpeak
+PASS no staff bypass without Primeval
+PASS no staff bypass without Abyss
+PASS no staff bypass without JadeRuins
+PASS no staff bypass without Paradise
+PASS no staff bypass without Umbral
+PASS no staff bypass without Wasteland
+PASS no staff bypass without Celestial
+PASS no staff bypass without ShatteredReality
+PASS staff tutorial required
+PASS qualified staff trip
+PASS staff return
+PASS staff back
+PASS return does not retrigger
+PASS progress rechecked after animation
+PASS repeat visit uses quick journey
+PASS prompt returns player
+PASS arrival pad returns player
+PASS fall recovery
+PASS busy staff cannot interrupt training
+PASS concurrent visits
+PASS independent returns
+PASS only guest left forest
+PASS staff can return
+PASS one shared model
+PASS disconnect invalidates ticket
+TOTAL 60

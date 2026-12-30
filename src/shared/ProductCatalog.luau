@@ -332,6 +332,35 @@ add({
 	Pass = false, Random = false,
 	Count = rainbow.Mult or 50,
 })
+-- One independent roll per egg. Integer weights in tenths of a percent
+-- are also the source of the pre-purchase odds. No gifts, luck or mutations.
+ProductCatalog.SantaPets = {
+	{ Id = "Frostpeak_1", Name = "Frostfang Wolf", Weight = 390 },
+	{ Id = "Frostpeak_2", Name = "Glacier Behemoth", Weight = 240 },
+	{ Id = "Frostpeak_3", Name = "Cryofang Sabertooth", Weight = 180 },
+	{ Id = "Frostpeak_4", Name = "Frozen Colossus", Weight = 120 },
+	{ Id = "Frostpeak_5", Name = "Avalanche Wyvern", Weight = 65 },
+	{ Id = "Abyss_6", Name = "Ocean Sovereign", Weight = 5 },
+}
+function ProductCatalog.SantaRoll(n)
+	if n < 1 or n > 1000 or n % 1 ~= 0 then return nil end
+	for _, pet in ProductCatalog.SantaPets do
+		n -= pet.Weight
+		if n <= 0 then return pet end
+	end
+	return nil
+end
+ProductCatalog.SantaPacks = {}
+for _, offer in { { 1, 80 }, { 3, 200 }, { 10, 640 }, { 50, 2800 } } do
+	local key = "SantaEgg" .. offer[1]
+	local item = {
+		Key = key, Kind = "SantaEgg", Name = "Santa Egg x" .. offer[1], Robux = offer[2],
+		Id = ShopBindings.Products[key] or 0, Pass = false, Random = true, Count = offer[1],
+	}
+	add(item)
+	table.insert(ProductCatalog.SantaPacks, item)
+end
+
 -- Deterministic rewards with a server grant path. Shared by the shop and checkout.
 function ProductCatalog.Supported(item)
 	if not item or item.Retired or item.Random then return false end

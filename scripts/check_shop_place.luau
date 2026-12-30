@@ -1,8 +1,10 @@
 local fs, roblox, luau = require("@lune/fs"), require("@lune/roblox"), require("@lune/luau")
-local path = require("@lune/process").args[1] or "releases/TEST-12/Spear-an-Egg-Stilledev-TEST-12.rbxl"
+local path = require("@lune/process").args[1] or "releases/TEST-13/Spear-an-Egg-Stilledev-TEST-13.rbxl"
 local place = roblox.deserializePlace(fs.readFile(path))
 local rs = place:GetService("ReplicatedStorage")
 local expected = require("@lune/serde").decode("json", fs.readFile("releases/TEST-10-SHOP/Stilledev-IDs-10.json"))
+local santa = require("@lune/serde").decode("json", fs.readFile("releases/TEST-13/Santa-IDs.json"))
+for key, id in santa do expected[key] = id end
 assert(rs:GetAttribute("StilleCheckout") == true)
 assert(rs.Shared.ShopBindings.Source == fs.readFile("src/shared/ShopBindings.luau"))
 local owner = luau.load(
@@ -56,7 +58,7 @@ for key, id in expected do
 	assert(catalog[key] == id, key)
 	count += 1
 end
-assert(count == 16)
+assert(count == 20)
 for key, id in v.Passes do
 	assert(id == (if isPass[key] then expected[key] else 0), key)
 	assert(wrong.Passes[key] == 0, key)
@@ -95,3 +97,10 @@ for i = 3, 6 do
 	assert(pet and pet.Archivable and pet:FindFirstChildWhichIsA("MeshPart"))
 end
 print("PASS shop sources, purchase, codes, index and spear remotes, four Rift models")
+
+for _, id in { "Frostpeak_1", "Frostpeak_2", "Frostpeak_3", "Frostpeak_4", "Frostpeak_5", "Abyss_6" } do
+	local pet = rs.Assets.Pets:FindFirstChild(id)
+	assert(pet and pet.Archivable and pet:IsA("Model") and pet:FindFirstChildWhichIsA("BasePart", true), id)
+	for _, child in pet:GetDescendants() do assert(not child:IsA("LuaSourceContainer"), id) end
+end
+print("PASS six Santa portraits")

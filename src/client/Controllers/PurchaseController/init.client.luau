@@ -152,6 +152,10 @@ local function present(data, flag: boolean?, flag2: boolean?)
 	local key = data.Key or r.K
 	local result = ProductCatalog.Get(key)
 	local kind = data.Kind or result and result.Kind
+	if kind == "SantaEgg" and result then
+		notice("SANTA SHOP", ("+%d Santa Egg%s! Open in Shop → Featured."):format(result.Count, if result.Count == 1 then "" else "s"))
+		return
+	end
 	local robux = if result then result.Robux else 0
 
 	if not flag and not flag2 and kind ~= "RiftEgg" and kind ~= "TrainBubble" then

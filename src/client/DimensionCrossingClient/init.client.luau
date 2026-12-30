@@ -135,7 +135,13 @@ local function depart(foundKey)
 		tell(if type(result) == "table" then result.reason else "unavailable")
 		return
 	end
+	if Workspace.StreamingEnabled and result.destination then
+		task.spawn(function()
+			pcall(function() LocalPlayer:RequestStreamAroundAsync(result.destination, 3) end)
+		end)
+	end
 	local maid = Util.Maid.new()
+	local finalTint = Color3.fromRGB(18, 12, 38)
 	local played, outcome = pcall(function()
 		local aborted = watchLife(maid, character, hum)
 		Util.lockPlayer(maid)
@@ -151,8 +157,16 @@ local function depart(foundKey)
 		maid:Add(function()
 			if state.releaseMusic then state.releaseMusic(1.5) end
 		end)
-		return Departure.play(state)
+		local result = Departure.play(state)
+		local lastFrame = state.cover.gui:FindFirstChildOfClass("Frame")
+		if lastFrame then finalTint = lastFrame.BackgroundColor3 end
+		return result
 	end)
+	-- Keep the veil independent of the departing camera and character locks.
+	local handoff = Util.Maid.new()
+	local veil = Util.cover(handoff, 9100)
+	veil.set(1, finalTint)
+	task.delay(6, function() handoff:Clean() end)
 	maid:Clean()
 	if not played then warn("[Crossing] Skipping unavailable animation", outcome) end
 	if character ~= LocalPlayer.Character or hum.Health <= 0 or outcome == "aborted" then
@@ -162,12 +176,29 @@ local function depart(foundKey)
 		if not sent or type(response) ~= "table" or not response.ok then
 			Cancel:FireServer(result.ticket)
 			tell(if type(response) == "table" then response.reason else "unavailable")
+		elseif response.destination then
+			local untilTime = os.clock() + 2
+			repeat
+				task.wait()
+				local _, _, root = liveCharacter()
+				if not root or character ~= LocalPlayer.Character then break end
+				local map = Workspace:FindFirstChild("VoidedForest")
+				if (root.Position - response.destination).Magnitude < 10 and map and map:FindFirstChild("Baseplate", true) then break end
+			until os.clock() >= untilTime
 		end
 	end
+	local elapsed = 0
+	local duration = if reducedMotion() then 0.12 else 0.46
+	while veil.gui.Parent and elapsed < duration do
+		elapsed += game:GetService("RunService").RenderStepped:Wait()
+		local t = math.min(1, elapsed / duration)
+		veil.set(1 - t*t*(3 - 2*t))
+	end
+	handoff:Clean()
 	debounce = false
 end
 
--- Keep an exit on screen even when the island's proximity prompt is out of
+-- Keep an exit on screen even when the forest's proximity prompt is out of
 -- view. Only the server can move a visitor back, including during a pause.
 local exitGui = Instance.new("ScreenGui")
 exitGui.Name = "RealmPreviewExit"
@@ -177,7 +208,7 @@ exitGui.DisplayOrder = 15
 exitGui.Enabled = false
 local exitButton = Instance.new("TextButton")
 exitButton.AnchorPoint = Vector2.new(0.5, 1)
-exitButton.Position = UDim2.new(0.5, 0, 1, -82)
+exitButton.Position = UDim2.new(0.5, 0, 1, -115)
 exitButton.Size = UDim2.fromOffset(212, 46)
 exitButton.BackgroundColor3 = Color3.fromRGB(39, 24, 76)
 exitButton.TextColor3 = Color3.new(1, 1, 1)
@@ -200,23 +231,107 @@ exitButton.Activated:Connect(function()
 	if not ok or type(response) ~= "table" or not response.ok then tell("unavailable") end
 	returning = false
 end)
+-- An expanding double spiral of water droplets. Client-only,
+-- non-interactive, with a second cleanup path if the character disappears.
+local function tide(origin)
+	if reducedMotion() then return end
+	local effect = Instance.new("Folder")
+	effect.Name = "RealmTide"
+	effect.Parent = Workspace
+	game:GetService("Debris"):AddItem(effect, 2)
+	local count = if lowGraphics() then 10 else 22
+	local beads = {}
+	for i = 1, count do
+		local bead = Instance.new("Part")
+		bead.Shape = Enum.PartType.Ball
+		bead.Material = Enum.Material.Neon
+		bead.Anchored, bead.CastShadow = true, false
+		bead.CanCollide, bead.CanTouch, bead.CanQuery = false, false, false
+		bead.Color = if i % 2 == 0 then Color3.fromRGB(62, 241, 252) else Color3.fromRGB(163, 153, 255)
+		bead.Position = origin
+		bead.Parent = effect
+		beads[i] = bead
+	end
+	task.spawn(function()
+		local elapsed = 0
+		while effect.Parent and elapsed < 1.5 and LocalPlayer:GetAttribute("RealmPreview") do
+			local t = elapsed / 1.5
+			for i, bead in beads do
+				local phase = math.floor((i - 1) / 2) / (count / 2)
+				local a = phase * 5 + t * 7 + (i % 2) * math.pi
+				local radius = 2.2 + t * 2.3
+				bead.Position = origin + Vector3.new(math.cos(a)*radius, -2.6 + (phase * 3 + 4)*t, math.sin(a)*radius)
+				bead.Size = Vector3.one * (0.12 + 0.22 * phase) * (1 - 0.6*t)
+				bead.Transparency = 0.1 + 0.9*t*t
+			end
+			elapsed += game:GetService("RunService").RenderStepped:Wait()
+		end
+		effect:Destroy()
+	end)
+end
+-- Cover the return triggered by the pad, the button or the admin panel.
+local returnVeil
+LocalPlayer:GetAttributeChangedSignal("RealmReturning"):Connect(function()
+	if not LocalPlayer:GetAttribute("RealmReturning") or returnVeil then return end
+	local maid = Util.Maid.new()
+	local cover = Util.cover(maid, 9100)
+	returnVeil = maid
+	local function fade(value, duration)
+		local dt, from = 0, cover.alpha
+		while dt < duration and cover.gui.Parent do
+			dt += game:GetService("RunService").RenderStepped:Wait()
+			cover.set(from + (value-from) * math.min(1, dt/duration), Color3.fromRGB(18, 12, 38))
+		end
+	end
+	local timeout = os.clock() + 4
+	fade(1, 0.18)
+	while LocalPlayer:GetAttribute("RealmReturning") and os.clock() < timeout do task.wait() end
+	fade(0, if reducedMotion() then 0.12 else 0.32)
+	maid:Clean()
+	returnVeil = nil
+end)
+-- Restore the exact lobby sky instances, including event settings.
+local forestSky = Util.Maid.new()
+local visitNumber = 0
 local function syncVisit()
+	visitNumber += 1
+	local visit = visitNumber
 	local inside = LocalPlayer:GetAttribute("RealmPreview") == true
 	exitGui.Enabled = inside
+	forestSky:Clean()
 	if not inside then return end
 	flag = false
 	task.spawn(function()
-		local island = Workspace:WaitForChild("StilledevRealmPreview", 5)
-		local core = island and island:WaitForChild("PortalCore", 3)
+		local lighting = game:GetService("Lighting")
+		local sky = ReplicatedStorage:WaitForChild("VoidSky", 5)
+		if visit ~= visitNumber or not sky then return end
+		for _, prior in lighting:GetChildren() do
+			if prior:IsA("Sky") or prior:IsA("Atmosphere") then
+				prior.Parent = nil
+				forestSky:Add(function() prior.Parent = lighting end)
+			end
+		end
+		for _, template in sky:GetChildren() do
+			if template:IsA("Sky") or template:IsA("Atmosphere") then
+				local copy = template:Clone()
+				forestSky:Add(copy)
+				copy.Parent = lighting
+			end
+		end
+	end)
+	task.spawn(function()
 		for _ = 1, 40 do
-			if not core or not LocalPlayer:GetAttribute("RealmPreview") then return end
+			if visit ~= visitNumber or not LocalPlayer:GetAttribute("RealmPreview") then return end
 			local _, _, root = liveCharacter()
-			if root and (root.Position - core.Position).Magnitude < 65 then
+			local landing = LocalPlayer:GetAttribute("RealmLanding")
+			if root and landing and (root.Position - landing).Magnitude < 65 then
 				local cam = Workspace.CurrentCamera
 				if cam and cam.CameraType == Enum.CameraType.Custom then
-					cam.CFrame = CFrame.lookAt(root.Position + Vector3.new(0, 4, 11), root.Position + Vector3.new(0, 3, -15))
+					local direction = root.CFrame.LookVector
+					cam.CFrame = CFrame.lookAt(root.Position + Vector3.yAxis * 4 - direction * 11, root.Position + direction * 15 + Vector3.yAxis * 3)
 				end
-				Screens.notice(Util, "REALM II   •   ISLAND PREVIEW", 3)
+				tide(root.Position)
+				Screens.notice(Util, "REALM II   •   VOIDED FOREST", 3)
 				return
 			end
 			task.wait(0.1)
@@ -226,7 +341,7 @@ end
 LocalPlayer:GetAttributeChangedSignal("RealmPreview"):Connect(syncVisit)
 syncVisit()
 
-local invitation = { title = "VISIT THE RIFT?", text = "Realm II preview • Return any time.", yes = "ENTER" }
+local invitation = { title = "ENTER THE VOIDED FOREST?", text = "Realm II • Return any time.", yes = "ENTER" }
 local key = "Corruption"
 local gate = Config.Portals[key]
 if gate.From == here then
@@ -258,7 +373,7 @@ if gate.From == here then
 				flag = false
 				if not RealmGate.CanEnter() then
 					tell("last world")
-				elseif not RealmGate.Tester() and LocalPlayer:GetAttribute("TutorialStep") ~= 0 then
+				elseif LocalPlayer:GetAttribute("TutorialStep") ~= 0 then
 					tell("finish the tutorial first")
 				else
 					dialog = Confirm.open(Util, frame, Config.Looks[gate.Look], invitation, function(accepted)

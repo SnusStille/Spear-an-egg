@@ -1973,10 +1973,10 @@ do
 		list(screen, 12)
 		local remote = ReplicatedStorage.Remotes:WaitForChild("RealmLaunchAdmin", 20)
 		local info = card(screen, UDim2.new(1, 0, 0, 106))
-		local status = text(info, "REALM II  •  ISLAND PREVIEW", 24, color2, {
+		local status = text(info, "REALM II  •  VOIDED FOREST", 24, color2, {
 			Font = FredokaOne, Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -32, 0, 30),
 		})
-		text(info, "Visit the island in this server. Use the ring or Return to Lobby to get back.", 16, result3, {
+		text(info, "Visit the Voided Forest. Use the arrival pad or Return to Lobby to get back.", 16, result3, {
 			TextWrapped = true, Position = UDim2.fromOffset(16, 43), Size = UDim2.new(1, -32, 0, 54),
 		})
 		local busy = false
@@ -1986,14 +1986,15 @@ do
 			local ok, response = pcall(function() return remote:InvokeServer(action, arg) end)
 			busy = false
 			if not ok or type(response) ~= "table" or not response.ok then
-				textLabel3.Text = if type(response) == "table" then tostring(response.reason) else "Portal unavailable"
+				local reason = if type(response) == "table" then response.reason else nil
+				textLabel3.Text = if reason == "last world" then "Unlock all 16 worlds before entering." else reason or "Portal unavailable"
 				textLabel3.TextColor3 = textColor4
 				return
 			end
 			textLabel3.TextColor3 = textColor3
 			return response
 		end
-		local trip = button(screen, "TRY THE TRIP (ONLY ME)", fromRGB(128, 69, 225), UDim2.new(1, 0, 0, 60), function()
+		local trip = button(screen, "VISIT REALM II  •  16/16 REQUIRED", fromRGB(128, 69, 225), UDim2.new(1, 0, 0, 60), function()
 			if ask("trip") then
 				frame.Visible = false
 				textLabel3.Text = ""
@@ -2022,13 +2023,13 @@ do
 			local response = ask("check")
 			if response then textLabel3.Text = if response.open then "Portal open" else "Portal paused" end
 		end)
-		text(screen, "Players need all 16 worlds and a completed tutorial. Staff can test here without changing their progress.", 16, result3, {
+		text(screen, "Everyone needs all 16 worlds and a completed tutorial. This shortcut only skips the walk to the portal.", 16, result3, {
 			TextWrapped = true, LayoutOrder = ord(), Size = UDim2.new(1, 0, 0, 68),
 		})
 		local function draw()
-			status.Text = if paused() then "REALM II  •  ENTRY PAUSED" else "REALM II  •  ISLAND PREVIEW"
+			status.Text = if paused() then "REALM II  •  ENTRY PAUSED" else "REALM II  •  VOIDED FOREST"
 			pause.Text = if paused() then "REOPEN ENTRY" else "PAUSE ENTRY"
-			trip.Text = if LocalPlayer:GetAttribute("RealmPreview") then "RETURN TO LOBBY" else "TRY THE TRIP (ONLY ME)"
+			trip.Text = if LocalPlayer:GetAttribute("RealmPreview") then "RETURN TO LOBBY" else "VISIT REALM II  •  16/16 REQUIRED"
 		end
 		ReplicatedStorage:GetAttributeChangedSignal("Realm2Open"):Connect(draw)
 		LocalPlayer:GetAttributeChangedSignal("RealmPreview"):Connect(draw)

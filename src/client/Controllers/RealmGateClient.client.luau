@@ -734,8 +734,8 @@ local function fn(model)
 				text = "REALM II"
 				text2 = "BACK IN A MOMENT"
 			elseif state2 == "open" and state.open then
-				text = if mine then "ALL 16 WORLDS UNLOCKED" else "STAFF ACCESS"
-				text2 = "ISLAND PREVIEW"
+				text = "ALL 16 WORLDS UNLOCKED"
+				text2 = "VOIDED FOREST"
 			elseif state2 == "open" then
 				text = "UNLOCK ALL 16 TO ENTER"
 				text2 = ("%d / %d WORLDS"):format(count3, RealmGate.Total)

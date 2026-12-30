@@ -143,5 +143,81 @@ now += 5
 boot("Codes")
 profile = D.Load(plr)
 check("code claim saved on rejoin", remote.RedeemCode.OnServerInvoke(plr, "Spear").code == "Already" and profile.SpinTickets == tickets + 1)
+-- Real Santa SKU bindings. Market, policy, datastore and random are all local doubles.
+local counts, expectedWeights = {}, {390, 240, 180, 120, 65, 5}
+for i = 1, 1000 do
+	local id = mods.ProductCatalog.SantaRoll(i).Id
+	counts[id] = (counts[id] or 0) + 1
+end
+for i, spec in mods.ProductCatalog.SantaPets do
+	check("exact odds " .. spec.Name, spec.Weight == expectedWeights[i] and counts[spec.Id] == expectedWeights[i])
+end
+check("outside odds domain", not mods.ProductCatalog.SantaRoll(0) and not mods.ProductCatalog.SantaRoll(1001))
+local function santa(action, key, confirmed)
+	now += 4
+	return remote.Purchase.OnServerInvoke(plr, action, key, confirmed)
+end
+services.PolicyService = { GetPolicyInfoForPlayerAsync = function() error("offline") end }
+check("policy unavailable blocks prompt", not santa("Buy", "SantaEgg1").ok)
+now += 15
+services.PolicyService.GetPolicyInfoForPlayerAsync = function() return {ArePaidRandomItemsRestricted = true} end
+check("policy restriction blocks prompt", not santa("SantaAccess").ok and not santa("Buy", "SantaEgg1").ok)
+now += 15
+services.PolicyService.GetPolicyInfoForPlayerAsync = function() return {ArePaidRandomItemsRestricted = false} end
+check("no free or client chosen outcome", not santa("OpenSanta", "Abyss_6").ok and not santa("Buy","SantaEgg100").ok)
+local coins = profile.TotalRobuxSpent
+for i, item in mods.ProductCatalog.SantaPacks do
+	local key, id = item.Key, item.Id
+	local cost, amount = ({80,200,640,2800})[i], ({1,3,10,50})[i]
+	check("Santa link " .. key, id == santaIds[key] and id > 0 and item.Count == amount and cost == item.Robux)
+	available[id], pricing[id] = false, cost
+	table.insert(productPages[2], { ProductId = id })
+	check("off sale " .. key, not santa("Buy",key).ok)
+	available[id] = true -- offline mock only
+	local prior = #profile.SantaEggs
+	check("prompt alone grants nothing " .. key, santa("Buy",key).ok and market.promptedProduct == id and #profile.SantaEggs == prior)
+	local order = "test_" .. key
+	roll = if i == 4 then 1000 else 1
+	if i == 1 then
+		P.failWrite = true
+		check("failed write defers Santa", receipt(id,order,cost) == "pending" and not santa("OpenSanta").ok)
+		P.failWrite = false
+	end
+	coins += cost
+	check("one sealed pack " .. key, receipt(id,order,cost)=="granted" and receipt(id,order,cost)=="granted"
+		and #profile.SantaEggs == prior + amount and #P.rows["101"].SantaEggs == prior + amount and profile.TotalRobuxSpent==coins)
+end
+players.PlayerRemoving.fire(plr)
+now += 5
+boot("Santa")
+profile = D.Load(plr)
+roll = 1
+check("rejoin preserves all 64 eggs and sealed Divine", #profile.SantaEggs == 64 and profile.SantaEggs[64] == "Abyss_6")
+check("replayed pack after rejoin", receipt(santaIds.SantaEgg50,"test_SantaEgg50",2800)=="granted" and #profile.SantaEggs == 64)
+services.PolicyService.GetPolicyInfoForPlayerAsync = function() return {ArePaidRandomItemsRestricted=true} end
+check("restricted cannot open", not santa("OpenSanta").ok and #profile.SantaEggs==64)
+now += 15
+services.PolicyService.GetPolicyInfoForPlayerAsync = function() return {ArePaidRandomItemsRestricted=false} end
+local add = D.AddPet
+D.AddPet = function() return nil end
+check("failed grant preserves egg", not santa("OpenSanta").ok and #profile.SantaEggs==64)
+D.AddPet = add
+local opened = santa("OpenSanta", "Frostpeak_1")
+local openedUid = "pet_" .. issued
+check("sealed roll beats client and later RNG", opened.ok and opened.id=="Abyss_6" and opened.remaining==63 and profile.Pets[openedUid].Locked)
+players.PlayerRemoving.fire(plr)
+now += 5
+boot("SantaOpen")
+profile = D.Load(plr)
+check("opening persisted on leave", #profile.SantaEggs==63 and profile.Pets[openedUid].PetId=="Abyss_6")
+D.IsStudio=true
+local token
+function remote.PurchaseResult:FireClient(_, kind, info)
+	if kind=="SimPrompt" then token=info.Token end
+end
+check("Studio cancel", santa("Buy","SantaEgg3").simulated and not santa("SimConfirm",token,false).ok and #profile.SantaEggs==63)
+check("Studio confirm once", santa("Buy","SantaEgg3").simulated and santa("SimConfirm",token,true).ok
+	and not santa("SimConfirm",token,true).ok and #profile.SantaEggs==66 and profile.TotalRobuxSpent==coins)
+D.IsStudio=false
 print("TOTAL_FAILED", fails)
 assert(fails == 0, "see failed tests")

@@ -8,7 +8,7 @@ RealmGate.Total = #Zones
 local function set()
 	local unlockedWorlds = LocalPlayer:GetAttribute("UnlockedWorlds")
 	if type(unlockedWorlds) ~= "string" then return nil end
-	local result = { [Zones[1].Id] = true }
+	local result = {}
 	for match in unlockedWorlds:gmatch("[^,]+") do
 		result[match] = true
 	end
@@ -32,11 +32,6 @@ end
 function RealmGate.Mine(): boolean
 	return RealmGate.Total > 0 and RealmGate.Count() == RealmGate.Total
 end
--- Cosmetic only. The server independently uses OwnerAuth and the loaded profile.
-function RealmGate.Tester(): boolean
-	local role = LocalPlayer:GetAttribute("StilleRole")
-	return role == "Owner" or role == "Admin" or game:GetService("RunService"):IsStudio()
-end
 function RealmGate.Next()
 	local result = set()
 	if result then
@@ -53,7 +48,7 @@ function RealmGate.Open(): boolean
 	return ReplicatedStorage:GetAttribute("Realm2Open") == true
 end
 function RealmGate.CanEnter()
-	return RealmGate.Open() and (RealmGate.Mine() or RealmGate.Tester())
+	return RealmGate.Open() and RealmGate.Mine()
 end
 local lastTime = -10
 function RealmGate.Say()
@@ -63,12 +58,12 @@ function RealmGate.Say()
 	local count = RealmGate.Count()
 	local text, text2
 
-	if RealmGate.Mine() or RealmGate.Tester() then
+	if RealmGate.Mine() then
 		if state == "paused" then
 			text = "BACK IN A MOMENT"
 			text2 = "Realm II is taking a short break."
 		elseif state == "open" then
-			text = "REALM II PREVIEW"
+			text = "VOIDED FOREST"
 			text2 = "Walk in!"
 		else
 			text = "YOU ARE READY!"

@@ -20,6 +20,10 @@ local passes = {
 }
 
 local products = {
+	SantaEgg1 = 0,
+	SantaEgg3 = 0,
+	SantaEgg10 = 0,
+	SantaEgg50 = 0,
 	Cash1 = 0,
 	Cash2 = 0,
 	Cash3 = 0,
@@ -82,6 +86,7 @@ for _, key in { "x2Cash", "x2Power", "AutoSkip", "AutoTrain" } do
 	passes[key] = settings:GetAttribute("StillePass_" .. key) or linked[key] or passes[key]
 end
 for _, key in {
+	"SantaEgg1", "SantaEgg3", "SantaEgg10", "SantaEgg50",
 	"Cash1", "Cash2", "Cash3", "Cash4", "Power1", "Power2", "Power3", "TrainingPotion",
 	"Exclusive_Rift_3", "Exclusive_Rift_4", "Exclusive_Rift_5", "Exclusive_Rift_6",
 } do

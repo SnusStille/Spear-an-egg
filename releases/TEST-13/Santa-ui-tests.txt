@@ -1,0 +1,4 @@
+PASS Santa layout, prices, hatch action, studio/allowed/sale true true false
+PASS Santa layout, prices, hatch action, studio/allowed/sale false true false
+PASS Santa layout, prices, hatch action, studio/allowed/sale false true true
+PASS Santa layout, prices, hatch action, studio/allowed/sale false false true

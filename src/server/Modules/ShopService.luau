@@ -113,6 +113,50 @@ end
 
 local supported = ProductCatalog.Supported
 
+-- Santa eggs are the only paid random item allowed through this flow.
+-- Access to the normal shop never implies access to paid random items.
+local policyCache = setmetatable({}, { __mode = "k" })
+local function santaAllowed(player, data)
+	if not activeProfile(player, data) then return false end
+	if DataService.IsStudio then return true end -- synthetic prompts only
+	local cached = policyCache[player]
+	if cached and cached.expires > os.clock() then return cached.allowed end
+	local ok, info = pcall(function()
+		return game:GetService("PolicyService"):GetPolicyInfoForPlayerAsync(player)
+	end)
+	if not activeProfile(player, data) then return false end
+	local allowed = ok and type(info) == "table" and info.ArePaidRandomItemsRestricted == false
+	policyCache[player] = { allowed = allowed, expires = os.clock() + (if allowed then 60 else 10) }
+	return allowed
+end
+
+local function fulfillable(item)
+	return supported(item) or (item ~= nil and item.Kind == "SantaEgg")
+end
+
+local function openSanta(player, data)
+	if not santaAllowed(player, data) then return { ok = false, reason = "Unavailable" } end
+	-- A delivery that has not made it to the store cannot be opened yet.
+	for _, pending in DataService.Meta[player].pendingReceipts or {} do
+		if type(pending) == "table" and pending.item.Kind == "SantaEgg" then
+			return { ok = false, reason = "Saving purchase" }
+		end
+	end
+	local queue = data.SantaEggs
+	local id = queue[#queue]
+	if not id then return { ok = false, reason = "No eggs" } end
+	local config = PetConfig.Get(id)
+	if not config then return { ok = false, reason = "Pet unavailable" } end
+	-- No yielding between removing a sealed result and granting its pet.
+	table.remove(queue)
+	local pet = DataService.AddPet(player, id, "Normal", "Normal", { Locked = true, Fresh = true })
+	if not pet then
+		table.insert(queue, id)
+		return { ok = false, reason = "Try again" }
+	end
+	return { ok = true, id = id, remaining = #queue }
+end
+
 local function packAmount(data, item)
 	if item.Kind == "Cash" then return shopConfig.CashBase(data.Money) * item.Pct end
 	if item.Kind == "Power" then return math.floor(shopConfig.PowerBase(data.Power) * item.Pct) end
@@ -130,7 +174,19 @@ end
 -- SECURITY: grant the exact catalog pet only. The client never supplies a
 -- bonus, instance ID, rarity, duration or item quantity.
 local function grantExtra(player, data, item)
-	if item.Kind == "Exclusive" then
+	if item.Kind == "SantaEgg" then
+		-- Save every outcome together with the receipt, before revealing any
+		-- of them. A reconnect cannot reroll, duplicate or split a pack.
+		local sealed = {}
+		local random = Random.new()
+		for _ = 1, item.Count do
+			local pet = ProductCatalog.SantaRoll(random:NextInteger(1, 1000))
+			if not pet or not PetConfig.Get(pet.Id) then return false end
+			table.insert(sealed, pet.Id)
+		end
+		for _, id in sealed do table.insert(data.SantaEggs, id) end
+		return true
+	elseif item.Kind == "Exclusive" then
 		if not PetConfig.Get(item.PetId) then return false end
 		local pet = DataService.AddPet(player, item.PetId, "Normal", "Normal", {
 			Locked = true, Bonus = item.Bonus,
@@ -147,6 +203,10 @@ local function grantExtra(player, data, item)
 end
 
 local function present(player, id, item, amount)
+	if item.Kind == "SantaEgg" then
+		local data = DataService.Get(player)
+		if data then player:SetAttribute("SantaEggs", #data.SantaEggs) end
+	end
 	if purchaseResult and player.Parent == Players then
 		purchaseResult:FireClient(player, "Granted", { Id = id, Key = item.Key, Kind = item.Kind, R = { A = amount } })
 	end
@@ -172,7 +232,13 @@ end
 local function requestPurchase(player, data, key)
 	local unavailable = { ok = false, reason = "Coming soon" }
 	local item = ProductCatalog.Get(key)
-	if not supported(item) or not activeProfile(player, data) then return unavailable end
+	if not fulfillable(item) or not activeProfile(player, data) then return unavailable end
+	if item.Kind == "SantaEgg" then
+		if not santaAllowed(player, data) then return { ok = false, reason = "Not available in your region" } end
+		for _, pet in ProductCatalog.SantaPets do
+			if not PetConfig.Get(pet.Id) then return unavailable end
+		end
+	end
 	if item.Key == "TrainingPotion" and (tonumber(data.Boosts.Power) or 0) + item.Seconds > 86400 then
 		return { ok = false, reason = "Potion time is full" }
 	end
@@ -383,7 +449,11 @@ function ShopService.Init()
 			if not DataService.Allow(player, "purchase", 6, 24) then return { ok = false, reason = "Slow down", why = "Try again shortly" } end
 			local data = DataService.Get(player)
 			if not data then return { ok = false } end
-			if action == "Catalog" then
+			if action == "SantaAccess" then
+				return { ok = santaAllowed(player, data) }
+			elseif action == "OpenSanta" then
+				return openSanta(player, data)
+			elseif action == "Catalog" then
 				local products = {}
 				if ProductCatalog.PaidEnabled then
 					for _, item in ipairs(ProductCatalog.Items) do
@@ -476,7 +546,7 @@ function ShopService.Init()
 			if balance + amount > 1e300 then return Enum.ProductPurchaseDecision.NotProcessedYet end
 			grantPack(player, item, amount)
 			granted = true
-		elseif item and supported(item) then
+		elseif item and fulfillable(item) then
 			granted = grantExtra(player, data, item)
 		elseif VoidSpearConfig.IsProduct(pid) then
 			local bundle = VoidSpearConfig.BundleForProduct(pid)
@@ -519,7 +589,7 @@ function ShopService.Init()
 			data.TotalRobuxSpent = (data.TotalRobuxSpent or 0) + spent
 		end
 		data.ProcessedPurchases[purchaseId] = true
-		meta.pendingReceipts[purchaseId] = if amount or supported(item) then { item = item, amount = amount } else true
+		meta.pendingReceipts[purchaseId] = if amount or fulfillable(item) then { item = item, amount = amount } else true
 		return confirm()
 	end
 end

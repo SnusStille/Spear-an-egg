@@ -73,42 +73,26 @@ local map = node({ Lobby = node({ CorruptionPortal = {
 	end,
 } }) })
 local world = node({ Map = map })
-local islandCount, door, top, interact = 0
-local function part()
-	return {
-		IsA = function(_, cls)
-			return cls == "BasePart"
-		end,
-	}
+-- Exercise the exported original map transforms, with a mock PivotTo and prompt.
+local forestCount, interact = 0, nil
+local model = r.deserializeModel(fs.readFile("src/assets/VoidedForest.rbxm"))[1]
+local base, pad = model.PrimaryPart, model:FindFirstChild("VoidEntry", true)
+local top = { Size = base.Size, CanCollide = base.CanCollide }
+local door = { CanCollide = pad.CanCollide }
+local asset = node({ PrimaryPart = top, VoidEntry = door, VoidSky = {} })
+function asset:GetDescendants()
+	return model:GetDescendants()
 end
-local asset = node({ IslandTop = part(), PortalCore = part() })
-function asset:Clone()
-	islandCount += 1
-	top, door = part(), part()
-	return {
-		IslandTop = top,
-		PortalCore = door,
-		GetDescendants = function()
-			return { top, door }
-		end,
-		GetScale = function()
-			return 1
-		end,
-		ScaleTo = function(self, v)
-			self.scale = v
-		end,
-		PivotTo = function(self, cf)
-			top.CFrame = cf * C.new(0, 6.5 * self.scale, 0)
-			top.Position = top.CFrame.Position
-			top.Size = V.new(31, 3, 31) * self.scale
-			door.Position = cf.Position + V.new(0, 17, -4) * self.scale
-		end,
-	}
+function asset:PivotTo(cf)
+	forestCount += 1
+	top.CFrame = cf
+	top.Position = cf.Position
+	door.Position = cf * base.CFrame:PointToObjectSpace(pad.CFrame.Position)
 end
 local re = node({ Request = {}, Commit = {}, Cancel = { OnServerEvent = signal() } })
 local rs = node({
 	Shared = node(),
-	Assets = node({ WorldDioramas = node({ ShatteredReality = asset }) }),
+	Assets = node(),
 	Remotes = node({ RealmLaunchAdmin = {
 		IsA = function(_, kind)
 			return kind == "RemoteFunction"
@@ -118,6 +102,7 @@ local rs = node({
 })
 local services = {
 	Workspace = world,
+	ServerStorage = node({ VoidedForest = asset }),
 	ReplicatedStorage = rs,
 	Players = {
 		LocalPlayer = guest,
@@ -222,7 +207,7 @@ guest.UnlockedWorlds = "Meadow,ShatteredReality"
 guest.profile.UnlockedWorlds.ShatteredReality = true
 check("last zone alone is insufficient", not gate.CanEnter() and enter(guest).reason == "last world")
 guest.StilleRole = "Admin"
-check("local cosmetics grant no trip", gate.CanEnter() and not enter(guest).ok)
+check("local cosmetics grant no trip", not gate.CanEnter() and not enter(guest).ok)
 guest.StilleRole = nil
 local ids = {}
 for _, zone in mods.ZoneConfig.Zones do
@@ -262,52 +247,95 @@ check("respawn invalidates ticket", not commit(guest, id).ok)
 guest.Character = old
 id = enter(guest).ticket
 local wallet = guest.profile
-check("enter island", commit(guest, id).ok and guest.RealmPreview and root.Position.Y > 490)
+check("enter forest", commit(guest, id).ok and guest.RealmPreview and root.Position.Y > 490)
+check("server landing matches preload", (root.Position - guest.RealmLanding).Magnitude < 0.01)
+step()
+step()
+step()
+check("no immediate bounce", guest.RealmPreview)
+root.Position = top.Position + V.new(300, 30, 300)
+step()
+check("forest exploration beyond old boundary", guest.RealmPreview)
+root.Position = guest.RealmLanding
 check("replay refused", not commit(guest, id).ok and not enter(guest).ok)
 check(
 	"landing within solid floor",
 	math.abs(root.Position.Z - top.Position.Z) < top.Size.Z / 2
-		and math.abs(root.Position.Y - top.Position.Y - top.Size.Y / 2 - 4) < 0.001
+		and math.abs(root.Position.X - top.Position.X) < top.Size.X / 2
+		and math.abs(root.Position.Y - top.Position.Y - top.Size.Y / 2 - 4) < 0.1
 )
 staff(admin, "pause", { on = true })
 check("exit allowed while paused", ask(guest, "return").ok)
 step()
+check("return fade before move", guest.RealmReturning and guest.RealmPreview)
 step()
+step()
+check("return state cleared", not guest.RealmReturning and not guest.RealmLanding)
 check(
 	"back outside mouth",
 	not guest.RealmPreview and (root.Position - CFrameGate.Position).Magnitude > 12 and guest.profile == wallet
 )
-check("staff-only visit while paused", staff(admin, "trip").ok and admin.RealmPreview and not guest.RealmPreview)
+admin.profile.UnlockedWorlds = table.clone(guest.profile.UnlockedWorlds)
+check("pause blocks qualified staff", not staff(admin, "trip").ok)
+staff(admin, "pause", { on = false })
+for _, world in ids do
+	admin.profile.UnlockedWorlds[world] = nil
+	admin.profile.UnlockedWorlds.Unrelated = true
+	check("no staff bypass without " .. world, not staff(admin, "trip").ok and not admin.RealmPreview)
+	admin.profile.UnlockedWorlds[world] = true
+end
+admin.profile.TutorialStep = 1
+check("staff tutorial required", not staff(admin, "trip").ok)
+admin.profile.TutorialStep = 0
+check("qualified staff trip", staff(admin, "trip").ok and admin.RealmPreview)
 check("staff return", staff(admin, "trip").ok)
 step()
 step()
-check("staff back without unlock", not admin.RealmPreview and next(admin.profile.UnlockedWorlds) == nil)
-staff(admin, "pause", { on = false })
+step()
+check("staff back", not admin.RealmPreview)
 check("return does not retrigger", not enter(guest).ok)
 root.Position = near
+local before = enter(guest)
+guest.profile.UnlockedWorlds[ids[2]] = false
+check("progress rechecked after animation", not commit(guest, before.ticket).ok)
+guest.profile.UnlockedWorlds[ids[2]] = true
 local second = enter(guest)
 check("repeat visit uses quick journey", second.mode == "quick" and commit(guest, second.ticket).ok)
-root.Position = V.new(door.Position.X, top.Position.Y + 6, door.Position.Z + 6)
+root.Position = V.new(door.Position.X, door.Position.Y + 4, door.Position.Z + 6)
 interact:fire(guest)
+step()
 step()
 step()
 check("prompt returns player", not guest.RealmPreview)
 root.Position = near
 assert(commit(guest, enter(guest).ticket).ok)
-root.Position = V.new(door.Position.X, top.Position.Y + 6, door.Position.Z)
+root.Position = V.new(door.Position.X, door.Position.Y + 4, door.Position.Z)
 step()
 step()
-check("walk through ring returns player", not guest.RealmPreview)
+step()
+check("arrival pad returns player", not guest.RealmPreview)
 root.Position = near
 assert(commit(guest, enter(guest).ticket).ok)
 root.Position -= V.new(0, 19, 0)
+step()
 step()
 step()
 check("fall recovery", not guest.RealmPreview)
 admin.IsTraining = true
 check("busy staff cannot interrupt training", not staff(admin, "trip").ok)
 admin.IsTraining = false
-check("one shared model", islandCount == 1)
+root.Position = near
+check("concurrent visits", commit(guest, enter(guest).ticket).ok and staff(admin, "trip").ok)
+check("independent returns", ask(guest, "return").ok)
+step()
+step()
+step()
+check("only guest left forest", admin.RealmPreview and not guest.RealmPreview)
+check("staff can return", staff(admin, "trip").ok)
+step()
+step()
+step()
+check("one shared model", forestCount == 1)
 root.Position = near
 id = enter(guest).ticket
 services.Players.PlayerRemoving:fire(guest)

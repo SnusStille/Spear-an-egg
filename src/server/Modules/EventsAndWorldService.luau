@@ -223,75 +223,67 @@ local function alive(player, member)
 		and (root.Position - GiantEggConfig.Center).Magnitude <= GiantEggConfig.MaxDistance
 end
 
--- Only one place is owned by this experience. Reuse its Shattered Reality
--- island for an in-server visit. No place IDs, TeleportData or profile writes.
+-- One place, one server-controlled visit. The uploaded forest stays in
+-- ServerStorage until the first eligible request. No extra universe or save.
 local function initCrossing(crossing)
 	local remotes = crossing:FindFirstChild("Remotes")
 	if not remotes or not remotes:FindFirstChild("Request") or not remotes:FindFirstChild("Commit")
 		or not remotes:FindFirstChild("Cancel") then return end
 	local http = game:GetService("HttpService")
 	local requests, visiting = {}, {}
-	local island, floor, exit
+	local forest, landing, exit
 	local function portal()
 		local map = Workspace:FindFirstChild("Map")
 		local lobby = map and map:FindFirstChild("Lobby")
 		return lobby and lobby:FindFirstChild("CorruptionPortal")
 	end
 
-	local function prepareIsland()
-		if island and island.Parent then return true end
-		local assets = ReplicatedStorage:FindFirstChild("Assets")
-		local worlds = assets and assets:FindFirstChild("WorldDioramas")
-		local original = worlds and worlds:FindFirstChild("ShatteredReality")
-		if not original or not original:FindFirstChild("IslandTop") or not original:FindFirstChild("PortalCore") then
-			return false
+	local function prepareForest()
+		if forest and forest.Parent then return true end
+		local original = game:GetService("ServerStorage"):FindFirstChild("VoidedForest")
+		local entry = original and original:FindFirstChild("VoidEntry", true)
+		if not entry or not original.PrimaryPart or not original:FindFirstChild("VoidSky") then return false end
+		-- SECURITY: only the sanitized, static map may be placed in Workspace.
+		for _, object in original:GetDescendants() do
+			if object:IsA("LuaSourceContainer") then return false end
 		end
-		local model = original:Clone()
-		model.Name = "StilledevRealmPreview"
-		model:ScaleTo(model:GetScale() * 2.4)
-		model:PivotTo(CFrame.new(1800, 480, 1800))
-		model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-		local top = model.IslandTop
-		for _, part in model:GetDescendants() do
-			if part:IsA("BasePart") then
-				part.Anchored = true
-				part.CanCollide = part == top
-				part.CanQuery = part == top
-				part.CanTouch = false
-			end
-		end
-		floor = top.Position + Vector3.yAxis * (top.Size.Y / 2)
-		local core = model.PortalCore.Position
-		exit = Vector3.new(core.X, floor.Y, core.Z)
+		original:PivotTo(CFrame.new(8000, 500, 8000))
+		exit = entry.Position
+		-- The original marker sits flush with the solid baseplate. Land on
+		-- clear ground beside it, outside the return radius.
+		landing = exit + Vector3.new(10, 4, 0)
 		local mark = Instance.new("Attachment")
-		mark.Position = top.CFrame:PointToObjectSpace(exit + Vector3.new(0, 5, 2))
-		mark.Parent = top
+		mark.Position = Vector3.new(0, 3, 0)
+		mark.Parent = entry
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.ActionText = "Return to lobby"
 		prompt.ObjectText = "Realm I"
 		prompt.RequiresLineOfSight = false
-		prompt.MaxActivationDistance = 13
+		prompt.MaxActivationDistance = 9
 		prompt.Parent = mark
 		prompt.Triggered:Connect(function(player)
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-			if visiting[player] and root and (root.Position - exit).Magnitude <= 18 then
+			if visiting[player] and root and (root.Position - exit).Magnitude <= 13 then
 				visiting[player].returning = true
 			end
 		end)
-		model.Parent = Workspace
-		island = model
+		original.VoidSky.Parent = ReplicatedStorage
+		original.Parent = Workspace
+		forest = original
 		return true
 	end
 
 	local function clear(player)
 		requests[player], visiting[player] = nil, nil
 		player:SetAttribute("RealmPreview", nil)
+		player:SetAttribute("RealmLanding", nil)
+		player:SetAttribute("RealmReturning", nil)
 	end
 
 	local function visit(player, character)
 		local root = character:FindFirstChild("HumanoidRootPart")
-		if not root or player.Character ~= character or not prepareIsland() then
-			return { ok = false, reason = "Preview unavailable" }
+		if not root or player.Character ~= character or not prepareForest() then
+			return { ok = false, reason = "Voided Forest unavailable" }
 		end
 		local gate = portal()
 		if not gate then return { ok = false, reason = "Portal unavailable" } end
@@ -301,9 +293,11 @@ local function initCrossing(crossing)
 		local visitState = { back = cf.Position + cf.LookVector * 14 + Vector3.yAxis * 4 }
 		visiting[player] = visitState
 		requests[player] = nil
-		local spawn = floor + Vector3.new(0, 4, 23)
+		local spawn = landing
 		root.AssemblyLinearVelocity = Vector3.zero
-		character:PivotTo(CFrame.lookAt(spawn, exit + Vector3.yAxis * 4))
+		root.AssemblyAngularVelocity = Vector3.zero
+		character:PivotTo(CFrame.lookAt(spawn, spawn + Vector3.new(0.35, 0, 1)))
+		player:SetAttribute("RealmLanding", landing)
 		player:SetAttribute("RealmPreview", true)
 		player:SetAttribute("Realm2Visited", true)
 		task.spawn(function()
@@ -315,15 +309,22 @@ local function initCrossing(crossing)
 					return
 				end
 				local offset = root.Position - exit
-				local inDoor = math.abs(offset.X) < 10 and math.abs(offset.Z) < 3
-				if visitState.returning or inDoor or offset.Y < -6 or offset.Magnitude > 75 then
+				local inDoor = math.abs(offset.X) < 5 and math.abs(offset.Z) < 5 and math.abs(offset.Y) < 8
+				if visitState.returning or inDoor or offset.Y < -6 or offset.Magnitude > 950 then
 					local back = visitState.back
 					if Workspace.StreamingEnabled and offset.Y >= -6 then
 						pcall(function() player:RequestStreamAroundAsync(back, 2) end)
 					end
 					if visiting[player] ~= visitState then return end
+					-- Let the client cover a normal return, without delaying fall recovery.
+					if offset.Y >= -6 then
+						player:SetAttribute("RealmReturning", true)
+						task.wait(0.24)
+						if visiting[player] ~= visitState then return end
+					end
 					if player.Character == character and root.Parent then
 						root.AssemblyLinearVelocity = Vector3.zero
+						root.AssemblyAngularVelocity = Vector3.zero
 						character:PivotTo(CFrame.lookAt(back, back + cf.LookVector))
 					end
 					clear(player)
@@ -331,7 +332,7 @@ local function initCrossing(crossing)
 				end
 			end
 		end)
-		return { ok = true, result = "preview" }
+		return { ok = true, result = "forest", destination = spawn }
 	end
 
 	local function eligible(player, direct)
@@ -344,19 +345,18 @@ local function initCrossing(crossing)
 			or player:GetAttribute("IsTraining") or player:GetAttribute("GiantEggFight") or player:GetAttribute("InEncounter") then
 			return "Finish your current action first"
 		end
-		if direct then
-			if not OwnerAuth.IsAdmin(player) then return "Not authorized" end
-			return nil
-		end
+		if direct and not OwnerAuth.IsAdmin(player) then return "Not authorized" end
 		if ReplicatedStorage:GetAttribute("Realm2Open") ~= true or crossing:GetAttribute("TravelOpen") ~= true then
 			return "paused"
 		end
-		if not OwnerAuth.IsAdmin(player) then
-			if data.TutorialStep ~= 0 then return "finish the tutorial first" end
-			for _, zone in ZoneConfig.Zones do
-				if data.UnlockedWorlds[zone.Id] ~= true then return "last world" end
-			end
+		-- Every route, including the staff shortcut and the final commit,
+		-- requires the actual set of worlds on the loaded server profile.
+		if data.TutorialStep ~= 0 then return "finish the tutorial first" end
+		if type(data.UnlockedWorlds) ~= "table" or #ZoneConfig.Zones < 16 then return "last world" end
+		for _, zone in ZoneConfig.Zones do
+			if data.UnlockedWorlds[zone.Id] ~= true then return "last world" end
 		end
+		if direct then return nil end
 		local gate = portal()
 		if not gate then return "Portal unavailable" end
 		local delta = gate:GetPivot():PointToObjectSpace(root.Position)
@@ -393,10 +393,10 @@ local function initCrossing(crossing)
 		end
 		local reason = eligible(player, false)
 		if reason then return { ok = false, reason = reason } end
-		if not prepareIsland() then return { ok = false, reason = "Preview unavailable" } end
+		if not prepareForest() then return { ok = false, reason = "Voided Forest unavailable" } end
 		local token = http:GenerateGUID(false)
 		requests[player] = { ticket = token, character = player.Character, expires = os.clock() + 45 }
-		return { ok = true, mode = if player:GetAttribute("Realm2Visited") then "quick" else "first", ticket = token }
+		return { ok = true, mode = if player:GetAttribute("Realm2Visited") then "quick" else "first", ticket = token, destination = landing }
 	end
 	remotes.Commit.OnServerInvoke = function(player, ticket)
 		local pending = requests[player]

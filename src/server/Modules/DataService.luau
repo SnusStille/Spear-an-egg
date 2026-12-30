@@ -27,7 +27,7 @@ local VipConfig = require(Shared:WaitForChild("VipConfig"))
 -- =====================================================================
 -- Schema: profile tables carry `_schema`. Bump SCHEMA_VERSION when the
 -- shape changes and teach migrateProfile() below to upgrade old saves.
-local SCHEMA_VERSION = 3
+local SCHEMA_VERSION = 4
 local LOAD_MAX_ATTEMPTS = 4
 local SAVE_MAX_ATTEMPTS = 3
 local AUTOSAVE_INTERVAL_SECONDS = 180
@@ -142,6 +142,7 @@ local function createDefaultData()
 		-- MarketplaceService PurchaseIds already granted (ProcessReceipt
 		-- idempotency — Roblox may deliver the same receipt twice).
 		ProcessedPurchases = {},
+		SantaEggs = {}, -- sealed results, only the count is replicated
 		-- Paid training-bubble credits (stocked ONLY by ProcessReceipt for
 		-- the TrainBubble product; consumed by TrainingService buyPaid).
 		TrainBubbleCredit = 0,
@@ -380,6 +381,7 @@ function DataService.SyncAttributes(player)
 	player:SetAttribute("SpinPaidAllowed", true)
 	player:SetAttribute("PaidTradeAllowed", true)
 	player:SetAttribute("StarterPackEligible", true)
+	player:SetAttribute("SantaEggs", #data.SantaEggs)
 	player:SetAttribute("DataSaving", if DataService.IsStudio then "studio" else "datastore")
 	player:SetAttribute("DataLoaded", true)
 	local now = os.time()
@@ -659,6 +661,8 @@ local function migrateProfile(data, fromVersion)
 	if not validTarget(data, settings.ThrowTarget) then settings.ThrowTarget = 0 end
 	if settings.TitleLook ~= "Classic" then settings.TitleLook = "Throne" end
 	if not table.find({ "M", "D", "MD", "DM" }, settings.PerfAuto) then settings.PerfAuto = "" end
+	-- v3 -> v4. A missing queue starts empty via the default merge.
+	-- Never replace an existing queue, including on an older profile.
 	if fromVersion >= SCHEMA_VERSION then
 		return
 	end

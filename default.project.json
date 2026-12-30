@@ -14,6 +14,13 @@
       }
     },
 
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "VoidedForest": {
+        "$path": "src/assets/VoidedForest.rbxm"
+      }
+    },
+
     "ServerScriptService": {
       "$path": "src/server"
     },

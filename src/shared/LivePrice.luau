@@ -76,7 +76,7 @@ end
 -- requires the user's current Roblox price. A missing value means offline.
 function LivePrice.Verified(key)
 	local item = itemFor(key)
-	if not item or not ProductCatalog.Supported(item) then return nil end
+	if not item or (item.Kind ~= "SantaEgg" and not ProductCatalog.Supported(item)) then return nil end
 	if RunService:IsStudio() then return item.Robux end
 	if not ProductCatalog.PaidEnabled or item.Id <= 0 then return nil end
 	local cached = valuesByKey[ck(item.Id, item.Pass)]

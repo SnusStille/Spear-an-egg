@@ -4651,6 +4651,231 @@ local function exclusiveCreatures(exclusives)
 end
 
 divider("Featured", "Featured")
+-- Santa Shop lives in Featured, using the same scaled canvas and checkout.
+-- Keep it self-contained so a missing portrait cannot break the other tabs.
+do
+	local function mountSanta()
+		local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Purchase")
+		local cache = require(Shared:WaitForChild("ViewportModelCache"))
+		local art = require(Shared:WaitForChild("IndexArt"))
+		local studio = RunService:IsStudio()
+		local pos = UDim2.fromOffset
+		local gold, mint = fromRGB(255, 221, 100), fromRGB(162, 255, 218)
+		local pine, wine = fromRGB(6, 43, 42), fromRGB(144, 14, 43)
+		local panel = new("Frame", {
+			Name = "SantaShop", LayoutOrder = nextOrder(), Size = pos(736, 354),
+			BackgroundColor3 = white, BorderSizePixel = 0,
+		}, list3)
+		corner(panel, 19)
+		stroke(panel, 3, gold, true)
+		grad(panel, { {0, fromRGB(26, 132, 84)}, {0.52, fromRGB(9, 78, 64)}, {1, pine} }, 65)
+
+		local function tile(parent, class, x, y, w, h, bg, radius)
+			local part = new(class, {
+				Position = pos(x, y), Size = pos(w, h), BackgroundColor3 = bg, BorderSizePixel = 0,
+			}, parent)
+			if class == "TextButton" then part.Text = "" end
+			corner(part, radius)
+			return part
+		end
+		local function caption(parent, words, x, y, w, h, size, tint)
+			local label = text(parent, words, size, tint, if size >= 23 then 2.5 else 1.6, {
+				Position = pos(x, y), Size = pos(w, h), TextScaled = true, TextWrapped = true, ZIndex = 3,
+			})
+			new("UITextSizeConstraint", { MaxTextSize = size }, label)
+			return label
+		end
+		local function scene(parent, x, y, w, h)
+			local frame = new("ViewportFrame", {
+				BackgroundTransparency = 1, Position = pos(x, y), Size = pos(w, h),
+				Ambient = fromRGB(199, 205, 226), LightColor = fromRGB(255, 241, 209),
+				LightDirection = Vector3.new(-0.65, -1, -0.5), ZIndex = 2,
+			}, parent)
+			frame.CurrentCamera = new("Camera", { FieldOfView = 36 }, frame)
+			return frame
+		end
+
+		local ribbon = tile(panel, "Frame", 12, 10, 248, 45, white, 12)
+		vgrad(ribbon, fromRGB(244, 51, 57), wine)
+		stroke(ribbon, 2, gold, true)
+		caption(ribbon, "SANTA SHOP", 5, 0, 238, 43, 33, gold)
+		caption(panel, "SANTA EGG", 275, 6, 183, 31, 25, white)
+		caption(panel, "One pet per egg", 275, 34, 183, 20, 16, mint)
+		local stamp = tile(panel, "Frame", 474, 14, 248, 35, pine, 18)
+		caption(stamp, if studio then "STUDIO  •  NO ROBUX" else "FIXED ODDS  •  NO BOOSTS", 6, 0, 236, 35, 17, gold)
+		for i = 0, 14 do
+			local size = if i % 3 == 0 then 4 else 3
+			tile(panel, "Frame", 18 + i*50, 59 + (i % 3), size, size, if i % 2 == 0 then gold else mint, 4)
+		end
+
+		-- An original stepped 3D Santa egg with a quilted white rim and gilded buckle.
+		local function buildEgg()
+			local frame = scene(panel, 1, 68, 139, 151)
+			local red, dark = fromRGB(220, 22, 38), fromRGB(26, 23, 38)
+			local function block(x, y, z, w, h, d, tint)
+				new("Part", {
+					CFrame = CFrame.new(x, y, z), Size = Vector3.new(w, h, d), Anchored = true,
+					CanCollide = false, Material = Enum.Material.SmoothPlastic, Color = tint,
+				}, frame)
+			end
+			for i, w in { 2.4, 3.4, 4, 4.3, 4.3, 4.1, 3.7, 3.3, 2.9, 2.25, 1.45 } do
+				local y = (i - 6)*0.46
+				local tint = if i == 4 or i == 5 then dark elseif i == 9 then white else red
+				block(0, y, 0, w, 0.47, w*0.68, tint)
+				block(0, y, 0, w*0.68, 0.47, w, tint)
+				block(0, y, 0, w*0.87, 0.47, w*0.87, tint)
+				if i < 4 or (i > 5 and i < 9) then block(0, y, w/2, 0.45, 0.47, 0.05, white) end
+			end
+			for i = -2, 2 do block(i*0.6, 1.42, 1.42 - 0.08*math.abs(i), 0.57, 0.57, 0.35, white) end
+			block(0, -0.69, 2.22, 1.55, 1.31, 0.29, gold)
+			block(0, -0.69, 2.38, 1.02, 0.78, 0.1, dark)
+			block(0.35, -0.69, 2.44, 0.75, 0.21, 0.12, gold)
+			frame.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(3.1, 1.8, 9.2), Vector3.zero)
+		end
+
+		local cards, offers = {}, {}
+		local tones = { mint, fromRGB(122, 224, 255), fromRGB(204, 169, 255), fromRGB(255, 168, 102), fromRGB(255, 135, 174), gold }
+		for i, pet in ProductCatalog.SantaPets do
+			local divine = pet.Id == "Abyss_6"
+			local card = tile(panel, "Frame", 140 + (i-1)*98, 72, 91, 147, white, 10)
+			card.Name = pet.Id
+			vgrad(card, if divine then fromRGB(122, 87, 32) else fromRGB(16, 54, 57), fromRGB(13, 30, 45))
+			stroke(card, if divine then 3 else 1.5, tones[i], true)
+			caption(card, if divine then "DIVINE" else pet.Name:gsub(" ", "\n"), 2, 3, 87, 33, if divine then 19 else 15, tones[i])
+			if divine then caption(card, pet.Name, 1, 94, 89, 19, 12, gold) end
+			local stripe = tile(card, "Frame", 6, 115, 79, 27, tones[i], 9)
+			caption(stripe, tostring(pet.Weight / 10) .. "%", 0, 0, 79, 27, 21, white)
+			cards[i] = card
+		end
+
+		local function portrait(i, pet, pets)
+			local source = pets:FindFirstChild(pet.Id)
+			if not source or not source:IsA("Model") then return end
+			local clone = cache.Clone(source)
+			local bounds, size = clone:GetBoundingBox()
+			clone:PivotTo(clone:GetPivot() - bounds.Position)
+			local frame = scene(cards[i], 1, if i == 6 then 20 else 29, 89, 84)
+			clone.Parent = frame
+			frame.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(-0.45, 0.2, -1).Unit * size.Magnitude * 1.55, Vector3.zero)
+			art.Fit(frame, clone, pet, true)
+		end
+		local status = caption(panel, "Checking availability…", 14, 300, 457, 43, 17, mint)
+		local open = tile(panel, "TextButton", 482, 300, 240, 42, white, 13)
+		vgrad(open, fromRGB(255, 94, 75), wine)
+		stroke(open, 2, gold, true)
+		local openText = caption(open, "NO EGGS", 6, 0, 228, 42, 20, white)
+		local allowed, busy = false, false
+		local function updateCount()
+			local n = LocalPlayer:GetAttribute("SantaEggs") or 0
+			openText.Text = if busy then "OPENING…" elseif n > 0 then "OPEN EGG  •  " .. n .. " LEFT" else "NO EGGS YET"
+			openText.TextTransparency = if n > 0 then 0 else 0.32
+			open.Active = allowed and not busy and n > 0
+		end
+		LocalPlayer:GetAttributeChangedSignal("SantaEggs"):Connect(updateCount)
+		updateCount()
+		open.Activated:Connect(function()
+			if busy or not allowed or (LocalPlayer:GetAttribute("SantaEggs") or 0) <= 0 then return end
+			busy = true
+			updateCount()
+			local ok, reply = pcall(function() return remote:InvokeServer("OpenSanta") end)
+			busy = false
+			updateCount()
+			if not ok or not reply or not reply.ok then
+				status.Text = if ok and reply and reply.reason then reply.reason else "Check your pets and try again."
+				return
+			end
+			for i, pet in ProductCatalog.SantaPets do
+				if pet.Id == reply.id then
+					status.Text = (if i == 6 then "DIVINE!   " else "HATCHED   ") .. pet.Name .. "   •   " .. pet.Weight/10 .. "%"
+					status.TextColor3 = tones[i]
+					local ring = cards[i]:FindFirstChildOfClass("UIStroke")
+					ring.Thickness = 5
+					tween(ring, 0.75, { Thickness = if i == 6 then 3 else 1.5 })
+					NoticeBanner.Show(if i == 6 then "DIVINE!" else "SANTA EGG", pet.Name .. " added to Pets", "ok", 3)
+					break
+				end
+			end
+		end)
+		for i, item in ProductCatalog.SantaPacks do
+			local buy = tile(panel, "TextButton", 14 + (i-1)*179, 232, 171, 57, white, 12)
+			buy.Name = item.Key
+			vgrad(buy, fromRGB(134, 241, 64), fromRGB(12, 153, 72))
+			stroke(buy, 2.5, pine, true)
+			caption(buy, item.Count .. (if item.Count == 1 then " EGG" else " EGGS"), 0, 1, 171, 21, 17, white)
+			local icon = new("ImageLabel", {
+				Image = ShopFxAssets.Robux, BackgroundTransparency = 1, Position = pos(31, 25), Size = pos(26, 26), Visible = false,
+			}, buy)
+			local amount = caption(buy, "…", 0, 21, 171, 33, 25, white)
+			buy.Active = false
+			buy.Activated:Connect(function()
+				if not allowed or not buy.Active then return end
+				if currentPlayer then
+					NoticeBanner.Show("SANTA SHOP", "Santa eggs cannot be gifted.", "info")
+					return
+				end
+				purchase(item.Key)
+			end)
+			offers[i] = function()
+				local price = if allowed then LivePrice.Verified(item.Key) else nil
+				local ready = price ~= nil
+				buy.Active, buy.AutoButtonColor = ready, ready
+				buy.BackgroundColor3 = if ready then white else fromRGB(137, 151, 158)
+				icon.Visible = ready
+				amount.Position = pos(if ready then 53 else 0, 21)
+				amount.Size = pos(if ready then 93 else 171, 33)
+				amount.Text = if ready then tostring(price) else "OFF SALE"
+				return ready
+			end
+		end
+
+		local mounted, generation = false, 0
+		local function refresh()
+			generation += 1
+			local token = generation
+			if not gui.Enabled then return end
+			allowed = false
+			updateCount()
+			for _, offer in offers do offer() end
+			status.TextColor3 = mint
+			status.Text = "Checking availability…"
+			if not mounted then
+				mounted = true
+				task.spawn(function()
+					buildEgg()
+					local assets = ReplicatedStorage:WaitForChild("Assets", 8)
+					local pets = assets and assets:WaitForChild("Pets", 8)
+					if not pets then return end
+					for i, pet in ProductCatalog.SantaPets do
+						local ok, err = pcall(portrait, i, pet, pets)
+						if not ok then warn("[SantaShop] Portrait unavailable", pet.Id, err) end
+					end
+				end)
+			end
+			local ok, reply = pcall(function() return remote:InvokeServer("SantaAccess") end)
+			if generation ~= token then return end
+			allowed = ok and reply ~= nil and reply.ok == true
+			updateCount()
+			if not allowed then
+				status.Text = "Paid random eggs are unavailable for this account."
+				return
+			end
+			local initial = true
+			while gui.Enabled and generation == token do
+				local ready = false
+				for _, offer in offers do if offer() then ready = true end end
+				if initial or status.Text == "Sales are currently closed." then
+					status.Text = if ready then "Fixed odds  •  Duplicates possible  •  No luck boosts" else "Sales are currently closed."
+					initial = false
+				end
+				task.wait(2)
+			end
+		end
+		gui:GetPropertyChangedSignal("Enabled"):Connect(refresh)
+	end
+	local ok, err = pcall(mountSanta)
+	if not ok then warn("[SantaShop] Cannot mount", err) end
+end
+
 
 exclusiveCreatures(RobuxShopConfig.Exclusives)
 divider("Cash Packs", "Cash", "AT DELIVERY  •  $2,500 MIN BASE")
