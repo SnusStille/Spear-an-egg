@@ -11,6 +11,15 @@ local anchors = {
 	Vector3.new(32, 2, 24),
 	Vector3.new(-5, 6, -46),
 	Vector3.new(-41, 3, 157),
+	Vector3.new(-126, 4, 129),
+	Vector3.new(-187, 4, 83),
+	Vector3.new(-168, 3, 186),
+	Vector3.new(-59, 5, 245),
+	Vector3.new(-149, 1, 267),
+	Vector3.new(-166, 6, 313),
+	Vector3.new(-204, 2, 218),
+	Vector3.new(122, 15, 121),
+	Vector3.new(49, 21, 328),
 }
 local days = { "1", "28", "35", "49", "50", "???" }
 local function count(set)
@@ -53,15 +62,10 @@ function Realm.Collect(research, kind, i)
 	end
 	if kind == "Crystal" and i <= #anchors then
 		local key = tostring(i)
-		if research.Ready or research.Crystals[key] then
+		if not research.Pickaxe or research.Crystals[key] or count(research.Crystals) >= 6 then
 			return false
 		end
 		research.Crystals[key] = true
-		if count(research.Crystals) == #anchors then
-			research.Hunts += 1
-			research.Eggs += 1
-			research.Ready = true
-		end
 		return true
 	elseif kind == "Note" and i <= #days then
 		local key = days[i]
@@ -78,9 +82,28 @@ function Realm.Collect(research, kind, i)
 	return false
 end
 
+-- Time is synchronized to the actual half hour, never server uptime.
+function Realm.Window(now)
+	local start = math.floor(now / 1800) * 1800
+	return start, start + 600, start + 1800
+end
 function Realm.NewFight(now, participants)
-	local hp = 160 + math.clamp(participants - 1, 0, 7) * 80
-	return { hp = hp, max = hp, hits = {}, nextHit = {}, pulse = now + 7, ends = now + 90 }
+	local start, ends = Realm.Window(now)
+	if now >= ends then
+		return nil
+	end
+	local hp = 13000 + math.clamp(participants - 1, 0, 9) * 6500
+	return { hp = hp, max = hp, hits = {}, nextHit = {}, pulse = now + 7, ends = ends, start = start }
+end
+
+function Realm.Pay(research, round, hits)
+	if not hits or hits < 1 or research.LastDragon >= round.start then
+		return false
+	end
+	research.LastDragon = round.start
+	research.Wins += 1
+	research.Pearls += 5
+	return true
 end
 
 function Realm.Strike(fight, player, now)
@@ -88,7 +111,7 @@ function Realm.Strike(fight, player, now)
 		return
 	end
 	local critical = now >= fight.pulse - 1.6 and now < fight.pulse - 0.4
-	local damage = if critical then 20 else 10
+	local damage = if critical then 400 else 200
 	fight.nextHit[player] = now + 0.85
 	fight.hits[player] = (fight.hits[player] or 0) + 1
 	fight.hp = math.max(0, fight.hp - damage)
@@ -126,20 +149,70 @@ local function setupPets()
 	end
 end
 
-function Realm.Hatch(player, research, random)
-	if research.Eggs < 1 then
+-- SECURITY: an inventory egg or six distinct veins, plus a server-priced
+-- optional infusion. No remote accepts a price, pet ID or mutation odds.
+local cost = { Hatch = 0, Golden = 5, Void = 10, Astral = 25 }
+function Realm.Hatch(player, research, random, choice)
+	local price = cost[choice]
+	if not price or research.Pearls < price then
+		return
+	end
+	local stored = research.Eggs > 0
+	if not stored and count(research.Crystals) < 6 then
 		return
 	end
 	local n = random:NextInteger(1, 100)
 	local spec = Pets.ForestPets[if n <= 65 then 1 elseif n <= 95 then 2 else 3]
 	local size, visual = Mutations.Roll(random, 1)
-	research.Eggs -= 1
+	if choice ~= "Hatch" then
+		visual = choice
+	end
+	local prior = research.Crystals
+	if stored then
+		research.Eggs -= 1
+	else
+		research.Crystals = {}
+		research.Hunts += 1
+	end
+	research.Pearls -= price
 	local pet = Data.AddPet(player, spec.Id, size, visual, { Locked = true, Fresh = true })
 	if not pet then
-		research.Eggs += 1
+		if stored then
+			research.Eggs += 1
+		else
+			research.Crystals = prior
+			research.Hunts -= 1
+		end
+		research.Pearls += price
 		return
 	end
 	return Mutations.FullName(spec.Name, size, visual), spec.Id, visual
+end
+function Realm.PlaceMerchant(origin)
+	local kit = game:GetService("ServerStorage"):WaitForChild("VoidRelics")
+	local npc = kit.Mira
+	local point = origin + Vector3.new(17, 0.12, 19)
+	npc:PivotTo(CFrame.lookAt(point, origin + Vector3.new(15, 0.12, 0)))
+	local face = npc.Face
+	local sign = Instance.new("BillboardGui")
+	sign.Name = "VoidShop"
+	sign.Size = UDim2.fromOffset(192, 56)
+	sign.StudsOffsetWorldSpace = Vector3.new(0, 3.8, 0)
+	sign.MaxDistance = 85
+	sign.AlwaysOnTop = true
+	sign.Parent = face
+	local title = Instance.new("TextLabel")
+	title.BackgroundTransparency = 1
+	title.Size = UDim2.fromScale(1, 1)
+	title.Text = "VOID SHOP\nMira • Riftkeeper"
+	title.Font = Enum.Font.FredokaOne
+	title.TextSize = 20
+	title.TextColor3 = Color3.fromRGB(180, 234, 255)
+	title.TextStrokeTransparency = 0
+	title.Parent = sign
+	npc.Parent = workspace
+	kit.Parent = Storage
+	return npc.Tunic
 end
 
 function Realm.Init(crossing)
@@ -148,7 +221,8 @@ function Realm.Init(crossing)
 	remote.Name = "VoidRealm"
 	remote.Parent = Storage:WaitForChild("Remotes")
 	local fight, center
-	local cooldown = 0
+	local shopPart, lastSlot
+	local shopping = {}
 
 	local function eligible(player)
 		if
@@ -186,39 +260,23 @@ function Realm.Init(crossing)
 		end
 	end
 	local function send(player, research)
-		local which, page
-		for i = 1, #anchors do
-			if not research.Crystals[tostring(i)] then
-				which = i
-				break
-			end
-		end
-		for i, day in days do
-			if not research.Notes[day] then
-				page = i
-				break
-			end
-		end
 		remote:FireClient(player, "Progress", {
 			crystals = count(research.Crystals),
 			notes = count(research.Notes),
 			eggs = research.Eggs,
-			target = which,
-			page = page,
-			ready = research.Ready == true,
-			wins = research.Wins,
+			pickaxe = research.Pickaxe,
+			pearls = research.Pearls,
 		})
 	end
 	local function prompt(part, kind, i, body)
 		local object = Instance.new("ProximityPrompt")
 		object.Name = "Void" .. kind .. i
-		object.ActionText = if body then "Read journal" else "Attune crystal"
+		object.ActionText = if body then "Read journal" else "Mine crystal"
 		object.ObjectText = if body then "Day " .. days[i] else "Void Crystal"
 		object.RequiresLineOfSight = false
-		object.MaxActivationDistance = 13
-		object.HoldDuration = 0.32
+		object.MaxActivationDistance = if body then 7 else 10
+		object.HoldDuration = if body then 0.25 else 1.15
 		object.Parent = part
-		remote:SetAttribute(kind .. i, part.Position)
 		object.Triggered:Connect(function(player)
 			if not Data.Allow(player, "voidInteract", 3, 4) then
 				return
@@ -228,140 +286,189 @@ function Realm.Init(crossing)
 			if not research or (root.Position - part.Position).Magnitude > 15 then
 				return
 			end
+			if kind == "Crystal" then
+				if not research.Pickaxe then
+					remote:FireClient(player, "Notice", "Meet Mira by the portal for a free pickaxe.")
+					return
+				end
+				if count(research.Crystals) >= 6 then
+					remote:FireClient(player, "Notice", "Six crystals ready! Trade them at Mira’s shop.")
+					return
+				end
+			end
 			local changed = Realm.Collect(research, kind, i)
 			send(player, research)
 			if body then
 				remote:FireClient(player, "Note", body, changed and research.Rewarded)
 			elseif changed then
-				remote:FireClient(
-					player,
-					"Notice",
-					if research.Ready
-						then "Void Egg earned! Summon the King near the landing pad."
-						else "Crystal attuned"
-				)
+				local n = count(research.Crystals)
+				remote:FireClient(player, "Mined", part.Position, n)
 			else
-				remote:FireClient(
-					player,
-					"Notice",
-					if research.Ready then "Summon the King near the landing pad" else "Already attuned"
-				)
+				remote:FireClient(player, "Notice", "Already mined. Search another vein.")
 			end
 		end)
-	end
-	crossing.OnForestReady = function(forest, entry)
-		local crystals, pages = Realm.Landmarks(forest, entry.Position)
-		for i, part in pairs(crystals) do
-			prompt(part, "Crystal", i)
-		end
-		for i, page in pairs(pages) do
-			prompt(page.part, "Note", i, page.text)
-		end
-		center = entry.Position + Vector3.new(24, 0, -25)
-		remote:SetAttribute("Arena", center)
 	end
 	local function syncBoss()
 		remote:SetAttribute("MaxHP", if fight then fight.max else 0)
 		remote:SetAttribute("Pulse", if fight then fight.pulse else 0)
 		remote:SetAttribute("Ends", if fight then fight.ends else 0)
-		remote:SetAttribute("Cooldown", cooldown)
 		remote:SetAttribute("HP", if fight then fight.hp else 0)
 	end
-	local function finish(now, victory)
+	local function finish(victory)
 		local old = fight
-		fight, cooldown = nil, now + 12
+		fight = nil
 		syncBoss()
 		if not victory then
-			visitors("Notice", "The King escaped. Your crystals are still charged.")
+			visitors("Notice", "The dragon vanished. It returns on the next half hour.")
 			return
 		end
-		for player, hits in pairs(old.hits) do
+		for player, hits in old.hits do
 			local research, root = eligible(player)
-			if research and hits >= 1 and (root.Position - center).Magnitude <= 95 then
-				research.Wins += 1
-				research.Eggs += 1
-				if research.Ready then
-					research.Crystals, research.Ready = {}, false
-				end
+			if research and (root.Position - center).Magnitude <= 120 then
+				local earned = Realm.Pay(research, old, hits)
 				send(player, research)
-				remote:FireClient(player, "Notice", "King defeated! +1 Void Egg")
+				remote:FireClient(
+					player,
+					"Notice",
+					if earned
+						then "Void Dragon defeated! +5 Void Pearls"
+						else "Dragon defeated! Pearls already claimed this cycle."
+				)
 			end
 		end
 	end
-	local function runBattle(round)
-		while fight == round do
-			task.wait(0.1)
-			if fight ~= round then
-				return
-			end
-			local now = workspace:GetServerTimeNow()
-			if now >= round.ends then
-				finish(now, false)
-				return
-			end
-			if now >= round.pulse then
-				for _, player in Players:GetPlayers() do
-					local research, root = eligible(player)
-					if
-						research
-						and (root.Position - center).Magnitude <= 46
-						and Realm.Pulse(round, player, now, root.Position.Y - center.Y)
-					then
-						remote:FireClient(player, "Stun", now + 2)
+	local function tickBattle()
+		local now = workspace:GetServerTimeNow()
+		local slot, ends, nextStart = Realm.Window(now)
+		if fight and now >= fight.ends then
+			finish(false)
+		end
+		if lastSlot ~= slot then
+			lastSlot = slot
+			remote:SetAttribute("NextSpawn", nextStart)
+			if now < ends then
+				local nearby = 0
+				for _, p in Players:GetPlayers() do
+					local _, root = eligible(p)
+					if root and (root.Position - center).Magnitude <= 115 then
+						nearby += 1
 					end
 				end
-				round.pulse = now + (if round.hp <= round.max / 2 then 5 else 7)
+				fight = Realm.NewFight(now, nearby)
 				syncBoss()
+				visitors("Notice", "The Void Dragon has risen above the shattered star!")
 			end
 		end
+		if fight and now >= fight.pulse then
+			for _, p in Players:GetPlayers() do
+				local _, root = eligible(p)
+				if
+					root
+					and (root.Position - center).Magnitude <= 46
+					and Realm.Pulse(fight, p, now, root.Position.Y - center.Y)
+				then
+					remote:FireClient(p, "Stun", now + 2)
+				end
+			end
+			fight.pulse = now + (if fight.hp <= fight.max / 2 then 5 else 7)
+			syncBoss()
+		end
+	end
+	local function byShop(root)
+		return shopPart and (root.Position - shopPart.Position).Magnitude <= 14
+	end
+	crossing.OnForestReady = function(forest, entry)
+		local crystals, pages = Realm.Landmarks(forest, entry.Position)
+		for i, part in crystals do
+			prompt(part, "Crystal", i)
+		end
+		for i, page in pages do
+			prompt(page.part, "Note", i, page.text)
+		end
+		-- The star-shaped crack under the center rock is part of the original map.
+		local crack = assert(forest:FindFirstChild("Crack", true))
+		center = crack.Position
+		remote:SetAttribute("Arena", center)
+		shopPart = Realm.PlaceMerchant(entry.Position)
+		remote:SetAttribute("Merchant", shopPart.Position)
+		local interact = Instance.new("ProximityPrompt")
+		interact.Name = "MiraShop"
+		interact.ActionText = "Void Shop"
+		interact.ObjectText = "Mira • Riftkeeper"
+		interact.RequiresLineOfSight = false
+		interact.MaxActivationDistance = 11
+		interact.Parent = shopPart
+		interact.Triggered:Connect(function(player)
+			local record, root = eligible(player)
+			if not record or not byShop(root) or not Data.Allow(player, "voidShop", 2, 3) then
+				return
+			end
+			shopping[player] = workspace:GetServerTimeNow() + 90
+			send(player, record)
+			remote:FireClient(player, "Shop")
+		end)
+		tickBattle()
+		task.spawn(function()
+			while forest.Parent do
+				task.wait(if fight then 0.1 else 1)
+				tickBattle()
+			end
+		end)
 	end
 	remote.OnServerEvent:Connect(function(player, action)
-		if not Data.Allow(player, "voidAction", 5, 7) then
+		if not Data.Allow(player, "voidAction", 5, 7) or type(action) ~= "string" then
 			return
 		end
-		local research, root = eligible(player)
-		if not research then
+		local record, root = eligible(player)
+		if not record then
 			return
 		end
 		local now = workspace:GetServerTimeNow()
-		local distance = (root.Position - center).Magnitude
 		if action == "Sync" then
-			send(player, research)
-		elseif action == "Hatch" then
-			if not Data.Allow(player, "voidHatch", 1, 1) then
+			send(player, record)
+		elseif action == "Close" then
+			shopping[player] = nil
+		elseif action == "Pickaxe" or cost[action] then
+			if not byShop(root) or now > (shopping[player] or 0) or not Data.Allow(player, "voidHatch", 2, 2) then
 				return
 			end
-			local name, id, visual = Realm.Hatch(player, research, rng)
+			if action == "Pickaxe" then
+				record.Pickaxe = true
+				send(player, record)
+				remote:FireClient(player, "Notice", "Pickaxe acquired! Hold E near six different crystal veins.")
+				return
+			end
+			local name, id, visual = Realm.Hatch(player, record, rng, action)
+			send(player, record)
 			if name then
-				send(player, research)
 				remote:FireClient(player, "Hatched", name, id, visual)
+			else
+				remote:FireClient(player, "Notice", "Check your crystals, pearls and inventory.")
 			end
-		elseif action == "Summon" and not fight and research.Ready and now >= cooldown and distance <= 64 then
-			local nearby = 0
-			for _, p in Players:GetPlayers() do
-				local _, body = eligible(p)
-				if body and (body.Position - center).Magnitude <= 70 then
-					nearby += 1
-				end
+		elseif action == "Strike" and fight and (root.Position - center).Magnitude <= 95 then
+			if
+				(player:GetAttribute("CarriedPetUid") or "") ~= ""
+				or player:GetAttribute("SpearHandlingState") == "Back"
+			then
+				return
 			end
-			fight = Realm.NewFight(now, nearby)
-			syncBoss()
-			task.spawn(runBattle, fight)
-		elseif action == "Strike" and fight and distance <= 70 then
-			-- SECURITY: server selects the only target, timing, damage and reward.
+			if not player.Character:FindFirstChild("EquippedSpear") then
+				return
+			end
 			local damage = Realm.Strike(fight, player, now)
 			if not damage then
 				return
 			end
 			visitors("Spear", player, root.Position, damage)
 			if fight.hp == 0 then
-				finish(now, true)
+				finish(true)
 			else
 				remote:SetAttribute("HP", fight.hp)
 			end
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
+		shopping[player] = nil
 		if fight then
 			fight.hits[player], fight.nextHit[player] = nil, nil
 		end

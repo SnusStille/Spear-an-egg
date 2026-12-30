@@ -22,7 +22,7 @@ supported way to reset/wedge-fix production data.
 In Studio, DataService runs fully in-memory (no DataStore access) —
 Studio can never touch production data.
 
-## Profile schema (`_schema = 5`)
+## Profile schema (`_schema = 6`)
 
 One table per player. Highlights: `Money`, `Power`, `Level`, `XP`,
 `PlotLevel`, `MachineLevel`, `BackpackCap`, `EquippedSpearId`,
@@ -35,16 +35,18 @@ One table per player. Highlights: `Money`, `Power`, `Level`, `XP`,
 `ProcessedPurchases` (PurchaseId → true), `TrainBubbleCredit`,
 `TotalRobuxSpent`.
 
+Version 6 extends `VoidResearch` with `Pickaxe`, `Pearls` and `LastDragon`.
+The last paid UTC half-hour timestamp prevents duplicate pearl awards.
+Old charged crystal sets already paid an egg and are cleared once. Partial
+sets, saved eggs, notes, wins and the archive reward survive migration.
+New exchanges spend a stored egg first, otherwise six unique crystal keys.
+An optional infusion spends pearls with the egg. Failed grants restore both.
+Use a schema 6 reader for rollback after the first upgraded save.
+
 Version 5 seals each new Santa outcome as `{Id, S, V}` (species, size and
 visual). Older string outcomes keep their original species with normal
 size and appearance. New receipts store the pack and purchase ID together.
 A rejoin or opening the egg later does not reroll the outcome.
-
-`VoidResearch` stores per-player crystal keys, journal days, wins, completed
-hunts, free eggs and the one-time journal reward flag. `Ready` is reconstructed
-from the three crystal keys on load. A win resets a charged collection for
-participating players in range. Boss health and attacks are local to the
-current server. The owner shortcut never modifies biome progression.
 
 Version 4 adds `SantaEggs`, an array of sealed pet IDs. Older profiles
 get an empty array through the default merge. The receipt and all rolls

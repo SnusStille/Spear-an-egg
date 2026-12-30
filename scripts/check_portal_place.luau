@@ -58,7 +58,11 @@ local function signature(model)
 		assert(not obj:IsA("LuaSourceContainer"))
 		if obj:IsA("BasePart") then
 			assert(obj.Anchored and not obj.CanTouch)
-			local identity = obj.ClassName .. obj.Name .. tostring(obj.CFrame) .. tostring(obj.Size) .. tostring(obj.Color)
+			local identity = obj.ClassName
+				.. obj.Name
+				.. tostring(obj.CFrame)
+				.. tostring(obj.Size)
+				.. tostring(obj.Color)
 			if obj:IsA("MeshPart") then
 				identity ..= obj.MeshId .. obj.TextureID
 				meshes += 1
@@ -69,7 +73,7 @@ local function signature(model)
 		end
 	end
 	table.sort(parts)
-	assert(#parts == 3215 and meshes == 2894 and lights == 1044)
+	assert(#parts == 3204 and meshes == 2893 and lights == 1044)
 	assert(model.PrimaryPart == model["Voided Forest Map"].Baseplate)
 	assert(model.VoidSky.Galaxy:IsA("Sky") and model.VoidSky.Atmosphere:IsA("Atmosphere"))
 	local entry = assert(model:FindFirstChild("VoidEntry", true))
@@ -80,15 +84,49 @@ local function signature(model)
 	return table.concat(parts, "\n")
 end
 assert(signature(forest) == signature(original))
-print("PASS Voided Forest, 3215 original anchored parts, 2894 meshes, 1044 point lights, entry, sky and no map scripts")
+print("PASS Voided Forest, 3204 anchored parts, 2893 meshes, 1044 point lights, entry, sky and no map scripts")
 assert(server.Modules.VoidRealmService.Source == fs.readFile("src/server/Modules/VoidRealmService.luau"))
-assert(sp.Controllers.VoidRealmController.Source == fs.readFile("src/client/Controllers/VoidRealmController.client.luau"))
+assert(
+	sp.Controllers.VoidRealmController.Source == fs.readFile("src/client/Controllers/VoidRealmController.client.luau")
+)
 assert(not sp.Controllers.VoidRealmController.Disabled)
 assert(rs.Shared.PetConfig.Source == fs.readFile("src/shared/PetConfig.luau"))
 assert(server.Modules.ThrowService.Source == fs.readFile("src/server/Modules/ThrowService.luau"))
 for _, i in { 1, 2, 4 } do
 	local originalPet = rs.Assets.Pets["ShatteredReality_" .. i]
 	assert(originalPet.Archivable and originalPet:IsA("Model") and originalPet.PrimaryPart)
-	for _, node in originalPet:GetDescendants() do assert(not node:IsA("LuaSourceContainer")) end
+	for _, node in originalPet:GetDescendants() do
+		assert(not node:IsA("LuaSourceContainer"))
+	end
 end
 print("PASS server and client Void scripts, three model sources and gameplay integration")
+assert(forest:FindFirstChild("VoidEntry", true).Transparency == 1)
+for _, node in forest:GetDescendants() do
+	if node:IsA("MeshPart") then
+		assert(not node.MeshId:find("12229789511"))
+	end
+	if node:IsA("BasePart") and node.Parent.Name == "Tower Spawns" then
+		assert(node.Transparency == 1)
+	end
+end
+local kit = game:GetService("ServerStorage").VoidRelics
+local dragon = kit.Void_Dragon
+assert(dragon.PrimaryPart.Name == "RootPart" and #kit.Idle:GetChildren() == 9)
+local bones, meshes = 0, 0
+for _, o in kit:GetDescendants() do
+	assert(not o:IsA("LuaSourceContainer"))
+	if o:IsA("Bone") then
+		bones += 1
+	elseif o:IsA("MeshPart") then
+		meshes += 1
+	end
+end
+assert(bones == 84 and meshes == 29)
+assert(
+	kit.Mira.Tunic and kit.Mira.Face and kit.Mira.PrimaryPart and kit.Pickaxe.PrimaryPart and kit.VoidEgg.PrimaryPart
+)
+assert(#kit.Runes:GetChildren() == 4 and #kit.Shards:GetChildren() == 4)
+for _, name in { "SpearHandlingController", "ThrowController" } do
+	assert(sp.Controllers[name].Source == fs.readFile("src/client/Controllers/" .. name .. ".client.luau"))
+end
+print("PASS merchant, pickaxe, egg, dragon, 84 bones, 29 meshes, 8 effects and repaired map")

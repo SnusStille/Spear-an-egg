@@ -754,6 +754,12 @@ local function isOut(currentRec): boolean
 end
 
 local function toggle(): boolean
+	-- Cancel pending pet selections when switching back before the holster animation ends.
+	table.clear(list5)
+	if (LocalPlayer:GetAttribute("CarriedPetUid") or "") ~= "" then
+		ReplicatedStorage.Remotes.CarryPet:FireServer(nil)
+		if isOut(currentRec) then return true end
+	end
 	local currentRec2 = currentRec
 	if not currentRec2 or not alive() or activity() then
 		return false

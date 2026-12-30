@@ -64,7 +64,9 @@ In Studio only, `ServerMain` also clones animation clips from
 
 Remotes live under `ReplicatedStorage/Remotes` and the
 `DimensionCrossing` remote folder. The server creates the `VoidRealm`
-RemoteEvent on startup. Clients request Sync, Summon, Strike or Hatch.
+RemoteEvent on startup. Clients request Sync, Strike, Pickaxe, Close, Hatch or one of the
+three fixed infusions. The server schedules the dragon and checks range,
+profile health, equipped weapons, cooldowns and balances.
 ProximityPrompts on the original landmarks handle collection.
 Handlers by service:
 

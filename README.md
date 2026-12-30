@@ -9,9 +9,9 @@ is synced into Roblox Studio with [Rojo](https://rojo.space). The original
 binary place file (`Spear and Hatch.rbxl`) is kept in git history as the
 restorable source of truth — see [docs/RECOVERY.md](docs/RECOVERY.md).
 
-> **TEST 14** · [Full Roblox Studio place](releases/TEST-14/Spear-an-Egg-Stilledev-TEST-14.rbxl) · [Swedish test guide](releases/TEST-14/README.md) · [Previous release](releases/TEST-13/README.md)
+> **TEST 15** · [Full Roblox Studio place](releases/TEST-15/Spear-an-Egg-Stilledev-TEST-15.rbxl) · [Swedish test guide](releases/TEST-15/README.md) · [Previous release](releases/TEST-14/README.md)
 >
-> Explore the original Voided Forest, collect crystals, recover the journals and fight the Fractured King together. The normal portal requires all 16 worlds. The owner has a separate shortcut in Admin. Four Santa Shop products are linked and off sale at handoff. The file in the repository root is the original backup.
+> Meet Mira in the Voided Forest, mine six crystals, defeat the half-hour Void Dragon and forge mutations with pearls. The 20 shop listings were verified on sale after TEST 14 went live. The root place is a historical backup.
 
 ## Quickstart
 

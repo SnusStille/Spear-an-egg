@@ -79,8 +79,10 @@ exposed keys. URLs in code are `roblox.com/asset` / asset-delivery only.
    enforces distance and cooldowns, and computes damage and egg rewards.
    No reward is granted simply for travelling.
    Santa checkout and opening require server policy approval. Only
-   ProcessReceipt fulfills a live purchase. Keep Santa off sale until all
-   old servers have been drained and the owner approves activation.
+   ProcessReceipt fulfills a live purchase. Santa listings were activated after the owner
+   confirmed publication of TEST 14. The Void shop requires a recent server
+   prompt and proximity to Mira. The server selects costs and tracks the last
+   rewarded half-hour in the saved profile.
 5. **Verify asset ownership.** Animation/audio/model asset IDs in the
    place were uploaded under the previous account. Under a new owner they
    must be re-uploaded/transferred or they will fail to load. Test every

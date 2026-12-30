@@ -7,7 +7,9 @@ local currentState
 
 local RealmGate = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RealmGate"))
 local GateChains = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GateChains"))
+local player = game:GetService("Players").LocalPlayer
 local function open()
+	if player:GetAttribute("RealmPreview") then return true end
 	return RealmGate.CanEnter() and workspace:GetAttribute("GateHeld") ~= true
 end
 
@@ -705,6 +707,7 @@ local function fn(model)
 		game:GetService("Players").LocalPlayer:GetAttributeChangedSignal("UnlockedWorlds"):Connect(again)
 	)
 	task.spawn(function()
+		if model.Name == "ForestReturnGate" then return end
 		local titleGui = vfx:FindFirstChild("Title") and vfx.Title:FindFirstChild("TitleGui")
 		local count = titleGui and titleGui:FindFirstChild("Count")
 		local soon = titleGui and titleGui:FindFirstChild("Soon")
@@ -775,18 +778,21 @@ local function fn(model)
 end
 
 local function find(): Instance?
+	if player:GetAttribute("RealmPreview") then return workspace:FindFirstChild("ForestReturnGate") end
 	local map = workspace:FindFirstChild("Map")
 	local lobby = map and map:FindFirstChild("Lobby")
 	local corruptionPortal = lobby and lobby:FindFirstChild("CorruptionPortal")
 	return corruptionPortal and corruptionPortal:IsA("Model") and corruptionPortal or nil
 end
 
+player:GetAttributeChangedSignal("RealmPreview"):Connect(unbind)
 while true do
+	if currentState and currentState.model ~= find() then unbind() end
 	if not currentState then
 		local model = find()
 		if model then
 			fn(model)
 		end
 	end
-	task.wait(2)
+	task.wait(0.4)
 end

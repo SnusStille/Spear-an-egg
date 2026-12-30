@@ -213,14 +213,14 @@ check("sealed roll beats client and later RNG", opened.ok and opened.id=="Abyss_
 profile.VoidResearch = {
 	Crystals = { ["1"] = true, ["2"] = true, ["3"] = true },
 	Notes = { ["1"] = true, ["???"] = true },
-	Eggs = 2, Wins = 3, Hunts = 4, Ready = true, Rewarded = false,
+	Eggs = 2, Wins = 3, Hunts = 4, Pickaxe = true, Pearls = 15, LastDragon = 1800000000, Rewarded = false,
 }
 players.PlayerRemoving.fire(plr)
 now += 5
 boot("SantaOpen")
 profile = D.Load(plr)
 local research = profile.VoidResearch
-check("rejoin preserves the hunt, pages and eggs", research.Ready and research.Crystals["3"] and research.Notes["???"]
+check("rejoin preserves the hunt, pages and eggs", research.Pickaxe and research.Pearls == 15 and research.LastDragon == 1800000000 and research.Crystals["3"] and research.Notes["???"]
 	and research.Eggs == 2 and research.Wins == 3 and research.Hunts == 4 and not research.Rewarded)
 check("opening persisted on leave", #profile.SantaEggs==63 and profile.Pets[openedUid].PetId=="Abyss_6" and profile.Pets[openedUid].Visual=="Golden" and profile.Pets[openedUid].Size=="Big")
 table.insert(profile.SantaEggs,"Frostpeak_1")

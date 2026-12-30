@@ -249,9 +249,26 @@ local function initCrossing(crossing)
 		end
 		original:PivotTo(CFrame.new(8000, 500, 8000))
 		exit = entry.Position
-		-- The original marker sits flush with the solid baseplate. Land on
-		-- clear ground beside it, outside the return radius.
-		landing = exit + Vector3.new(10, 4, 0)
+		local template = portal()
+		if not template then return false end
+		-- Use an independent copy. The lobby's lock must never block the way home.
+		local back = template:Clone()
+		back.Name = "ForestReturnGate"
+		for _, item in back:GetDescendants() do
+			if item:IsA("LuaSourceContainer") or item:IsA("ProximityPrompt") then
+				item:Destroy()
+			elseif item:IsA("BasePart") then
+				item.Anchored, item.CanCollide, item.CanTouch = true, false, false
+			elseif item:IsA("TextLabel") then
+				local title = { Realm = "R E A L M   I", Name = "HOME", Day = "STEP THROUGH TO RETURN", Soon = "" }
+				if title[item.Name] then item.Text = title[item.Name] end
+			elseif item.Name == "Count" and item:IsA("GuiObject") then
+				item.Visible = false
+			end
+		end
+		back:PivotTo(CFrame.lookAt(exit, exit + Vector3.new(1,0,0)))
+		back.Parent = Workspace
+		landing = exit + Vector3.new(15, 4, 0)
 		local mark = Instance.new("Attachment")
 		mark.Position = Vector3.new(0, 3, 0)
 		mark.Parent = entry
@@ -323,7 +340,7 @@ local function initCrossing(crossing)
 					-- Let the client cover a normal return, without delaying fall recovery.
 					if offset.Y >= -6 then
 						player:SetAttribute("RealmReturning", true)
-						task.wait(0.24)
+						task.wait(1.38)
 						if visiting[player] ~= visitState then return end
 					end
 					if player.Character == character and root.Parent then

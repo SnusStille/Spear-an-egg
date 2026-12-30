@@ -73,6 +73,9 @@ local map = node({ Lobby = node({ CorruptionPortal = {
 	end,
 } }) })
 local world = node({ Map = map })
+local backGate = { GetDescendants = function() return {} end }
+function backGate:PivotTo(cf) self.cf = cf end
+function map.Lobby.CorruptionPortal:Clone() return backGate end
 -- Exercise the exported original map transforms, with a mock PivotTo and prompt.
 local forestCount, interact = 0, nil
 local model = r.deserializeModel(fs.readFile("src/assets/VoidedForest.rbxm"))[1]
@@ -226,6 +229,7 @@ check("distant player rejected", not enter(guest).ok)
 root.Position = near
 local first = enter(guest)
 check("first departure prepared", first.ok and first.mode == "first" and top.CanCollide and not door.CanCollide)
+check("return portal anchored at the hidden marker", backGate.Parent==world and backGate.Name=="ForestReturnGate" and (backGate.cf.Position-door.Position).Magnitude<0.01)
 check("single pending request", not enter(guest).ok)
 check("token bound to player", not commit(admin, first.ticket).ok and not commit(guest, "invalid").ok)
 re.Cancel.OnServerEvent:fire(guest, first.ticket)

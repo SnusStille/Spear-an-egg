@@ -198,48 +198,6 @@ local function depart(foundKey)
 	debounce = false
 end
 
--- Keep an exit on screen even when the forest's proximity prompt is out of
--- view. Only the server can move a visitor back, including during a pause.
-local exitGui = Instance.new("ScreenGui")
-exitGui.Name = "RealmPreviewExit"
-exitGui.ResetOnSpawn = false
-exitGui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-exitGui.DisplayOrder = 15
-exitGui.Enabled = false
-local exitButton = Instance.new("TextButton")
-exitButton.AnchorPoint = Vector2.new(0.5, 1)
-exitButton.Size = UDim2.fromOffset(116, 35)
-exitButton.BackgroundColor3 = Color3.fromRGB(39, 24, 76)
-exitButton.TextColor3 = Color3.new(1, 1, 1)
-exitButton.Font = Enum.Font.FredokaOne
-exitButton.TextSize = 17
-exitButton.Text = "← LOBBY"
-exitButton.Parent = exitGui
-Instance.new("UICorner", exitButton).CornerRadius = UDim.new(0, 13)
-local rim = Instance.new("UIStroke")
-rim.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-rim.Color = Color3.fromRGB(170, 127, 255)
-rim.Thickness = 2
-rim.Parent = exitButton
-exitGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
-local returning = false
--- Leave a clear row below the hunt panel when the top corners are too narrow.
-local function fitExit()
-	local size = exitGui.AbsoluteSize
-	local scale = math.clamp(math.min((size.X - 18) / 472, size.Y / 410), 0.62, 1)
-	local stacked = size.X - 472 * scale < 268
-	exitButton.Position = UDim2.new(1, -67, 0, if stacked then 52 + math.ceil(88 * scale) else 40)
-end
-exitGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitExit)
-fitExit()
-
-exitButton.Activated:Connect(function()
-	if returning then return end
-	returning = true
-	local ok, response = pcall(function() return Request:InvokeServer("return") end)
-	if not ok or type(response) ~= "table" or not response.ok then tell("unavailable") end
-	returning = false
-end)
 -- An expanding double spiral of water droplets. Client-only,
 -- non-interactive, with a second cleanup path if the character disappears.
 local function tide(origin)
@@ -278,7 +236,7 @@ local function tide(origin)
 		effect:Destroy()
 	end)
 end
--- Cover the return triggered by the pad, the button or the admin panel.
+-- Reuse the quick departure and cover the streaming handoff in either direction.
 local returnVeil
 LocalPlayer:GetAttributeChangedSignal("RealmReturning"):Connect(function()
 	if not LocalPlayer:GetAttribute("RealmReturning") or returnVeil then return end
@@ -293,7 +251,28 @@ LocalPlayer:GetAttributeChangedSignal("RealmReturning"):Connect(function()
 		end
 	end
 	local timeout = os.clock() + 4
-	fade(1, 0.18)
+	local gate = Workspace:FindFirstChild("ForestReturnGate")
+	local character, hum, root = liveCharacter()
+	if gate and character and root and (root.Position - gate:GetPivot().Position).Magnitude <= 16 then
+		local shot = Util.Maid.new()
+		local cinematic
+		local ok, err = pcall(function()
+			local portal = Config.Portals.Corruption
+			local aborted = watchLife(shot, character, hum)
+			Util.lockPlayer(shot)
+			cinematic = {
+				U = Util, P = Poses, Void = VoidScene, Config = Config, maid = shot, frame = Util.portalFrame(gate),
+				look = Config.Looks[portal.Look], mode = if reducedMotion() then "reduced" else "quick",
+				low = lowGraphics(), character = character, cover = cover, sounds = Util.sounds(shot, Config.Sounds),
+				skip = { fired = false }, aborted = aborted, camSide = portal.CamSide, ask = function() end,
+			}
+			Departure.play(cinematic)
+		end)
+		if cinematic and cinematic.releaseMusic then cinematic.releaseMusic(1.5) end
+		shot:Clean()
+		if not ok then warn("[Return gate]",err) end
+	end
+	fade(1, 0.12)
 	while LocalPlayer:GetAttribute("RealmReturning") and os.clock() < timeout do task.wait() end
 	fade(0, if reducedMotion() then 0.12 else 0.32)
 	maid:Clean()
@@ -306,7 +285,6 @@ local function syncVisit()
 	visitNumber += 1
 	local visit = visitNumber
 	local inside = LocalPlayer:GetAttribute("RealmPreview") == true
-	exitGui.Enabled = inside
 	forestSky:Clean()
 	if not inside then return end
 	flag = false

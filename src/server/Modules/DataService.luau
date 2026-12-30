@@ -27,7 +27,7 @@ local VipConfig = require(Shared:WaitForChild("VipConfig"))
 -- =====================================================================
 -- Schema: profile tables carry `_schema`. Bump SCHEMA_VERSION when the
 -- shape changes and teach migrateProfile() below to upgrade old saves.
-local SCHEMA_VERSION = 5
+local SCHEMA_VERSION = 6
 local LOAD_MAX_ATTEMPTS = 4
 local SAVE_MAX_ATTEMPTS = 3
 local AUTOSAVE_INTERVAL_SECONDS = 180
@@ -143,7 +143,7 @@ local function createDefaultData()
 		-- idempotency — Roblox may deliver the same receipt twice).
 		ProcessedPurchases = {},
 		SantaEggs = {}, -- sealed results, only the count is replicated
-		VoidResearch = { Notes = {}, Crystals = {}, Wins = 0, Eggs = 0, Hunts = 0, Ready = false, Rewarded = false },
+		VoidResearch = { Notes = {}, Crystals = {}, Wins = 0, Eggs = 0, Hunts = 0, Pearls = 0, LastDragon = 0, Pickaxe = false, Rewarded = false },
 		-- Paid training-bubble credits (stocked ONLY by ProcessReceipt for
 		-- the TrainBubble product; consumed by TrainingService buyPaid).
 		TrainBubbleCredit = 0,
@@ -672,11 +672,15 @@ local function migrateProfile(data, fromVersion)
 	for _, key in { "Notes", "Crystals" } do
 		if type(research[key]) ~= "table" then research[key] = {} end
 	end
-	for _, key in { "Wins", "Eggs", "Hunts" } do
+	for _, key in { "Wins", "Eggs", "Hunts", "Pearls", "LastDragon" } do
 		local n = research[key]
 		if type(n) ~= "number" or n < 0 or n % 1 ~= 0 then research[key] = 0 end
 	end
-	research.Ready = research.Crystals["1"] == true and research.Crystals["2"] == true and research.Crystals["3"] == true
+	-- v5 -> v6. Keep TEST 14 eggs, notes and partial hunts. A charged
+	-- three-crystal run already awarded its egg under the old rules.
+	if fromVersion < 6 and research.Ready == true then research.Crystals = {} end
+	research.Ready = nil
+	research.Pickaxe = research.Pickaxe == true
 	research.Rewarded = research.Rewarded == true
 	-- v3 -> v4. A missing queue starts empty via the default merge.
 	-- Never replace an existing queue, including on an older profile.
