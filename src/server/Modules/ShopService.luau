@@ -301,11 +301,18 @@ function ShopService.Init()
 			end
 			local reward = Codes[code]
 			if not reward then
-				return { ok = false, msg = "Code not found" }
+				return { ok = false, code = "Invalid", msg = "Code not found" }
 			end
 			local used = data.UpdateLogCodes or "|"
 			if used:find("|" .. code .. "|", 1, true) then
 				return { ok = false, code = "Already", msg = "Already redeemed" }
+			end
+			-- Never consume a one-time code when the 24h timer would
+			-- discard part of a boost. No partial grant of the other items.
+			for _, item in ipairs(reward) do
+				if item.Kind == "Boost" and (tonumber(data.Boosts[item.Boost]) or 0) + item.Seconds > 86400 then
+					return { ok = false, code = "Full", msg = item.Boost .. " timer is full. Your code is still valid." }
+				end
 			end
 			data.UpdateLogCodes = used .. code .. "|"
 			grantItems(player, reward)
@@ -327,8 +334,10 @@ function ShopService.Init()
 					return { ok = false, reason = "claimed" }
 				end
 				local cash = IndexConfig.DiscoveryCashFor(id)
+				-- SECURITY: rescue and exclusive animals are outside biome rewards.
+				if cash <= 0 then return { ok = false, reason = "invalid" } end
 				data.IndexPetClaims[id] = true
-				if cash > 0 then DataService.AddMoney(player, cash) end
+				DataService.AddMoney(player, cash)
 				DataService.SyncAttributes(player)
 				return { ok = true, cash = cash }
 			elseif kind == "World" then

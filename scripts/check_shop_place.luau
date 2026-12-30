@@ -1,5 +1,5 @@
 local fs, roblox, luau = require("@lune/fs"), require("@lune/roblox"), require("@lune/luau")
-local path = require("@lune/process").args[1] or "releases/TEST-10-SHOP/Spear-an-Egg-Stilledev-TEST-10-SHOP.rbxl"
+local path = require("@lune/process").args[1] or "releases/TEST-11/Spear-an-Egg-Stilledev-TEST-11.rbxl"
 local place = roblox.deserializePlace(fs.readFile(path))
 local rs = place:GetService("ReplicatedStorage")
 local expected = require("@lune/serde").decode("json", fs.readFile("releases/TEST-10-SHOP/Stilledev-IDs-10.json"))
@@ -83,3 +83,15 @@ assert(
 		== fs.readFile("src/server/Modules/DataService.luau")
 )
 print("PASS", count, "links from full place, Studio checkout off, foreign universe checkout off")
+for _, name in {"LivePrice", "CodeReward", "CreatureViewer", "RobuxShopConfig"} do
+	assert(rs.Shared[name].Source == fs.readFile("src/shared/" .. name .. ".luau"), name)
+end
+for _, name in {"Purchase", "RedeemCode", "IndexClaim", "SpearShop"} do
+	assert(rs.Remotes[name]:IsA("RemoteFunction"), name)
+end
+assert(rs.Remotes.PurchaseResult:IsA("RemoteEvent"))
+for i = 3, 6 do
+	local pet = rs.Assets.Pets:FindFirstChild("Rift_" .. i)
+	assert(pet and pet.Archivable and pet:FindFirstChildWhichIsA("MeshPart"))
+end
+print("PASS shop sources, purchase, codes, index and spear remotes, four Rift models")

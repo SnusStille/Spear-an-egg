@@ -1,0 +1,17 @@
+{
+  "name": "stilledev-rescue-trailer",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "render": "remotion render index.jsx Rescue out/Rescue.mp4 --concurrency=2 --crf=15 --jpeg-quality=96 --audio-bitrate=192k --overwrite"
+  },
+  "dependencies": {
+    "@fontsource/lilita-one": "6.0.0",
+    "@remotion/cli": "4.0.552",
+    "@remotion/fonts": "4.0.552",
+    "@remotion/media": "4.0.552",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.552"
+  }
+}

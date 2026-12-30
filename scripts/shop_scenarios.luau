@@ -120,5 +120,28 @@ check(
 		and petCount == 4
 		and received.Granted == 16
 )
+-- Exercise the real Codes and Index handlers without a live economy.
+local redeem = remote.RedeemCode.OnServerInvoke
+local claim = remote.IndexClaim.OnServerInvoke
+local tickets, luck = profile.SpinTickets, profile.Boosts.Luck
+check("bad code is distinguishable from network failure", redeem(plr, "INVALID CODE").code == "Invalid")
+profile.Boosts.Luck = 86400 - 599
+check("code at boost cap preserves code and other rewards", redeem(plr, "SPEAR").code == "Full" and profile.SpinTickets == tickets and profile.Boosts.Luck == 86400 - 599)
+profile.Boosts.Luck = luck
+local redeemed = redeem(plr, "  spear  ")
+check("SPEAR code grants 10 minutes of luck and one spin", redeemed.ok and profile.SpinTickets == tickets + 1 and profile.Boosts.Luck == luck + 600)
+check("code replay refused", redeem(plr, "SPEAR").code == "Already" and profile.SpinTickets == tickets + 1)
+check("no index cash for Rift pet", not claim(plr, "Pet", "Rift_6").ok and not profile.IndexPetClaims.Rift_6)
+profile.DiscoveredPets.CinderKite = true
+check("no index cash for rescue", not claim(plr, "Pet", "CinderKite").ok and not profile.IndexPetClaims.CinderKite)
+mods.IndexConfig.DiscoveryCashFor = function(id) return if id == "Meadow_1" then 240 else 0 end
+profile.DiscoveredPets.Meadow_1 = true
+check("normal index claim", claim(plr, "Pet", "Meadow_1").ok and profile.Money == savedMoney + 240)
+check("index claim once", not claim(plr, "Pet", "Meadow_1").ok and profile.Money == savedMoney + 240)
+players.PlayerRemoving.fire(plr)
+now += 5
+boot("Codes")
+profile = D.Load(plr)
+check("code claim saved on rejoin", remote.RedeemCode.OnServerInvoke(plr, "Spear").code == "Already" and profile.SpinTickets == tickets + 1)
 print("TOTAL_FAILED", fails)
 assert(fails == 0, "see failed tests")

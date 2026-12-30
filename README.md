@@ -9,11 +9,9 @@ is synced into Roblox Studio with [Rojo](https://rojo.space). The original
 binary place file (`Spear and Hatch.rbxl`) is kept in git history as the
 restorable source of truth — see [docs/RECOVERY.md](docs/RECOVERY.md).
 
-> **TEST 10 SHOP** · [Full Roblox Studio place](releases/TEST-10-SHOP/Spear-an-Egg-Stilledev-TEST-10-SHOP.rbxl) · [Shop status and release instructions in Swedish](releases/TEST-10-SHOP/README.md)
+> **TEST 11** · [Full Roblox Studio place](releases/TEST-11/Spear-an-Egg-Stilledev-TEST-11.rbxl) · [Swedish release notes](releases/TEST-11/README.md) · [TikTok trailer](releases/TEST-11/Spear-an-Egg-Stilledev-Rescue-TikTok.mp4)
 >
-> The latest file links all four game passes and twelve developer products.
-> Nine were on sale at verification. Seven newly created items await activation
-> after deployment. The file in the repository root is the original backup.
+> The latest file includes the rescue pet models at runtime, their progress in the Index, and 16 verified shop bindings. Nine items were on sale at verification. The file in the repository root is the original backup.
 
 ## Quickstart
 

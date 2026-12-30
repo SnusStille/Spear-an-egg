@@ -16,7 +16,7 @@ local function nop() end
 local workspace={FindFirstChild=nop,GetAttribute=nop,GetServerTimeNow=function() return now end}
 local Random={new=nop}
 local remote={}
-for _,name in {"Feedback","SpearShop","DailyReward","Quests","HunterGuild","Achievements","LiveEventAdmin","OwnerAdmin","RealmLaunchAdmin","FeedbackAdmin","Purchase","PetInventory","ThrowSlot","EggEncounterPick","TutorialEggPick"} do
+for _,name in {"RedeemCode","IndexClaim","Feedback","SpearShop","DailyReward","Quests","HunterGuild","Achievements","LiveEventAdmin","OwnerAdmin","RealmLaunchAdmin","FeedbackAdmin","Purchase","PetInventory","ThrowSlot","EggEncounterPick","TutorialEggPick"} do
  remote[name]={IsA=function(_,kind) return kind=="RemoteFunction" end}
 end
 local config={SnowGate=true}

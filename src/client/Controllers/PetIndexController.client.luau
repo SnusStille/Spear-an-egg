@@ -323,12 +323,51 @@ local function unmount(world)
 		world.row = nil
 	end
 end
+-- Event milestones have their own row. Never count them toward a biome,
+-- discovery cash, or luck. Discovery persists even after selling the pet.
+local rescue = { top = 0, height = 98 }
+local function mountRescues()
+	local row = box(scroll, "GiantEggRescues", UDim2.fromOffset(2, 0), UDim2.new(1, -10, 0, rescue.height), white, 15)
+	rescue.row = row
+	gradient(row, rgb(55, 45, 93), rgb(29, 33, 59))
+	local wins = math.max(0, math.floor(tonumber(player:GetAttribute("GiantEggsBroken")) or 0))
+	local disc = player:FindFirstChild("DiscoveredPets")
+	label(row, "GIANT EGG RESCUES", UDim2.fromOffset(11, 4), UDim2.new(0.58, -13, 0, 20), white, 16, true)
+	label(row, "AUTO REWARDS", UDim2.new(0.58, 0, 0, 4), UDim2.new(0.42, -8, 0, 20), mint, 13)
+	local count = #PetConfig.Rescues
+	for i, pet in ipairs(PetConfig.Rescues) do
+		local discovered = disc ~= nil and disc:FindFirstChild(pet.Id) ~= nil
+		local accent = if discovered then mint elseif i == 1 then gold else rgb(126, 212, 255)
+		local card = box(row, pet.Id, UDim2.new((i - 1) / count, 6, 0, 28), UDim2.new(1 / count, -12, 0, 62), ink, 10)
+		local artSize = if scroll.AbsoluteSize.X < 410 then 39 else 56
+		local art = new("Frame", card, {
+			Name = "Art", BackgroundTransparency = 1,
+			Position = UDim2.new(0, 2, 0.5, -artSize / 2), Size = UDim2.fromOffset(artSize, artSize),
+		})
+		-- The reward is guaranteed, so show the actual model before unlocking.
+		if not portrait(art, pet, true) then egg(art) end
+		local left = artSize + 4
+		local size = UDim2.new(1, -left - 7, 0, 19)
+		label(card, pet.DisplayName, UDim2.fromOffset(left, 6), size, white, 16, true)
+		local progress = if discovered then pet.Goal else math.min(wins, pet.Goal)
+		local text = if discovered then "UNLOCKED" else ("%d / %d wins"):format(progress, pet.Goal)
+		label(card, text, UDim2.fromOffset(left, 25), size, accent, 14, true)
+		local bar = box(card, "Track", UDim2.fromOffset(left, 48), UDim2.new(1, -left - 9, 0, 5), rgb(56, 61, 93), 3)
+		box(bar, "Progress", UDim2.new(), UDim2.fromScale(progress / pet.Goal, 1), accent, 3)
+	end
+end
+
 local function updateVisible()
 	if not gui.Enabled or not columns then
 		return
 	end
 	local top = scroll.CanvasPosition.Y
 	local bottom = top + scroll.AbsoluteSize.Y
+	if top < rescue.height and bottom > 0 then
+		if not rescue.row then mountRescues() end
+	else
+		unmount(rescue)
+	end
 	for _, world in ipairs(worlds) do
 		if world.top + world.height > top and world.top < bottom then
 			if not world.row then
@@ -356,7 +395,8 @@ local function fit()
 	columns = if width >= 596 then 6 else 3
 	cardWidth = math.floor((width - 28 - gap * (columns - 1)) / columns)
 	cardHeight = 72 + math.clamp(math.floor(cardWidth * 0.83), 60, 114)
-	local y = 0
+	unmount(rescue)
+	local y = rescue.height + 12
 	for _, world in ipairs(worlds) do
 		unmount(world)
 		world.top = y
@@ -436,6 +476,7 @@ local function close()
 		return
 	end
 	gui.Enabled = false
+	unmount(rescue)
 	for _, world in ipairs(worlds) do
 		unmount(world)
 	end
@@ -459,10 +500,20 @@ scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 for _, key in ipairs({ "IndexClaims", "IndexPetClaims" }) do
 	player:GetAttributeChangedSignal(key):Connect(refresh)
 end
+local function refreshRescues()
+	unmount(rescue)
+	updateVisible()
+end
+player:GetAttributeChangedSignal("GiantEggsBroken"):Connect(refreshRescues)
 task.spawn(function()
 	local discovered = player:WaitForChild("DiscoveredPets")
-	discovered.ChildAdded:Connect(refresh)
-	discovered.ChildRemoved:Connect(refresh)
+	local function changed(child)
+		local pet = PetConfig.Get(child.Name)
+		if pet and pet.Goal then refreshRescues() else refresh() end
+	end
+	discovered.ChildAdded:Connect(changed)
+	discovered.ChildRemoved:Connect(changed)
+	refreshRescues()
 	refresh()
 end)
 -- The screen can open before all of ReplicatedStorage has reached the client.
@@ -478,6 +529,10 @@ task.spawn(function()
 		end
 		local pet = PetConfig.Get(model.Name)
 		if not pet then
+			return
+		end
+		if pet.Goal then
+			refreshRescues()
 			return
 		end
 		for _, world in ipairs(worlds) do

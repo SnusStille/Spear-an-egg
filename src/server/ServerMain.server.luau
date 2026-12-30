@@ -4,9 +4,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local PlotSpot = require(Shared:WaitForChild("PlotSpot"))
+local PetConfig = require(Shared:WaitForChild("PetConfig"))
 
 local Modules = ServerScriptService:WaitForChild("Modules")
 local OwnerAuth = require(Modules:WaitForChild("OwnerAuth"))
+local RescuePets = require(Modules:WaitForChild("RescuePets"))
 local AchievementService = require(Modules:WaitForChild("AchievementService"))
 local DataService = require(Modules:WaitForChild("DataService"))
 local PlotService = require(Modules:WaitForChild("PlotService"))
@@ -38,6 +40,8 @@ if RunService:IsStudio() then
 	end
 end
 
+-- Create the two runtime models before inventory and plot replication.
+RescuePets.Init(ReplicatedStorage, PetConfig.Rescues)
 DataService.Init(AchievementService)
 PlotService.Init()
 TrainingService.Init()

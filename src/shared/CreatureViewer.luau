@@ -417,7 +417,7 @@ function CreatureViewer.Open(data): boolean
 	})
 
 	local button = UIKit.Button(object5, {
-		name = "Buy", text = tostring(if data.price then LivePrice.Verified(data.price) or "OFF" else ""), textSize = 38, icon = ShopFxAssets.Robux,
+		name = "Buy", text = tostring(if data.price then LivePrice.Display(data.price) else ""), textSize = 38, icon = ShopFxAssets.Robux,
 		iconPx = 42, colors = UIKit.C.Green, size = UDim2.fromOffset(400, 72), position = UDim2.fromOffset(0, 418), z = 7,
 		onClick = function()
 			if data.onBuy then data.onBuy() end
@@ -426,7 +426,14 @@ function CreatureViewer.Open(data): boolean
 	if data.price then
 		local unbind = LivePrice.Bind(data.price, data.robux, function(p): boolean
 			if object5.Parent then
-				button.setText(tostring(LivePrice.Verified(data.price) or "OFF"))
+				local shown = LivePrice.Display(data.price)
+				local forSale = type(shown) == "number"
+				button.setText(if shown == "OFF" then "NOT FOR SALE" else tostring(shown))
+				button.setColors(if forSale then UIKit.C.Green else UIKit.C.Grey)
+				local icon = button.face:FindFirstChild("Icon")
+				if icon then icon.Visible = forSale end
+				button.label.Position = UDim2.fromOffset(if forSale then 52 else 0, 0)
+				button.label.Size = UDim2.new(1, if forSale then -52 else 0, 1, 0)
 				return true
 			end
 			return false

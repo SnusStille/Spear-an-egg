@@ -72,3 +72,35 @@ for _, world in config.Worlds do
 end
 assert(count > 0, "Empty index")
 print(("Verified index sources and %d pet models across %d worlds"):format(count, worldCount))
+
+-- The models are generated when the server starts, not saved in Assets.
+-- Run the checked-in builder against the exported pet folder. Lune has no
+-- yielding WaitForChild, so resolve the two existing folders synchronously.
+local server = game:GetService("ServerScriptService")
+matches(server.ServerMain, "src/server/ServerMain.server.luau")
+matches(server.Modules.RescuePets, "src/server/Modules/RescuePets.luau")
+local main = server.ServerMain.Source
+local init = assert(main:find("RescuePets.Init(ReplicatedStorage, PetConfig.Rescues)", 1, true))
+assert(init < assert(main:find("DataService.Init(", 1, true)))
+assert(#config.Rescues == 2 and count == 96 and worldCount == 16)
+local builder = luau.load(server.Modules.RescuePets.Source, { environment = roblox })()
+local folders = { WaitForChild = function(_, name)
+	assert(name == "Assets")
+	return { WaitForChild = function(_, folder)
+		assert(folder == "Pets")
+		return pets
+	end }
+end }
+local before = #pets:GetChildren()
+builder.Init(folders, config.Rescues)
+local created = #pets:GetChildren()
+assert(created == before + 2)
+builder.Init(folders, config.Rescues)
+assert(#pets:GetChildren() == created)
+for i, pet in ipairs(config.Rescues) do
+	local model = pets:FindFirstChild(pet.Id)
+	assert(pet.Goal == (if i == 1 then 3 else 8))
+	assert(model and model:FindFirstChild("Body") and #model:GetChildren() >= 30)
+	assert(not seen[pet.Id] and index.DiscoveryCashFor(pet.Id) == 0)
+end
+print("PASS rescue startup, both models, idempotent init and separate progress")

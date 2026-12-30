@@ -630,7 +630,7 @@ local prices = require(Shared:WaitForChild("LivePrice"))
 local function bindPass(control, key)
 	prices.Bind(key, nil, function()
 		local price = prices.Verified(key)
-		control.setText(if not price then "OFF" elseif game:GetService("RunService"):IsStudio() then "TEST" else tostring(price) .. " R$")
+		control.setText(if not price then tostring(prices.Display(key)) elseif game:GetService("RunService"):IsStudio() then "TEST" else tostring(price) .. " R$")
 		control.setColors(if price then UIKit.C.Green else UIKit.C.Grey)
 		return true
 	end)

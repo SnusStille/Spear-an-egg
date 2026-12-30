@@ -31,7 +31,7 @@ local function fire(key: string, price: number)
 	end
 end
 
-local function fetch(assetId: number, flag: boolean)
+local function fetch(assetId: number, flag: boolean, retried: boolean?)
 	if assetId == 0 or not RunService:IsClient() then return end
 	local result = ck(assetId, flag)
 	local value = valuesByKey[result]
@@ -55,8 +55,20 @@ local function fetch(assetId: number, flag: boolean)
 		end
 		-- Never keep advertising a stale price after delisting or lookup failure.
 		if not price or price <= 0 or price % 1 ~= 0 or v.IsForSale ~= true then price = nil end
-		valuesByKey[result] = { price = price, at = os.clock() }
+		local lookupFailed = not price and (type(v) ~= "table" or v.IsForSale ~= false)
+		local record = { price = price, at = os.clock(), failed = lookupFailed }
+		valuesByKey[result] = record
 		fire(result, price or 0)
+		-- A temporary Marketplace failure used to leave an open shop looking
+		-- delisted for five minutes. Retry once, only while a listener remains.
+		if lookupFailed and not retried then
+			task.delay(16, function()
+				local listeners = valuesByKey2[result]
+				if valuesByKey[result] == record and listeners and #listeners > 0 then
+					fetch(assetId, flag, true)
+				end
+			end)
+		end
 	end)
 end
 
@@ -73,6 +85,20 @@ function LivePrice.Verified(key)
 	return nil
 end
 
+-- Display only. Checkout always requires Verified and a fresh server check.
+function LivePrice.Display(key)
+	local price = LivePrice.Verified(key)
+	if price then return price end
+	local item = itemFor(key)
+	if not ProductCatalog or not ProductCatalog.PaidEnabled or not ProductCatalog.Supported(item) or item.Id <= 0 then
+		return "OFF"
+	end
+	local id = ck(item.Id, item.Pass)
+	local record = valuesByKey[id]
+	if set[id] or not record then return "..." end
+	return if record.failed then "RETRY" else "OFF"
+end
+
 function LivePrice.BindId(id: number, pass: boolean, p: number, callback)
 	local key = ck(id, pass)
 	local value = valuesByKey[key]
@@ -86,6 +112,7 @@ function LivePrice.BindId(id: number, pass: boolean, p: number, callback)
 	return function()
 		local i = table.find(callbacks, callback)
 		if i then table.remove(callbacks, i) end
+		if #callbacks == 0 and valuesByKey2[key] == callbacks then valuesByKey2[key] = nil end
 	end
 end
 
@@ -132,7 +159,8 @@ if RunService:IsClient() then
 
 		while true do
 			task.wait(300)
-			for k in pairs(valuesByKey2) do
+			for k, listeners in pairs(valuesByKey2) do
+				if #listeners == 0 then continue end
 				local flag = k:sub(1, 1) == "P"
 				local assetId = tonumber(k:sub(2))
 				if assetId then

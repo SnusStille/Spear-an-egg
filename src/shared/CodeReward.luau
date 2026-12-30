@@ -49,12 +49,11 @@ local function codeRewardPopup(list)
 	frame.Parent = codeRewardPopup2
 	local uiScale = Instance.new("UIScale")
 	uiScale.Parent = frame
-	local viewportSize = workspace.CurrentCamera.ViewportSize
-	local scale = math.clamp(
-		math.min(viewportSize.X * 0.9 / frame.Size.X.Offset, viewportSize.Y * 0.75 / 250),
-		0.55,
-		1.2
-	)
+	local function fit()
+		local viewport = codeRewardPopup2.AbsoluteSize
+		if viewport.X < 1 or viewport.Y < 1 then return 1 end
+		return math.min(viewport.X * 0.9 / frame.Size.X.Offset, viewport.Y * 0.75 / 250, 1.2)
+	end
 	local uiCorner = Instance.new("UICorner")
 	uiCorner.CornerRadius = UDim.new(0, 18)
 	uiCorner.Parent = frame
@@ -96,7 +95,7 @@ local function codeRewardPopup(list)
 		if item.Kind == "Spins" then
 			v = {
 				ShopFxAssets.PassTicket or "",
-				"+" .. tostring(item.Count or 1) .. " SPINS",
+				"+" .. tostring(item.Count or 1) .. (if (item.Count or 1) == 1 then " SPIN" else " SPINS"),
 				Color3.fromRGB(255, 214, 90),
 				"LUCKY SPIN",
 			}
@@ -172,16 +171,29 @@ local function codeRewardPopup(list)
 	end
 	codeRewardPopup2.Parent = playerGui
 	pcall(function() UIFeedback.Play("Popup") end)
+	local scale = fit()
 	uiScale.Scale = scale * 0.6
-	TweenService:Create(uiScale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+	local intro = TweenService:Create(uiScale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 		Scale = scale,
-	}):Play()
+	})
+	intro:Play()
 	TweenService:Create(textButton, TweenInfo.new(0.2), { BackgroundTransparency = 0.55 }):Play()
 	local flag = true
+	codeRewardPopup2:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		if not flag then return end
+		intro:Cancel()
+		scale = fit()
+		uiScale.Scale = scale
+	end)
 	local renderSteppedConnection = game:GetService("RunService").RenderStepped:Connect(function(dt)
 		for _, imageLabel in ipairs(imageLabels) do
 			imageLabel.Rotation += dt * 30
 		end
+	end)
+	-- Another code or a GUI reset can destroy the popup before the timer.
+	codeRewardPopup2.Destroying:Once(function()
+		flag = false
+		renderSteppedConnection:Disconnect()
 	end)
 	local function close()
 		if not flag then return end
@@ -191,8 +203,7 @@ local function codeRewardPopup(list)
 		}):Play()
 		TweenService:Create(textButton, TweenInfo.new(0.18), { BackgroundTransparency = 1 }):Play()
 		task.delay(0.2, function()
-			renderSteppedConnection:Disconnect()
-			codeRewardPopup2:Destroy()
+			if codeRewardPopup2.Parent then codeRewardPopup2:Destroy() end
 		end)
 	end
 	textButton.Activated:Connect(close)

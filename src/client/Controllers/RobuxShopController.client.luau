@@ -453,7 +453,7 @@ end
 local object = setmetatable({}, { __mode = "k" })
 local function shownPrice(p: string)
 	local giftKey = if currentPlayer then ProductCatalog.GiftKey(p) else nil
-	return LivePrice.Verified(giftKey or p) or "OFF"
+	return LivePrice.Display(giftKey or p)
 end
 local function refreshPriceLabels()
 	for instance, v in pairs(object) do
@@ -482,7 +482,12 @@ end
 local fn
 local function purchase(p: string)
 	if not LivePrice.Verified(p) then
-		NoticeBanner.Show("ITEM UNAVAILABLE", "Roblox has no active price for this item.", "info")
+		local state = LivePrice.Display(p)
+		if state == "OFF" then
+			comingSoon()
+		else
+			NoticeBanner.Show("CHECKING PRICE", "Wait for a Roblox price before buying.", "info")
+		end
 		return
 	end
 	if giftConfirm(p) then
@@ -1008,29 +1013,17 @@ local frames = {}
 
 local TrainingConfig = require(Shared:WaitForChild("TrainingConfig"))
 local list4 = {}
+-- Mirror TrainingService.AwardHit. A rate is not a per-hit amount.
+-- Apply the multiplier before flooring, including fractional spear bonuses.
 local function perHit(): number
-	local success, machine = pcall(
-		TrainingConfig.GetMachine,
-		math.max(1, tonumber(LocalPlayer:GetAttribute("MachineLevel")) or 1)
-	)
-	local clamped
-	if success and machine then
-		clamped = math.clamp((machine.ThrowInterval or machine.Interval) / machine.Interval, 0.05, 1)
-	else
-		clamped = 1
-	end
 	return (tonumber(LocalPlayer:GetAttribute("TrainPerHit")) or 0)
 		* (tonumber(LocalPlayer:GetAttribute("TrainPowerMult")) or 1)
-		* clamped
 end
-local function short(p: number)
-	return NumberFormat.Abbreviate(if p < 1000000000000000 then math.max(1, math.floor(p + 0.5)) else p)
-end
-local function nowThen(p: number, p2: number)
-	local v = if p < 1000000000000000 then math.max(1, math.floor(p + 0.5)) else p
-	return
-		short(v),
-		short(if p >= 1000000000000000 then p * p2 elseif p2 == 2 then v * 2 else math.max(v + 1, math.floor(p * p2 + 0.5)))
+local function nowThen(base: number, multiplier: number)
+	local function format(value)
+		return NumberFormat.Abbreviate(math.max(1, math.floor(value)))
+	end
+	return format(base), format(base * multiplier)
 end
 local function realmTag(parent, text2: string, position: UDim2, anchorPoint: Vector2, xOffset: number, zIndex: number)
 	local flag = text2:find("BOTH", 1, true) ~= nil
@@ -3685,7 +3678,7 @@ local function potionRow()
 			})
 			table.insert(list4, function()
 				local perHit2 = perHit()
-				local flag = (tonumber(LocalPlayer:GetAttribute("BoostEnd_Power")) or 0) > os.time()
+				local flag = (tonumber(LocalPlayer:GetAttribute("BoostPowerLeft")) or 0) > 0
 				textLabel.Text = perHit2 <= 0 and "Training gives 2x Power"
 					or ("+%s → +%s a hit"):format(nowThen(if flag then perHit2 / 2 else perHit2, 2))
 			end)
@@ -3773,7 +3766,6 @@ local function passCard(data)
 			ZIndex = 5,
 		})
 		table.insert(list4, function()
-			-- never runs, left out: .Config.Format(..)
 			local flag = LocalPlayer:GetAttribute("Pass_" .. data.Id) == true
 			if data.Id == "x2Speed" then
 				local success, machine = pcall(
@@ -3786,15 +3778,8 @@ local function passCard(data)
 					or ((flag and "You own it: " or "") .. "+%s → +%s Power a second"):format(nowThen(ratio, 2))
 			elseif data.Id == "x2Power" then
 				local perHit2 = perHit()
-				local trainingBonus
-				if LocalPlayer:GetAttribute("Pass_VIP") == true then
-					trainingBonus = require(Shared:WaitForChild("VipConfig")).TrainingBonus
-				else
-					trainingBonus = 0
-				end
-				local ratio = (2 + trainingBonus) / (1 + trainingBonus)
 				textLabel.Text = perHit2 <= 0 and ""
-					or ((flag and "You own it: " or "") .. "+%s → +%s Power a hit"):format(nowThen(if flag then perHit2 / ratio else perHit2, ratio))
+					or ((flag and "You own it: " or "") .. "+%s → +%s Power a hit"):format(nowThen(if flag then perHit2 / 2 else perHit2, 2))
 			else
 				local active = v.Active()
 				local moneyPerSecond = tonumber(LocalPlayer:GetAttribute("MoneyPerSecond")) or 0
@@ -4069,9 +4054,8 @@ local function freeItem()
 			activated = false
 			textLabel.Text = "REDEEM"
 			if success and type(result) == "table" and result.ok then
-				if type(result.items) == "table" and #result.items > 0 then
-					pcall(Show, result.items)
-				else
+				local shown = type(result.items) == "table" and #result.items > 0 and pcall(Show, result.items)
+				if not shown then
 					pcall(NoticeBanner.Show, "CODE REDEEMED!", tostring(result.msg or "Rewards added"), "ok", 4)
 				end
 				textBox.Text = ""
@@ -4271,9 +4255,9 @@ local function exclusiveCreatures(exclusives)
 		end
 		LivePrice.Bind(creature.Key, creature.Robux, function(p: number): boolean
 			if not textLabel.Parent then return false end
-			local live = LivePrice.Verified(creature.Key)
-			textLabel.Text = tostring(live or "OFF")
-			frame15.RobuxIcon.Visible = live ~= nil
+			local live = LivePrice.Display(creature.Key)
+			textLabel.Text = tostring(live)
+			frame15.RobuxIcon.Visible = type(live) == "number"
 			return true
 		end)
 		object[buy] = { key = creature.Key, amt = textLabel, icon = frame15.RobuxIcon }
@@ -4707,7 +4691,7 @@ local frame13 = new("Frame", {
 	Size = UDim2.fromOffset(92, yOffset - 90),
 	BackgroundTransparency = 1,
 }, frame2)
-new("UIListLayout", { Padding = UDim.new(0, UIKit.P(10, 8)), SortOrder = Enum.SortOrder.LayoutOrder }, frame13)
+new("UIListLayout", { Padding = UDim.new(0, UIKit.P(8, 6)), SortOrder = Enum.SortOrder.LayoutOrder }, frame13)
 local tween2
 local function jump(key: string)
 	local frame = frames[key]
@@ -4723,6 +4707,7 @@ for layoutOrder, keys in ipairs({
 	{ "Featured", "Luck", "Featured", fromRGB(206, 140, 255), fromRGB(150, 70, 240), fromRGB(96, 30, 190) },
 	{ "Cash", "Cash", "Cash", fromRGB(150, 250, 110), fromRGB(76, 214, 70), fromRGB(30, 150, 46) },
 	{ "Power", "Power", "Power", fromRGB(255, 222, 96), fromRGB(255, 170, 40), fromRGB(230, 112, 16) },
+	{ "Potions", "TrainingPotion", "Boost", fromRGB(255, 167, 185), fromRGB(235, 82, 124), fromRGB(153, 26, 79) },
 	{ "Passes", "PassTicket", "Passes", fromRGB(130, 214, 255), fromRGB(66, 156, 250), fromRGB(30, 98, 216) },
 	{ "Free", "Paw", "Codes", fromRGB(255, 150, 190), fromRGB(240, 80, 140), fromRGB(200, 30, 96) },
 }) do
@@ -4731,7 +4716,7 @@ for layoutOrder, keys in ipairs({
 		keys[4],
 		keys[5],
 		keys[6],
-		UDim2.fromOffset(92, UIKit.P(86, 74)),
+		UDim2.fromOffset(92, UIKit.P(72, 62)),
 		UDim2.new(),
 		nil,
 		16,
@@ -4741,12 +4726,13 @@ for layoutOrder, keys in ipairs({
 	textButton4.LayoutOrder = layoutOrder
 	if layoutOrder == 1 then textButton4:SetAttribute("PadFirst", true) end
 	local state
-	if keys[2] == "PassTicket" then
-		state = img(textButton4, ShopFxAssets.PassTicket, UIKit.P(54, 48), UDim2.new(0.5, 0, 0, UIKit.P(36, 30)), {
+	if keys[2] == "PassTicket" or keys[2] == "TrainingPotion" then
+		local art = if keys[2] == "PassTicket" then ShopFxAssets.PassTicket else "rbxassetid://91888380548629"
+		state = img(textButton4, art, UIKit.P(44, 36), UDim2.new(0.5, 0, 0, UIKit.P(25, 21)), {
 			ZIndex = 8,
 		})
 	else
-		state = icon(textButton4, keys[2], UIKit.P(50, 44), UDim2.new(0.5, 0, 0, UIKit.P(36, 30)), {
+		state = icon(textButton4, keys[2], UIKit.P(42, 34), UDim2.new(0.5, 0, 0, UIKit.P(25, 21)), {
 			ZIndex = 8,
 		})
 	end
@@ -4779,7 +4765,7 @@ end
 local function updateActiveTab()
 	local y = list3.AbsolutePosition.Y + list3.AbsoluteWindowSize.Y * 0.25
 	local v = "Featured"
-	for _, v4 in ipairs({ "Featured", "Cash", "Power", "Passes", "Free" }) do
+	for _, v4 in ipairs({ "Featured", "Cash", "Power", "Potions", "Passes", "Free" }) do
 		local frame = frames[v4]
 		if frame and y >= frame.AbsolutePosition.Y then v = v4 end
 	end
@@ -5058,13 +5044,17 @@ local function openShop()
 			end
 		end
 	end)
+	if renderSteppedConnection then
+		renderSteppedConnection:Disconnect()
+		renderSteppedConnection = nil
+	end
+	if quiet then return end
 	local startTime = os.clock()
 	local byGuiObject = {}
 	local previous = -1
-	if renderSteppedConnection then renderSteppedConnection:Disconnect() end
 	renderSteppedConnection = RunService.RenderStepped:Connect(function()
 		local elapsed = os.clock() - startTime
-		if quiet or elapsed - previous < (if UserInputService.TouchEnabled then 1/30 else 1/60) then return end
+		if elapsed - previous < (if UserInputService.TouchEnabled then 1/30 else 1/60) then return end
 		previous = elapsed
 
 		local y = list3.AbsolutePosition.Y - 40
