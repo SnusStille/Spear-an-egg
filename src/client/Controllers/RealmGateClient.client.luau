@@ -210,7 +210,11 @@ local function fn(model)
 				end
 			end
 		elseif descendant:IsA("Beam") then
-			if descendant:GetAttribute("IsArc") then
+			-- Keep the rotating core and mist. Drop only the external links
+			-- between floating fragments, which can stretch across realms.
+			if descendant.Parent.Name == "Static_Anchors" then
+				descendant.Enabled = false
+			elseif descendant:GetAttribute("IsArc") then
 				table.insert(state.arcs, descendant)
 			elseif descendant:GetAttribute("Tendril") then
 				table.insert(state.tendrils, {
@@ -297,7 +301,7 @@ local function fn(model)
 			if model2:IsA("Model") then
 				local result = hash(model2.Name)
 				local pivot = model2:GetAttribute("BasePivot")
-				if typeof(pivot) ~= "CFrame" then
+				if typeof(pivot) ~= "CFrame" or (pivot.Position - state.center).Magnitude > 60 then
 					pivot = model2:GetPivot()
 					model2:SetAttribute("BasePivot", pivot)
 				end

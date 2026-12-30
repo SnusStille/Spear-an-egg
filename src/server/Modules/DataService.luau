@@ -358,6 +358,7 @@ function DataService.SyncAttributes(player)
 	player:SetAttribute("EquippedSpearId", data.EquippedSpearId)
 	player:SetAttribute("UnlockedWorlds", table.concat(unlockedList, ","))
 	player:SetAttribute("PlacedPets", table.concat(placedList, ","))
+	player:SetAttribute("VoidDragonWins", data.VoidResearch and data.VoidResearch.Wins or 0)
 	player:SetAttribute("Hotbar", data.Hotbar or "")
 	player:SetAttribute("TutorialStep", data.TutorialStep)
 	player:SetAttribute("LuckCharges", data.LuckCharges)
@@ -443,6 +444,17 @@ local function refreshExclusiveIncome(player, data)
 	end
 end
 
+function DataService.RecordMutation(player, pet)
+	local data = DataService.Profiles[player]
+	local petId, s, v = pet.PetId, pet.Size or "Normal", pet.Visual or "Normal"
+	local mutFolder = ensureFolder(player, "MutationIndex")
+	local mutKey = petId .. "|" .. s .. "|" .. v
+	if not data.MutationIndex[mutKey] then
+		data.MutationIndex[mutKey] = true
+		ensureBoolValue(mutFolder, mutKey, true)
+	end
+end
+
 function DataService.AddPet(player, petId, size, visual, opts)
 	local data = DataService.Profiles[player]
 	if not data then return nil end
@@ -480,12 +492,7 @@ function DataService.AddPet(player, petId, size, visual, opts)
 		data.DiscoveredPets[petId] = true
 		ensureBoolValue(disc, petId, true)
 	end
-	local mutFolder = ensureFolder(player, "MutationIndex")
-	local mutKey = petId .. "|" .. s .. "|" .. v
-	if not data.MutationIndex[mutKey] then
-		data.MutationIndex[mutKey] = true
-		ensureBoolValue(mutFolder, mutKey, true)
-	end
+	DataService.RecordMutation(player, pet)
 
 	DataService.SyncAttributes(player)
 	for _, cb in ipairs(DataService.Callbacks.OnPetAdded) do

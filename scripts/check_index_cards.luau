@@ -83,15 +83,21 @@ end
 
 local wins, discovered, portraits = 0, {}, {}
 env.PetConfig.Rescues = {
-	{Id = "CinderKite", DisplayName = "Cinder Kite", Goal = 3},
-	{Id = "AuroraFawn", DisplayName = "Aurora Fawn", Goal = 8},
+	{ Id = "CinderKite", DisplayName = "Cinder Kite", Goal = 3 },
+	{ Id = "AuroraFawn", DisplayName = "Aurora Fawn", Goal = 8 },
 }
-env.scroll = {AbsoluteSize = r.Vector2.new(294, 440)}
+env.scroll = { AbsoluteSize = r.Vector2.new(294, 440) }
 env.mint, env.gold = env.white, env.white
 env.player = {
-	GetAttribute = function() return wins end,
+	GetAttribute = function()
+		return wins
+	end,
 	FindFirstChild = function()
-		return {FindFirstChild = function(_, name) return discovered[name] end}
+		return {
+			FindFirstChild = function(_, name)
+				return discovered[name]
+			end,
+		}
 	end,
 }
 env.portrait = function(_, pet, visible)
@@ -100,11 +106,11 @@ env.portrait = function(_, pet, visible)
 end
 local mount = require("@lune/luau").load(
 	cut("local rescue = {", "local function updateVisible()") .. "return mountRescues",
-	{environment = env}
+	{ environment = env }
 )()
-for _, width in {288, 400, 900} do
+for _, width in { 288, 400, 900 } do
 	env.scroll.AbsoluteSize = r.Vector2.new(width, 440)
-	for _, n in {0, 2, 3, 7, 8, 24} do
+	for _, n in { 0, 2, 3, 7, 8, 24 } do
 		table.clear(texts)
 		table.clear(portraits)
 		wins = n
@@ -119,3 +125,38 @@ for _, width in {288, 400, 900} do
 	end
 end
 print("PASS milestone cards at three widths and six win counts")
+
+-- The Limited tab reuses the same cards but has no ordinary reward buttons.
+env.gap = 7
+env.total, env.fill = {}, {}
+env.PetConfig.VoidOdds = { 65, 30, 5 }
+env.PetConfig.DragonGoal = 30
+env.PetConfig.VoidCollection =
+	{ { Id = "Duskmaw" }, { Id = "PrismNautilus" }, { Id = "CrownedRift" }, { Id = "VoidDragon" } }
+env.box = function()
+	return { Destroy = noop }
+end
+local rendered = {}
+env.petCard = function(_, pet, x, y, w, h, found, ready)
+	assert(not ready and w > 90 and h > 80 and x >= 0 and x + w <= env.scroll.AbsoluteSize.X)
+	rendered[pet.Id] = found
+end
+local show = require("@lune/luau").load(
+	cut("local function clearLimited()", "local function updateVisible()") .. "return showLimited",
+	{ environment = env }
+)()
+for _, width in { 288, 376, 580, 600, 900 } do
+	env.scroll.AbsoluteSize = r.Vector2.new(width, 400)
+	wins = 29
+	discovered.Duskmaw = true
+	discovered.VoidDragon = nil
+	show()
+	assert(env.total.Text == "1 / 4 discovered" and rendered.Duskmaw and not rendered.VoidDragon)
+	assert(texts["Void Egg   •   65%"] and texts["Void Egg   •   30%"] and texts["Void Egg   •   5%"])
+	assert(texts["Dragon   •   29 / 30 wins"])
+	wins = 30
+	discovered.VoidDragon = true
+	show()
+	assert(rendered.VoidDragon and env.total.Text == "2 / 4 discovered" and texts["Dragon   •   30 / 30 wins"])
+end
+print("PASS four limited cards, silhouettes, progress and egg odds at five widths")

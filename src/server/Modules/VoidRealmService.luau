@@ -7,6 +7,8 @@ local Pets = require(Storage.Shared:WaitForChild("PetConfig"))
 local Mutations = require(Storage.Shared:WaitForChild("MutationConfig"))
 local Realm = {}
 local rng = Random.new()
+local crystalCost = 20
+local blastRadius = 11
 local anchors = {
 	Vector3.new(32, 2, 24),
 	Vector3.new(-5, 6, -46),
@@ -56,17 +58,23 @@ function Realm.Landmarks(forest, origin)
 end
 
 -- Pure transitions are also exercised by the offline multiplayer tests.
+-- Keep TEST 16's string-keyed set. Its old entries still count, but a key
+-- now represents one slot in the pouch, not a forever-depleted location.
 function Realm.Collect(research, kind, i)
 	if type(i) ~= "number" or i % 1 ~= 0 or i < 1 then
 		return false
 	end
 	if kind == "Crystal" and i <= #anchors then
-		local key = tostring(i)
-		if not research.Pickaxe or research.Crystals[key] or count(research.Crystals) >= 6 then
+		if not research.Pickaxe or count(research.Crystals) >= crystalCost then
 			return false
 		end
-		research.Crystals[key] = true
-		return true
+		for slot = 1, crystalCost do
+			local key = tostring(slot)
+			if not research.Crystals[key] then
+				research.Crystals[key] = true
+				return true
+			end
+		end
 	elseif kind == "Note" and i <= #days then
 		local key = days[i]
 		if research.Notes[key] then
@@ -101,6 +109,7 @@ function Realm.NewFight(now, participants)
 		crits = {},
 		nextHit = {},
 		pulse = now + 7,
+		attack = "Pulse",
 		ends = ends,
 		start = start,
 	}
@@ -112,8 +121,9 @@ function Realm.Pay(research, round, hits)
 	end
 	research.LastDragon = round.start
 	research.Wins += 1
-	research.Pearls += 5
-	return true
+	local reward = rng:NextInteger(1, 10)
+	research.Pearls += reward
+	return reward
 end
 
 function Realm.Strike(fight, player, now)
@@ -141,8 +151,117 @@ function Realm.Pulse(fight, player, now, height)
 	return false
 end
 
+-- Ornament the cloned templates only. Keep the original mesh names for
+-- the shared mutation renderer, and base dimensions on the actual source rig.
+function Realm.Adorn(pet, spec)
+	local eyes = nil
+	for _, part in pet:GetDescendants() do
+		if part:IsA("BasePart") and part.Name:match("_Eyes$") then
+			eyes = part
+			part.Material = Enum.Material.Neon
+			part.Color = spec.Tint:Lerp(Color3.new(1, 1, 1), 0.56)
+		end
+	end
+	if not eyes then
+		return
+	end
+	local colors = {
+		Duskmaw = Color3.fromRGB(228, 105, 255),
+		PrismNautilus = Color3.fromRGB(124, 126, 255),
+		CrownedRift = Color3.fromRGB(255, 235, 118),
+	}
+	local hot = colors[spec.Id]
+	local root = pet.PrimaryPart
+	local scale = eyes.Size.X
+	local face = root.CFrame.Rotation + eyes.CFrame.Position
+	local function gem(x, y, z, w, h, angle, tint)
+		local shard = Instance.new("Part")
+		shard.Name = "RiftGem"
+		shard.Anchored, shard.CanCollide, shard.CanTouch, shard.CanQuery, shard.CastShadow, shard.Massless =
+			true, false, false, false, false, true
+		shard.Size = Vector3.new(w, h, w) * scale
+		shard.CFrame = face
+			* CFrame.new(x * scale, y * scale, z * scale)
+			* CFrame.Angles(0, 0, angle)
+			* CFrame.Angles(0, 0.72, 0)
+		shard.Material = Enum.Material.Neon
+		shard.Color = tint
+		shard.Parent = pet
+	end
+	if spec.Id == "Duskmaw" then
+		-- Paired swept blades over the brow.
+		for _, side in { -1, 1 } do
+			for i = 0, 2 do
+				gem(
+					side * (0.62 + i * 0.23),
+					0.6 + i * 0.12,
+					0.12 + i * 0.18,
+					0.105,
+					0.49 + i * 0.12,
+					-side * 0.48,
+					if i == 1 then hot else spec.Tint
+				)
+			end
+		end
+	elseif spec.Id == "PrismNautilus" then
+		-- An open constellation around the shell.
+		for i = -4, 4 do
+			local a = i * 0.48
+			gem(
+				math.sin(a) * 1.48,
+				0.24 + math.cos(a) * 1.49,
+				0.22,
+				0.15,
+				0.15,
+				0.785 - a,
+				if i % 2 == 0 then hot else spec.Tint
+			)
+		end
+	else
+		-- Five floating crown points, with the largest gem in the middle.
+		for i = -2, 2 do
+			local height = if i == 0 then 1.18 else 0.81
+			gem(i * 0.66, 3.54, 0.89, 0.33, height, -i * 0.22, spec.Tint)
+			gem(i * 0.77, 3.78 + height * 0.5, 0.89, 0.27, 0.27, 0.785, hot)
+		end
+	end
+end
+function Realm.DragonReward(player, research)
+	if research.Wins < Pets.DragonGoal or research.DragonAwarded then
+		return false
+	end
+	local data = Data.Get(player)
+	local id = Pets.VoidDragon.Id
+	if data.DiscoveredPets and data.DiscoveredPets[id] then
+		research.DragonAwarded = true
+		return false
+	end
+	local pet = Data.AddPet(player, id, "Normal", "Normal", { Locked = true, Fresh = true })
+	if not pet then
+		return false
+	end
+	research.DragonAwarded = true
+	return true
+end
 local function setupPets()
 	local folder = Storage:WaitForChild("Assets"):WaitForChild("Pets")
+	local kit = game:GetService("ServerStorage"):FindFirstChild("VoidRelics")
+	if kit and not folder:FindFirstChild(Pets.VoidDragon.Id) then
+		-- Bake the companion size into a fresh model so a later ScaleTo(1)
+		-- in the inventory doesn't restore a full-size boss.
+		local copy = kit.Void_Dragon:Clone()
+		copy:ScaleTo(0.31)
+		copy:PivotTo(CFrame.identity)
+		local companion = Instance.new("Model")
+		companion.Name = Pets.VoidDragon.Id
+		local root = copy.PrimaryPart
+		for _, o in copy:GetChildren() do
+			o.Parent = companion
+		end
+		companion.PrimaryPart = root
+		companion.Parent = folder
+		copy:Destroy()
+	end
 	for _, spec in Pets.ForestPets do
 		local base = folder:FindFirstChild(spec.SourceId)
 		if base and not folder:FindFirstChild(spec.Id) then
@@ -153,6 +272,7 @@ local function setupPets()
 					part.Color = part.Color:Lerp(spec.Tint, 0.42)
 				end
 			end
+			Realm.Adorn(pet, spec)
 			local glow = Instance.new("Highlight")
 			glow.Name = "ForestGlow"
 			glow.DepthMode = Enum.HighlightDepthMode.Occluded
@@ -164,7 +284,7 @@ local function setupPets()
 	end
 end
 
--- SECURITY: an inventory egg or six distinct veins, plus a server-priced
+-- SECURITY: an inventory egg or a full pouch, plus a server-priced
 -- optional infusion. No remote accepts a price, pet ID or mutation odds.
 local cost = { Hatch = 0, Golden = 5, Void = 10, Astral = 25 }
 function Realm.Hatch(player, research, random, choice)
@@ -173,11 +293,12 @@ function Realm.Hatch(player, research, random, choice)
 		return
 	end
 	local stored = research.Eggs > 0
-	if not stored and count(research.Crystals) < 6 then
+	if not stored and count(research.Crystals) < crystalCost then
 		return
 	end
 	local n = random:NextInteger(1, 100)
-	local spec = Pets.ForestPets[if n <= 65 then 1 elseif n <= 95 then 2 else 3]
+	local odds = Pets.VoidOdds
+	local spec = Pets.ForestPets[if n <= odds[1] then 1 elseif n <= odds[1] + odds[2] then 2 else 3]
 	local size, visual = Mutations.Roll(random, 1)
 	if choice ~= "Hatch" then
 		visual = choice
@@ -206,11 +327,53 @@ function Realm.Hatch(player, research, random, choice)
 		visual,
 		{ size = size, income = pet.Income, price = price, stored = stored }
 end
+-- Only a normal, unplaced Forest pet in this player's own bag can be
+-- infused. An existing mutation can never be overwritten by this action.
+function Realm.Mutate(player, research, choice, uid)
+	local data = Data.Get(player)
+	local price = cost[choice]
+	if type(uid) ~= "string" or #uid > 80 or not price or price <= 0 or research.Pearls < price then
+		return
+	end
+	local pet = data.Pets[uid]
+	if
+		not pet
+		or data.PlacedPets[uid]
+		or player:GetAttribute("CarriedPetUid") == uid
+		or (pet.Visual or "Normal") ~= "Normal"
+	then
+		return
+	end
+	for _, spec in Pets.ForestPets do
+		if spec.Id == pet.PetId then
+			local income = Mutations.Apply(Pets.GetMoneyPerSecond(spec), pet.Size, choice)
+			research.Pearls -= price
+			pet.Visual, pet.Income, pet.Locked = choice, income, true
+			Data.CreatePetInstance(player, uid, pet)
+			Data.RecordMutation(player, pet)
+			return Mutations.FullName(spec.Name, pet.Size, choice),
+				spec.Id,
+				choice,
+				{ price = price, income = income, size = pet.Size, existing = true }
+		end
+	end
+end
+function Realm.MerchantPose(origin)
+	local point = origin + Vector3.new(20, 0.18, -12)
+	return CFrame.lookAt(point, origin + Vector3.new(15, 0.18, 0))
+end
 function Realm.PlaceMerchant(origin)
 	local kit = game:GetService("ServerStorage"):WaitForChild("VoidRelics")
 	local npc = kit.Mira
-	local point = origin + Vector3.new(17, 0.12, 19)
-	npc:PivotTo(CFrame.lookAt(point, origin + Vector3.new(15, 0.12, 0)))
+	-- The base cylinder has a 90 degree rotation. Use the upright tunic
+	-- as the pivot or the entire merchant lies sideways in the ground.
+	npc.PrimaryPart = npc.Tunic
+	npc:PivotTo(Realm.MerchantPose(origin) * CFrame.new(0, 2.6, 0))
+	npc.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	local lamp = Instance.new("PointLight")
+	lamp.Color = Color3.fromRGB(144, 178, 255)
+	lamp.Brightness, lamp.Range, lamp.Shadows = 1.65, 11, false
+	lamp.Parent = npc.Face
 	local face = npc.Face
 	local sign = Instance.new("BillboardGui")
 	sign.Name = "VoidShop"
@@ -241,6 +404,7 @@ function Realm.Init(crossing)
 	local fight, center
 	local shopPart, lastSlot
 	local shopping = {}
+	local veinTimers = {}
 	local session = 0
 	local journal = {}
 	local function archive(research)
@@ -289,14 +453,21 @@ function Realm.Init(crossing)
 		end
 	end
 	local function send(player, research)
+		local unlocked = Realm.DragonReward(player, research)
+		player:SetAttribute("VoidDragonWins", research.Wins)
 		remote:FireClient(player, "Progress", {
-			mined = table.clone(research.Crystals),
+			readyAt = table.clone(veinTimers[player] or {}),
 			crystals = count(research.Crystals),
 			notes = count(research.Notes),
 			eggs = research.Eggs,
 			pickaxe = research.Pickaxe,
 			pearls = research.Pearls,
+			wins = research.Wins,
+			dragon = research.DragonAwarded == true,
 		})
+		if unlocked then
+			remote:FireClient(player, "DragonPet")
+		end
 	end
 	local function prompt(part, kind, i, body)
 		local object = Instance.new("ProximityPrompt")
@@ -321,10 +492,17 @@ function Realm.Init(crossing)
 					remote:FireClient(player, "Notice", "Meet Mira by the portal for a free pickaxe.")
 					return
 				end
-				if count(research.Crystals) >= 6 then
-					remote:FireClient(player, "Notice", "Six crystals ready! Trade them at Mira’s shop.")
+				if count(research.Crystals) >= crystalCost then
+					remote:FireClient(player, "Notice", "20 crystals ready! Trade them at Mira’s shop.")
 					return
 				end
+				local now = workspace:GetServerTimeNow()
+				local timers = veinTimers[player] or {}
+				if now < (timers[i] or 0) then
+					return
+				end
+				veinTimers[player] = timers
+				timers[i] = now + rng:NextInteger(6, 10)
 			end
 			local changed = Realm.Collect(research, kind, i)
 			send(player, research)
@@ -340,6 +518,7 @@ function Realm.Init(crossing)
 	end
 	local function syncBoss()
 		remote:SetAttribute("MaxHP", if fight then fight.max else 0)
+		remote:SetAttribute("Attack", if fight then fight.attack else "")
 		remote:SetAttribute("Pulse", if fight then fight.pulse else 0)
 		remote:SetAttribute("Ends", if fight then fight.ends else 0)
 		remote:SetAttribute("HP", if fight then fight.hp else 0)
@@ -358,7 +537,7 @@ function Realm.Init(crossing)
 				end
 				remote:FireClient(player, "Result", {
 					won = victory,
-					earned = earned,
+					earned = earned or false,
 					inRange = inRange,
 					hits = hits,
 					crits = old.crits[player] or 0,
@@ -391,20 +570,53 @@ function Realm.Init(crossing)
 				visitors("Notice", "The Void Dragon has risen above the shattered star!")
 			end
 		end
-		if fight and now >= fight.pulse then
-			for _, p in Players:GetPlayers() do
-				local _, root = eligible(p)
-				if
-					root
-					and (root.Position - center).Magnitude <= 46
-					and Realm.Pulse(fight, p, now, root.Position.Y - center.Y)
-				then
-					remote:FireClient(p, "Stun", now + 2)
+		if not fight then
+			return
+		end
+		local slam = fight.attack == "Meteor"
+		-- Snapshot before impact. Stepping out of the marked circle is enough
+		-- to evade, and late arrivals cannot be hit by an unannounced meteor.
+		if slam and not fight.marks and now >= fight.pulse - 2 then
+			fight.marks = {}
+			if now < fight.pulse - 1 then
+				for _, p in Players:GetPlayers() do
+					local _, root = eligible(p)
+					if root and (root.Position - center).Magnitude <= 95 then
+						fight.marks[p] = root.Position
+						remote:FireClient(p, "Mark", root.Position, fight.pulse, blastRadius)
+					end
 				end
 			end
-			fight.pulse = now + (if fight.hp <= fight.max / 2 then 5 else 7)
-			syncBoss()
 		end
+		if now < fight.pulse then
+			return
+		end
+		local enraged = fight.hp <= fight.max / 2
+		for _, p in Players:GetPlayers() do
+			local _, root = eligible(p)
+			if not root then
+				continue
+			end
+			local mark = fight.marks and fight.marks[p]
+			local hit = false
+			if slam and mark then
+				local delta = root.Position - mark
+				hit = delta.X ^ 2 + delta.Z ^ 2 <= blastRadius ^ 2 and math.abs(delta.Y) < 14
+			elseif not slam and (root.Position - center).Magnitude <= 46 then
+				hit = Realm.Pulse(fight, p, now, root.Position.Y - center.Y)
+			end
+			if hit then
+				local hum = p.Character:FindFirstChildOfClass("Humanoid")
+				local before = hum.Health
+				local power = (if slam then 31 else 24) + (if enraged then 6 else 0)
+				hum:TakeDamage(power)
+				remote:FireClient(p, "Stun", if slam then 0 else now + 2, math.max(0, math.round(before - hum.Health)))
+			end
+		end
+		fight.marks = nil
+		fight.attack = if slam then "Pulse" else "Meteor"
+		fight.pulse = now + (if enraged then 4.5 else 6)
+		syncBoss()
 	end
 	local function byShop(root)
 		return shopPart and (root.Position - shopPart.Position).Magnitude <= 14
@@ -426,6 +638,7 @@ function Realm.Init(crossing)
 		remote:SetAttribute("Merchant", shopPart.Position)
 		local interact = Instance.new("ProximityPrompt")
 		interact.Name = "MiraShop"
+		interact.UIOffset = Vector2.new(0, 68)
 		interact.ActionText = "Void Shop"
 		interact.ObjectText = "Mira • Riftkeeper"
 		interact.RequiresLineOfSight = false
@@ -450,7 +663,7 @@ function Realm.Init(crossing)
 			end
 		end)
 	end
-	remote.OnServerEvent:Connect(function(player, action, ticket)
+	remote.OnServerEvent:Connect(function(player, action, ticket, uid)
 		if not Data.Allow(player, "voidAction", 5, 7) or type(action) ~= "string" then
 			return
 		end
@@ -481,14 +694,23 @@ function Realm.Init(crossing)
 				shopping[player] = nil
 				record.Pickaxe = true
 				send(player, record)
-				remote:FireClient(player, "Notice", "Pickaxe acquired! Hold E near six different crystal veins.")
+				remote:FireClient(
+					player,
+					"Notice",
+					"Pickaxe acquired! Hold E at any crystal. Collect 20 and return to Mira."
+				)
 				return
 			end
-			if not record.Pickaxe and record.Eggs < 1 then
+			if not uid and not record.Pickaxe and record.Eggs < 1 then
 				return
 			end
 			shopping[player] = nil
-			local name, id, visual, reward = Realm.Hatch(player, record, rng, action)
+			local name, id, visual, reward
+			if uid ~= nil then
+				name, id, visual, reward = Realm.Mutate(player, record, action, uid)
+			else
+				name, id, visual, reward = Realm.Hatch(player, record, rng, action)
+			end
 			send(player, record)
 			if name then
 				remote:FireClient(player, "Hatched", name, id, visual, reward)
@@ -522,7 +744,11 @@ function Realm.Init(crossing)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		shopping[player] = nil
+		veinTimers[player] = nil
 		if fight then
+			if fight.marks then
+				fight.marks[player] = nil
+			end
 			fight.hits[player], fight.nextHit[player] = nil, nil
 			fight.damage[player], fight.crits[player] = nil, nil
 		end

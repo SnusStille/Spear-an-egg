@@ -67,19 +67,34 @@ local Data = {
 	end,
 }
 local function user()
-	local p = { active = true, Character = {} }
+	local p = {
+		active = true,
+		Character = {},
+		SetAttribute = function(self, k, v)
+			self[k] = v
+		end,
+	}
 	p.Character.root = { Position = origin }
 	p.Character.FindFirstChild = function(self)
 		return self.root
 	end
+	p.hum = {
+		Health = 100,
+		TakeDamage = function(self, n)
+			self.Health -= n
+		end,
+	}
 	p.Character.FindFirstChildOfClass = function()
-		return { Health = 100 }
+		return p.hum
 	end
 	p.GetAttribute = function()
 		return false
 	end
-	profiles[p] =
-		{ VoidResearch = { Crystals = {}, Notes = {}, Eggs = 0, Wins = 0, Hunts = 0, LastDragon = 0, Pearls = 0 } }
+	profiles[p] = {
+		Pets = {},
+		PlacedPets = {},
+		VoidResearch = { Crystals = {}, Notes = {}, Eggs = 0, Wins = 0, Hunts = 0, LastDragon = 0, Pearls = 0 },
+	}
 	Data.Meta[p] = { loadedOK = true }
 	table.insert(people, p)
 	return p, profiles[p].VoidResearch
@@ -119,8 +134,8 @@ local function make(class)
 end
 local ticket = 1
 local random = {
-	NextInteger = function()
-		return ticket
+	NextInteger = function(_, lo, hi)
+		return math.clamp(ticket, lo, hi)
 	end,
 	NextNumber = function()
 		return 0.5
@@ -158,6 +173,8 @@ local service = L.load(fs.readFile("src/server/Modules/VoidRealmService.luau"), 
 		},
 		require = load,
 		Vector3 = v,
+		Vector2 = r.Vector2,
+		CFrame = r.CFrame,
 		script = { Parent = mock },
 		task = task,
 		Instance = { new = make },
@@ -188,6 +205,25 @@ service.Landmarks = function()
 	return crystals, pages
 end
 local rock = forest:FindFirstChild("Crack", true).CFrame.Position
+local pose = service.MerchantPose(origin)
+local kit = r.deserializeModel(fs.readFile("src/assets/VoidRelics.rbxm"))[1]
+local tunic = kit.Mira.Tunic.CFrame
+local function placed(obj)
+	return pose * r.CFrame.new(0, 2.6, 0) * tunic:ToObjectSpace(obj.CFrame)
+end
+check(
+	"Mira upright on base",
+	placed(kit.Mira.Face).Position.Y > origin.Y + 4.9
+		and math.abs(placed(kit.Mira.PrimaryPart).Position.Y - origin.Y - 0.18) < 0.001
+)
+check("Mira faces spawn", pose.LookVector:Dot((origin + v.new(15, 0, 0) - pose.Position).Unit) > 0.99)
+for _, o in forest:GetDescendants() do
+	if o:IsA("BasePart") and o.CanCollide and o ~= forest.PrimaryPart then
+		local rel = o.CFrame:PointToObjectSpace(pose.Position)
+		local s = o.Size * 0.5
+		assert(math.abs(rel.X) > s.X + 3 or math.abs(rel.Z) > s.Z + 3 or math.abs(rel.Y) > s.Y + 7, o.Name)
+	end
+end
 local used = {}
 for _, part in crystals do
 	assert(not used[tostring(part.Position)])
@@ -216,7 +252,7 @@ local function touch(p, id, move)
 	error("missing prompt " .. id)
 end
 local function send(p, action)
-	remote.OnServerEvent.fire(p, action, p.Shop, "FakePetId")
+	remote.OnServerEvent.fire(p, action, p.Shop)
 end
 local function visitShop(p)
 	p.Character.root.Position = origin
@@ -248,15 +284,26 @@ touch(a, "Crystal1", true)
 touch(a, "Crystal1", true)
 touch(a, "Crystal2", false)
 check("far and duplicate ignored", ra.Crystals["1"] and not ra.Crystals["2"])
-for i = 2, 5 do
+check("cooldown personal", a.Progress.readyAt[1] == clock + 6 and a.Progress.crystals == 1)
+rb.Pickaxe = true
+touch(b, "Crystal1", true)
+check("another player can mine", b.Progress.crystals == 1)
+rb.Crystals = { ["12"] = true, ["1"] = true }
+touch(b, "Crystal5", true)
+check("legacy progress retained", b.Progress.crystals == 3 and rb.Crystals["12"])
+for i = 2, 12 do
+	touch(a, "Crystal" .. i, true)
+end
+clock += 10
+for i = 1, 7 do
 	touch(a, "Crystal" .. i, true)
 end
 visitShop(a)
 send(a, "Hatch")
-check("five insufficient", ra.Hunts == 0 and ra.Eggs == 0)
-touch(a, "Crystal6", true)
-touch(a, "Crystal7", true)
-check("six stored, no auto claim", not ra.Crystals["7"] and ra.Crystals["6"] and ra.Eggs == 0)
+check("nineteen insufficient", ra.Hunts == 0 and ra.Eggs == 0 and a.Progress.crystals == 19)
+touch(a, "Crystal8", true)
+touch(a, "Crystal9", true)
+check("twenty caps pouch", a.Progress.crystals == 20 and ra.Crystals["20"] and not ra.Crystals["21"])
 send(a, "Hatch")
 check("distance checked", ra.Hunts == 0)
 visitShop(a)
@@ -264,7 +311,7 @@ function Data.AddPet()
 	return nil
 end
 send(a, "Hatch")
-check("failed grant keeps six", ra.Hunts == 0 and ra.Crystals["6"])
+check("failed grant keeps twenty", ra.Hunts == 0 and ra.Crystals["20"])
 local total, last = 0, nil
 function Data.AddPet(_, id, s, vis, opts)
 	assert(C.Get(id).Limited and s == "Normal" and opts.Locked)
@@ -279,8 +326,11 @@ check("no forged or unpaid mutation", total == 0)
 send(a, "Hatch")
 send(a, "Hatch")
 check("show hatch details", a.reward.price == 0 and a.reward.stored == false and a.reward.size == "Normal")
-check("veins reset after trading", next(a.Progress.mined) == nil)
-check("one hatch for six", total == 1 and ra.Hunts == 1 and not next(ra.Crystals) and a.Hatched == "The Crowned Rift")
+check("cooldown survives trading", a.Progress.readyAt[1] > clock and a.Progress.crystals == 0)
+check(
+	"one hatch for twenty",
+	total == 1 and ra.Hunts == 1 and not next(ra.Crystals) and a.Hatched == "The Crowned Rift"
+)
 for i = 1, 6 do
 	touch(a, "Note" .. i, true)
 	touch(a, "Note" .. i, true)
@@ -294,6 +344,7 @@ end
 near(a)
 near(b)
 near(c)
+ticket = 5
 send(a, "Strike")
 send(a, "Strike")
 check("attack cooldown", remote.HP == 12800)
@@ -324,6 +375,48 @@ send(a, "Golden")
 check("guaranteed infusion", last == "Golden" and ra.Pearls == 0 and ra.Eggs == 2)
 send(a, "Hatch")
 check("no second debit from open offer", ra.Eggs == 2)
+for i = 1, 10 do
+	ticket = i
+	local rec = { Pearls = 3, Wins = 0, LastDragon = 0 }
+	check("pearl payout " .. i, service.Pay(rec, { start = 3600 }, 1) == i and rec.Pearls == 3 + i)
+end
+local owned = { PetId = "PrismNautilus", Visual = "Normal", Size = "Huge", Income = 5 }
+profiles[a].Pets.owned = owned
+profiles[a].Pets.other = { PetId = "Meadow_1", Visual = "Normal" }
+Data.RecordMutation = function(player, pet)
+	assert(player == a and pet.Visual == "Void")
+end
+Data.CreatePetInstance = function(player, key, pet)
+	assert(player == a and key == "owned" and owned == pet)
+end
+visitShop(a)
+local function infuse(id)
+	remote.OnServerEvent.fire(a, "Void", a.Shop, id)
+end
+ra.Pearls = 15
+infuse("bad")
+infuse("other")
+profiles[a].PlacedPets.owned = {}
+infuse("owned")
+check("deny unknown, ordinary and placed pet", ra.Pearls == 15 and owned.Visual == "Normal")
+profiles[a].PlacedPets.owned = nil
+infuse("owned")
+infuse("owned")
+check(
+	"mutate existing pet once, no egg debit",
+	ra.Eggs == 2
+		and ra.Pearls == 5
+		and a.reward.existing
+		and owned.Visual == "Void"
+		and owned.Locked
+		and owned.Size == "Huge"
+		and owned.Income == M.Apply(C.GetMoneyPerSecond(C.Get("PrismNautilus")), "Huge", "Void")
+)
+visitShop(a)
+ra.Pearls = 30
+infuse("owned")
+check("protect previous finish", ra.Pearls == 30)
+
 visitShop(a)
 send(a, "Close")
 send(a, "Hatch")
@@ -341,6 +434,20 @@ clock = 5400
 assert(coroutine.resume(job))
 check("automatic next spawn", remote.HP == 19500 and remote.Ends == 6000)
 send(b, "Strike")
+clock = 5407
+c.Character.root.Position = rock + v.new(1, 7, 1)
+assert(coroutine.resume(job))
+check(
+	"pulse damages grounded player but not jumper",
+	b.hum.Health == 76 and c.hum.Health == 100 and remote.Attack == "Meteor"
+)
+clock = 5411
+assert(coroutine.resume(job))
+check("meteor warns both players", b.Mark and c.Mark)
+c.Character.root.Position += v.new(15, 0, 0)
+clock = 5413
+assert(coroutine.resume(job))
+check("meteor hits stationary player only", b.hum.Health == 45 and c.hum.Health == 100)
 clock = 6000
 assert(coroutine.resume(job))
 check("timeout recap", b.Result.won == false and b.Result.damage == 200 and not b.Result.earned)
@@ -352,4 +459,27 @@ for i = 1, 100 do
 	dist[id] = (dist[id] or 0) + 1
 end
 check("species 65/30/5", dist.Duskmaw == 65 and dist.PrismNautilus == 30 and dist.CrownedRift == 5)
+local grants = 0
+local stored = Data.AddPet
+Data.AddPet = function()
+	return nil
+end
+ra.Wins = 30
+check("dragon failure retryable", not service.DragonReward(a, ra) and not ra.DragonAwarded)
+ra.Wins = 29
+Data.AddPet = function(player, id, size, visual, opts)
+	assert(player == a and id == "VoidDragon" and opts.Locked and opts.Fresh)
+	grants += 1
+	return { PetId = id }
+end
+check("29 wins no dragon", not service.DragonReward(a, ra))
+service.Pay(ra, { start = 7200 }, 1)
+send(a, "Sync")
+send(a, "Sync")
+check("win 30 awards locked dragon once", a.Progress.dragon and a.Progress.wins == 30 and grants == 1)
+ra.DragonAwarded = nil
+profiles[a].DiscoveredPets = { VoidDragon = true }
+send(a, "Sync")
+check("prior discovery prevents extra grant", ra.DragonAwarded and grants == 1)
+check("four limited, three hatchable", #C.VoidCollection == 4 and #C.ForestPets == 3 and C.Get("VoidDragon").Limited)
 print("TOTAL", passed)

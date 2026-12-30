@@ -72,7 +72,13 @@ a short-lived offer ID and the pages the player has found. Pickaxe, Close
 and hatch requests must return that ID. A successful hatch sends the awarded
 pet and cost to the client for a 3D reveal. VisualMutation resolves skins
 through the configured source rig when a forest pet lacks its own folder.
-Dragon damage, critical hits and the end-of-fight report are server computed.
+Void eggs cost 20 crystals or one stored egg. The string keys in the saved
+crystal set are now pouch slots. Per-player vein timers run in memory.
+With a pet UID, paid infusions target an eligible inventory pet instead of
+hatching a new one. The server owns attacks, dodges, damage and payouts.
+The saved win count grants a locked companion at 30 wins. Both the grant
+flag and the discovery history guard against repeats. PetIndexController
+uses VoidCollection separately from world rewards and normal progression.
 Handlers by service:
 
 | Service | RemoteFunctions | Notable RemoteEvents |

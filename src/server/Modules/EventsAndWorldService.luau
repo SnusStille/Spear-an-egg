@@ -267,6 +267,17 @@ local function initCrossing(crossing)
 			end
 		end
 		back:PivotTo(CFrame.lookAt(exit, exit + Vector3.new(1,0,0)))
+		-- PivotTo moves the geometry but leaves saved world-space attributes
+		-- at the lobby. Rebase before clients can animate the return portal.
+		for _, node in back:GetDescendants() do
+			if node:IsA("Model") and node:GetAttribute("BasePivot") then
+				node:SetAttribute("BasePivot", node:GetPivot())
+			elseif node:IsA("BasePart") then
+				for _, key in { "BaseCFrame", "BaseCFrame0" } do
+					if node:GetAttribute(key) then node:SetAttribute(key, node.CFrame) end
+				end
+			end
+		end
 		back.Parent = Workspace
 		landing = exit + Vector3.new(15, 4, 0)
 		local mark = Instance.new("Attachment")

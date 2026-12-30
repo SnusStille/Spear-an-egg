@@ -14,6 +14,9 @@ local function node()
 	return {
 		Activated = signal(),
 		Destroy = nop,
+		FindFirstChildOfClass = function()
+			return { Destroy = nop }
+		end,
 		GetPropertyChangedSignal = signal,
 		GetAttributeChangedSignal = signal,
 		WaitForChild = function(self, key)
@@ -33,7 +36,20 @@ remote.FireServer = function(_, key)
 	table.insert(actions, key)
 end
 local me = node()
+local carried = {}
+me.FindFirstChild = function(self, name)
+	if name == "PetInventory" then
+		return {
+			GetChildren = function()
+				return carried
+			end,
+		}
+	end
+end
 me.Character = {
+	FindFirstChildOfClass = function()
+		return { Health = 85, MaxHealth = 100 }
+	end,
 	FindFirstChild = function()
 		return { Position = r.Vector3.zero }
 	end,
@@ -53,12 +69,12 @@ services.ReplicatedStorage = {
 local input = { InputBegan = signal(), TouchTapInWorld = signal(), GetFocusedTextBox = nop }
 services.UserInputService = input
 services.GuiService = { ReducedMotionEnabled = true }
-services.ProximityPromptService = { PromptShown = signal() }
+services.ProximityPromptService = { PromptShown = signal(), PromptHidden = signal() }
 local applied
 services.ReplicatedStorage.Assets = {
 	Pets = {
 		FindFirstChild = function(_, name)
-			assert(name == "Duskmaw")
+			assert(name == "Duskmaw" or name == "CrownedRift" or name == "PrismNautilus")
 			return {
 				Clone = function()
 					return {
@@ -80,10 +96,34 @@ local modules = {
 	},
 	NumberFormat = luau.load(fs.readFile("src/shared/NumberFormat.luau"))(),
 	NoticeBanner = { Show = nop },
-	UIKit = { Close = nop },
-	MenuMotion = { Opened = nop, Closed = nop },
-	UIFeedback = { Open = nop, Close = nop },
+	ShopFxAssets = { Glow = "glow" },
+	PetConfig = {
+		DragonGoal = 30,
+		VoidOdds = { 65, 30, 5 },
+		ForestPets = {
+			{ Id = "Duskmaw", DisplayName = "Duskmaw", Rarity = "Mythic", Tint = r.Color3.new() },
+			{ Id = "PrismNautilus", DisplayName = "Prism Nautilus", Rarity = "Mythic", Tint = r.Color3.new() },
+			{ Id = "CrownedRift", DisplayName = "The Crowned Rift", Rarity = "Secret", Tint = r.Color3.new() },
+		},
+	},
+	UIKit = {
+		Close = nop,
+		C = {},
+		Button = function(_, opts)
+			local l = node()
+			l.Text = opts.text
+			return { hit = node(), label = l, holder = node(), setColors = nop }
+		end,
+	},
+	MenuMotion = { Opened = nop, Closed = nop, Register = nop, PlayOpen = nop },
+	UIFeedback = { Open = nop, Close = nop, Focus = nop, Play = nop },
 }
+services.RunService = { RenderStepped = {
+	Wait = function()
+		return 1 / 60
+	end,
+} }
+services.Debris = { AddItem = nop }
 local clock = 10
 local env = {
 	game = {
@@ -100,7 +140,7 @@ local env = {
 			return clock
 		end,
 	},
-	task = { delay = nop },
+	task = { delay = nop, spawn = nop },
 }
 for _, k in { "CFrame", "Color3", "Vector3", "Vector2", "UDim", "UDim2", "ColorSequence", "Enum" } do
 	env[k] = r[k]
@@ -109,7 +149,7 @@ local ui = luau.load(source .. [[
 return {gui=gui,shop=shop,primary=primary,opts=petCards,scale=shopScale,bar=bar,hint=hint,
   barScale=barScale,fit=fit,update=update,close=dismiss,balances=balances,story=story,
 	logs=logs,prev=prev,nextLog=nextLog,back=close,page=body,recap=recap,reward=resultReward,detail=hatchValue,
-	panel=reveal,revealScale=revealScale}
+	panel=reveal,revealScale=revealScale,forge=forgeTab,milestone=milestone,hpText=hpText,eggsTab=eggsTab,impact=impact,throw=function() fx={} fly(me,Vector3.zero,400,true) fx=nil end}
 ]], { environment = env })()
 ui.gui.Enabled = true
 remote.Arena = r.Vector3.zero
@@ -123,9 +163,11 @@ ui.primary.Activated.fire()
 assert(actions[1] == "Pickaxe")
 p.pickaxe = true
 clock += 1
-ui.primary.Activated.fire()
+msg("Progress", p)
+msg("Notice", "Pickaxe acquired! Hold E at any crystal.")
 assert(not ui.shop.Visible)
-p.crystals = 6
+p.crystals = 20
+p.wins = 29
 p.pearls = 5
 local pages = {}
 for i = 1, 6 do
@@ -142,12 +184,18 @@ ui.prev.Activated.fire()
 assert(ui.page.Text == "log 6")
 ui.back.Activated.fire()
 assert(ui.shop.Visible)
+assert(ui.milestone.Text:find("29 / 30"))
+assert(ui.opts[1].chance.Text == "65%" and ui.opts[2].chance.Text == "30%" and ui.opts[3].chance.Text == "5%")
 local vein = { Name = "VoidCrystal2", Parent = true }
 services.ProximityPromptService.PromptShown.fire(vein)
 assert(vein.ActionText == "Pouch full")
-p.mined = { ["2"] = true }
+p.crystals = 19
+p.readyAt = { [2] = clock + 9 }
 msg("Progress", p)
-assert(vein.ActionText == "Already mined")
+assert(vein.ActionText:find("9s"))
+p.crystals = 20
+ui.forge.Activated.fire()
+assert(ui.opts[1].name.Text == "Golden" and ui.opts[3].name.Text == "Universe")
 ui.opts[2][2].Activated.fire()
 assert(actions[#actions] == "Close")
 ui.opts[1][2].Activated.fire()
@@ -156,7 +204,7 @@ local clicks = #actions
 clock += 1
 ui.primary.Activated.fire()
 assert(#actions == clicks)
-p.mined = {}
+p.readyAt = {}
 p.crystals = 0
 p.pearls = 0
 msg("Progress", p)
@@ -176,6 +224,39 @@ end
 remote.HP, remote.MaxHP, remote.Pulse, remote.Ends = 13000, 13000, clock + 7, clock + 600
 ui.update()
 assert(ui.bar.Visible and ui.hint.Text:find("10:00"))
+local positions = {}
+local spear = node()
+spear.FindFirstChild = function()
+	return {}
+end
+spear.GetDescendants = function()
+	return {}
+end
+spear.ScaleTo = function(_, scale)
+	assert(scale > 1)
+end
+spear.PivotTo = function(_, cf)
+	table.insert(positions, cf.Position)
+end
+services.ReplicatedStorage.Assets.FindFirstChild = function()
+	return {
+		FindFirstChild = function()
+			return {
+				Clone = function()
+					return spear
+				end,
+			}
+		end,
+	}
+end
+ui.throw()
+assert(#positions > 15 and (positions[#positions] - r.Vector3.new(0, 31, 0)).Magnitude < 0.01)
+assert(ui.impact.Text:find("CRITICAL") and ui.impact.Text:find("400"))
+print("PASS visible spear trajectory, dragon target and critical damage readout")
+
+msg("Stun", 0, 15)
+ui.update()
+assert(ui.hpText.Text:find("85 / 100 HP") and ui.hpText.Text:find("15 HP"))
 local beforeF = #actions
 input.InputBegan.fire({ KeyCode = r.Enum.KeyCode.F }, false)
 assert(#actions == beforeF)
@@ -188,9 +269,33 @@ clock += 1
 input.TouchTapInWorld.fire(nil, false)
 assert(#actions == n + 1)
 remote.HP = 0
-msg("Result", { damage = 7000, hits = 30, crits = 5, won = true, earned = true, inRange = true, pearls = 10 })
+msg("Result", { damage = 7000, hits = 30, crits = 5, won = true, earned = 7, inRange = true, pearls = 10 })
 ui.update()
-assert(ui.recap.Visible and ui.reward.Text:find("10 held"))
+assert(ui.recap.Visible and ui.reward.Text:find("10 held") and ui.reward.Text:find("+7 Void", 1, true))
+local item = {
+	Name = "uuid",
+	Value = "Duskmaw",
+	IsA = function()
+		return true
+	end,
+	GetAttribute = function()
+		return nil
+	end,
+}
+table.insert(carried, item)
+p.pearls = 30
+p.dragon = true
+p.wins = 30
+msg("Shop", 3, {})
+ui.forge.Activated.fire()
+assert(ui.milestone.Text:find("COLLECTED"))
+local request
+remote.FireServer = function(_, key, offer, uid)
+	request = { key, offer, uid }
+end
+ui.opts[2][2].Activated.fire()
+assert(request[1] == "Void" and request[2] == 3 and request[3] == "uuid")
+ui.close()
 clock += 6
 ui.update()
 assert(not ui.recap.Visible)

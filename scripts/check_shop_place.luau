@@ -1,9 +1,9 @@
 local fs, roblox, luau = require("@lune/fs"), require("@lune/roblox"), require("@lune/luau")
-local path = require("@lune/process").args[1] or "releases/TEST-16/Spear-an-Egg-Stilledev-TEST-16.rbxl"
+local path = require("@lune/process").args[1] or "releases/TEST-17/Spear-an-Egg-Stilledev-TEST-17.rbxl"
 local place = roblox.deserializePlace(fs.readFile(path))
 local rs = place:GetService("ReplicatedStorage")
 local expected = require("@lune/serde").decode("json", fs.readFile("releases/TEST-10-SHOP/Stilledev-IDs-10.json"))
-local santa = require("@lune/serde").decode("json", fs.readFile("releases/TEST-16/Santa-IDs.json"))
+local santa = require("@lune/serde").decode("json", fs.readFile("releases/TEST-17/Santa-IDs.json"))
 for key, id in santa do expected[key] = id end
 assert(rs:GetAttribute("StilleCheckout") == true)
 assert(rs.Shared.ShopBindings.Source == fs.readFile("src/shared/ShopBindings.luau"))

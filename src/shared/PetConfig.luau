@@ -776,6 +776,8 @@ end
 
 -- Separate collection IDs keep forest rewards outside the biome index.
 PetConfig.ForestPets = {}
+PetConfig.VoidOdds = {65, 30, 5}
+PetConfig.DragonGoal = 30
 for i, spec in {
 	{ "Duskmaw", "Duskmaw", 1, Color3.fromRGB(142, 96, 250) },
 	{ "PrismNautilus", "Prism Nautilus", 2, Color3.fromRGB(72, 235, 246) },
@@ -786,6 +788,19 @@ for i, spec in {
 	pet.Id, pet.Name, pet.DisplayName = spec[1], spec[2], spec[2]
 	pet.SourceId, pet.Model, pet.Tint, pet.Limited = base.Id, pet.Id, spec[4], true
 	dict[pet.Id], PetConfig.ForestPets[i] = pet, pet
+end
+
+-- Collection only. The boss companion cannot roll in an egg or count
+-- toward claiming a regular biome. Use the existing last-world income tier.
+PetConfig.VoidDragon = table.clone(dict.ShatteredReality_6)
+do
+ local pet = PetConfig.VoidDragon
+ pet.Id, pet.Model = "VoidDragon", "VoidDragon"
+ pet.Name, pet.DisplayName, pet.Limited = "Void Dragon", "Void Dragon", true
+ pet.WorldId = "VoidedForest"
+ dict[pet.Id] = pet
+ PetConfig.VoidCollection = table.clone(PetConfig.ForestPets)
+ table.insert(PetConfig.VoidCollection,pet)
 end
 
 function PetConfig.Get(key: string)

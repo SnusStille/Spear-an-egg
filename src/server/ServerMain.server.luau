@@ -49,7 +49,8 @@ ThrowService.Init()
 ShopService.Init()
 ProgressionService.Init()
 EventsAndWorldService.Init()
-require(Modules:WaitForChild("VoidRealmService")).Init(EventsAndWorldService)
+local VoidRealmService = require(Modules:WaitForChild("VoidRealmService"))
+VoidRealmService.Init(EventsAndWorldService)
 SpawnAvatars.Init()
 require(Modules:WaitForChild("FeedbackService")).Init()
 AdminService.Init(require(Modules:WaitForChild("AdminRewards")))
@@ -64,6 +65,8 @@ local function setupPlayer(player)
 	local data = DataService.Load(player)
 	local meta = DataService.Meta[player]
 	if not data or not meta or not meta.loadedOK or meta.poisoned or player.Parent ~= Players then return end
+	-- A TEST 16 veteran may already have the required wins.
+	VoidRealmService.DragonReward(player, data.VoidResearch)
 	AdminService.OnLoaded(player)
 	local plot = PlotService.Assign(player)
 	if plot then TrainingService.ApplyMachineModel(plot, data.MachineLevel) end

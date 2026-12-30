@@ -95,12 +95,21 @@ local jump = box(panel, "Rewards", UDim2.new(1, -195, 0, 10), UDim2.fromOffset(1
 local jumpLabel = label(jump, "", UDim2.fromOffset(6, 0), UDim2.new(1, -12, 1, 0), ink, 16)
 local track = box(panel, "Progress", UDim2.fromOffset(14, 60), UDim2.new(1, -28, 0, 5), rgb(52, 56, 86), 4)
 local fill = box(track, "Found", UDim2.new(), UDim2.fromScale(0, 1), mint, 4)
+local function tab(name, caption, x)
+	local b = box(panel, name, UDim2.new(x, 14, 0, 73), UDim2.new(0.5, -20, 0, 32), ink, 10, true)
+	label(b, caption, UDim2.new(), UDim2.fromScale(1, 1), white, 16)
+	return b
+end
+local allTab = tab("AllPets", "WORLD PETS", 0)
+local limitedTab = tab("LimitedPets", "LIMITED PETS", 0.5)
+local limited, limitedRow = false, nil
+local worldScroll = Vector2.zero
 local scroll = new("ScrollingFrame", panel, {
 	Name = "Worlds",
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
-	Position = UDim2.fromOffset(8, 73),
-	Size = UDim2.new(1, -16, 1, -82),
+	Position = UDim2.fromOffset(8, 113),
+	Size = UDim2.new(1, -16, 1, -122),
 	ScrollBarThickness = 4,
 	ScrollBarImageColor3 = muted,
 	ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -341,11 +350,15 @@ local function mountRescues()
 		local card = box(row, pet.Id, UDim2.new((i - 1) / count, 6, 0, 28), UDim2.new(1 / count, -12, 0, 62), ink, 10)
 		local artSize = if scroll.AbsoluteSize.X < 410 then 39 else 56
 		local art = new("Frame", card, {
-			Name = "Art", BackgroundTransparency = 1,
-			Position = UDim2.new(0, 2, 0.5, -artSize / 2), Size = UDim2.fromOffset(artSize, artSize),
+			Name = "Art",
+			BackgroundTransparency = 1,
+			Position = UDim2.new(0, 2, 0.5, -artSize / 2),
+			Size = UDim2.fromOffset(artSize, artSize),
 		})
 		-- The reward is guaranteed, so show the actual model before unlocking.
-		if not portrait(art, pet, true) then egg(art) end
+		if not portrait(art, pet, true) then
+			egg(art)
+		end
 		local left = artSize + 4
 		local size = UDim2.new(1, -left - 7, 0, 19)
 		label(card, pet.DisplayName, UDim2.fromOffset(left, 6), size, white, 16, true)
@@ -357,14 +370,71 @@ local function mountRescues()
 	end
 end
 
+local function clearLimited()
+	if limitedRow then
+		limitedRow:Destroy()
+		limitedRow = nil
+	end
+end
+local function showLimited()
+	clearLimited()
+	local width = math.floor(scroll.AbsoluteSize.X)
+	if width < 100 then
+		return
+	end
+	local disc = player:FindFirstChild("DiscoveredPets")
+	local cols = if width >= 586 then 4 else 2
+	local w = math.floor((width - 28 - gap * (cols - 1)) / cols)
+	local h = math.floor(math.clamp(w * 0.91, 102, 192)) + 76
+	local height = 76 + math.ceil(#PetConfig.VoidCollection / cols) * (h + gap)
+	local row = box(scroll, "VoidedForest", UDim2.fromOffset(2, 0), UDim2.new(1, -10, 0, height), white, 15)
+	limitedRow = row
+	gradient(row, rgb(62, 41, 97), rgb(29, 33, 59))
+	label(row, "VOIDED FOREST", UDim2.fromOffset(11, 7), UDim2.new(1, -22, 0, 23), white, 19, true)
+	label(
+		row,
+		"Hatch eggs at Mira’s forge. Win 30 dragon battles for a companion.",
+		UDim2.fromOffset(11, 32),
+		UDim2.new(1, -22, 0, 26),
+		muted,
+		15,
+		true
+	).TextWrapped =
+		true
+	local found = 0
+	for i, pet in PetConfig.VoidCollection do
+		local known = disc ~= nil and disc:FindFirstChild(pet.Id) ~= nil
+		if known then
+			found += 1
+		end
+		local x = 9 + ((i - 1) % cols) * (w + gap)
+		local y = 65 + math.floor((i - 1) / cols) * (h + gap)
+		petCard(row, pet, x, y, w, h - 26, known, false)
+		local text = if PetConfig.VoidOdds[i]
+			then "Void Egg   •   " .. PetConfig.VoidOdds[i] .. "%"
+			else ("Dragon   •   %d / %d wins"):format(
+				math.min(player:GetAttribute("VoidDragonWins") or 0, PetConfig.DragonGoal),
+				PetConfig.DragonGoal
+			)
+		label(row, text, UDim2.fromOffset(x, y + h - 25), UDim2.fromOffset(w, 22), gold, 14)
+	end
+	total.Text = ("%d / %d discovered"):format(found, #PetConfig.VoidCollection)
+	fill.Size = UDim2.fromScale(found / #PetConfig.VoidCollection, 1)
+	scroll.CanvasSize = UDim2.fromOffset(0, height + 10)
+end
 local function updateVisible()
+	if limited then
+		return
+	end
 	if not gui.Enabled or not columns then
 		return
 	end
 	local top = scroll.CanvasPosition.Y
 	local bottom = top + scroll.AbsoluteSize.Y
 	if top < rescue.height and bottom > 0 then
-		if not rescue.row then mountRescues() end
+		if not rescue.row then
+			mountRescues()
+		end
 	else
 		unmount(rescue)
 	end
@@ -388,10 +458,17 @@ local function fit()
 		return
 	end
 	local narrow = width < 500
+	jump.Visible = not limited
 	jump.Size = UDim2.fromOffset(if narrow then 92 else 135, 40)
 	jump.Position = UDim2.new(1, if narrow then -152 else -195, 0, 10)
 	title.Size = UDim2.new(1, if narrow then -174 else -210, 0, 28)
 	total.Size = UDim2.new(1, title.Size.X.Offset, 0, 17)
+	if limited then
+		title.Size = UDim2.new(1, -80, 0, 28)
+		total.Size = UDim2.new(1, -80, 0, 17)
+		showLimited()
+		return
+	end
 	columns = if width >= 596 then 6 else 3
 	cardWidth = math.floor((width - 28 - gap * (columns - 1)) / columns)
 	cardHeight = 72 + math.clamp(math.floor(cardWidth * 0.83), 60, 114)
@@ -407,12 +484,21 @@ local function fit()
 	updateVisible()
 end
 
+local function paintTabs()
+	allTab.BackgroundColor3 = if limited then rgb(52, 56, 86) else rgb(69, 91, 173)
+	limitedTab.BackgroundColor3 = if limited then rgb(133, 76, 206) else rgb(52, 56, 86)
+end
 local targets = {}
 local function refresh()
 	if not gui.Enabled then
 		return
 	end
 	local disc = player:FindFirstChild("DiscoveredPets")
+	paintTabs()
+	if limited then
+		showLimited()
+		return
+	end
 	local claimedWorlds = claimSet("IndexClaims")
 	local claimedPets = claimSet("IndexPetClaims")
 	local foundCount, petCount, rewardCount = 0, 0, 0
@@ -459,6 +545,42 @@ local function refresh()
 	updateVisible()
 end
 
+local function selectTab(value)
+	if limited == value then
+		return
+	end
+	if not limited then
+		worldScroll = scroll.CanvasPosition
+	end
+	limited = value
+	clearLimited()
+	unmount(rescue)
+	for _, world in worlds do
+		unmount(world)
+	end
+	columns = nil
+	UIFeedback.Play("Click")
+	if limited then
+		fit()
+	else
+		refresh()
+		fit()
+	end
+	paintTabs()
+	scroll.CanvasPosition = if limited then Vector2.zero else worldScroll
+	updateVisible()
+end
+allTab.Activated:Connect(function()
+	selectTab(false)
+end)
+limitedTab.Activated:Connect(function()
+	selectTab(true)
+end)
+player:GetAttributeChangedSignal("VoidDragonWins"):Connect(function()
+	if gui.Enabled and limited then
+		showLimited()
+	end
+end)
 jump.Activated:Connect(function()
 	local y = scroll.CanvasPosition.Y
 	local target = targets[1]
@@ -476,6 +598,11 @@ local function close()
 		return
 	end
 	gui.Enabled = false
+	clearLimited()
+	if limited then
+		limited = false
+		scroll.CanvasPosition = worldScroll
+	end
 	unmount(rescue)
 	for _, world in ipairs(worlds) do
 		unmount(world)
@@ -509,7 +636,11 @@ task.spawn(function()
 	local discovered = player:WaitForChild("DiscoveredPets")
 	local function changed(child)
 		local pet = PetConfig.Get(child.Name)
-		if pet and pet.Goal then refreshRescues() else refresh() end
+		if pet and pet.Goal then
+			refreshRescues()
+		else
+			refresh()
+		end
 	end
 	discovered.ChildAdded:Connect(changed)
 	discovered.ChildRemoved:Connect(changed)
@@ -525,6 +656,10 @@ task.spawn(function()
 	end
 	models.ChildAdded:Connect(function(model)
 		if not gui.Enabled then
+			return
+		end
+		if limited then
+			showLimited()
 			return
 		end
 		local pet = PetConfig.Get(model.Name)

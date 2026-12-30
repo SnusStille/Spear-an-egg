@@ -85,7 +85,10 @@ exposed keys. URLs in code are `roblox.com/asset` / asset-delivery only.
    and expires after 90 seconds. The server consumes the offer before charging
    for a hatch. A failed grant restores the cost and allows a retry if no newer
    offer exists. Only the server selects costs, calculates damage and records
-   the last rewarded half-hour in the saved profile.
+   the last rewarded half-hour in the saved profile. For an existing pet
+   the server resolves its UID inside the requesting player's own bag and
+   rejects placed, carried, mutated or non-forest pets. The client cannot
+   choose the damage, pearl roll, victory count or companion grant.
 5. **Verify asset ownership.** Animation/audio/model asset IDs in the
    place were uploaded under the previous account. Under a new owner they
    must be re-uploaded/transferred or they will fail to load. Test every

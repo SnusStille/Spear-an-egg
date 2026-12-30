@@ -126,7 +126,7 @@ assert(
 	kit.Mira.Tunic and kit.Mira.Face and kit.Mira.PrimaryPart and kit.Pickaxe.PrimaryPart and kit.VoidEgg.PrimaryPart
 )
 assert(#kit.Runes:GetChildren() == 4 and #kit.Shards:GetChildren() == 4)
-for _, name in { "SpearHandlingController", "ThrowController" } do
+for _, name in { "SpearHandlingController", "ThrowController", "PetIndexController" } do
 	assert(sp.Controllers[name].Source == fs.readFile("src/client/Controllers/" .. name .. ".client.luau"))
 end
 print("PASS merchant, pickaxe, egg, dragon, 84 bones, 29 meshes, 8 effects and repaired map")
@@ -145,23 +145,20 @@ local config = rs.Shared.PetConfig.Source
 for id, slot in config:gmatch('{ "([%w]+)", "[^"]+", (%d+), Color3%.fromRGB') do
 	specs[id] = { SourceId = "ShatteredReality_" .. slot }
 end
-local skin = lua.load(
-	lookup .. "\nreturn skinsFor",
-	{
-		environment = {
-			ReplicatedStorage = rs,
-			script = visual,
-			require = function(m)
-				assert(m == rs.Shared.PetConfig)
-				return {
-					Get = function(id)
-						return specs[id]
-					end,
-				}
-			end,
-		},
-	}
-)()
+local skin = lua.load(lookup .. "\nreturn skinsFor", {
+	environment = {
+		ReplicatedStorage = rs,
+		script = visual,
+		require = function(m)
+			assert(m == rs.Shared.PetConfig)
+			return {
+				Get = function(id)
+					return specs[id]
+				end,
+			}
+		end,
+	},
+})()
 for _, id in { "Duskmaw", "PrismNautilus", "CrownedRift" } do
 	local source = rs.Assets.Pets[specs[id].SourceId]
 	for _, finish in { "Golden", "Chrome", "Void", "Rainbow", "Astral" } do
@@ -172,3 +169,12 @@ end
 assert(skin("Frostpeak_1", "Golden") == rs.MutationSkins.Frostpeak_1.Golden)
 assert(skin("Missing", "Void") == nil)
 print("PASS all 15 forest finishes, original skins and missing pet fallback")
+assert(server.ServerMain.Source == fs.readFile("src/server/ServerMain.server.luau"))
+assert(server.Modules.DataService.Source == fs.readFile("src/server/Modules/DataService.luau"))
+assert(kit.Void_Dragon:FindFirstChild("Void_Core", true))
+local spearCount = 0
+for _, spear in rs.Assets.Spears:GetChildren() do
+	assert(spear:IsA("Model") and spear:FindFirstChild("SpearHandle"), spear.Name)
+	spearCount += 1
+end
+print("PASS", spearCount, "spear templates with handles and dragon target")
