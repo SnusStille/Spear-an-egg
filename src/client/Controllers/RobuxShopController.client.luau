@@ -4661,18 +4661,13 @@ do
 		local studio = RunService:IsStudio()
 		local pos = UDim2.fromOffset
 		local gold, mint = fromRGB(255, 221, 100), fromRGB(162, 255, 218)
-		local pine, wine = fromRGB(6, 43, 42), fromRGB(144, 14, 43)
-		local panel = new("Frame", {
-			Name = "SantaShop", LayoutOrder = nextOrder(), Size = pos(736, 354),
-			BackgroundColor3 = white, BorderSizePixel = 0,
-		}, list3)
-		corner(panel, 19)
-		stroke(panel, 3, gold, true)
-		grad(panel, { {0, fromRGB(26, 132, 84)}, {0.52, fromRGB(9, 78, 64)}, {1, pine} }, 65)
-
+		local mutations = require(Shared:WaitForChild("MutationConfig"))
+		local panel = card(list3, pos(740, 407), fromRGB(99, 55, 181), fromRGB(47, 21, 95), fromRGB(25, 10, 52))
+		panel.Name = "SantaShop"
+		guiObject = nil
 		local function tile(parent, class, x, y, w, h, bg, radius)
 			local part = new(class, {
-				Position = pos(x, y), Size = pos(w, h), BackgroundColor3 = bg, BorderSizePixel = 0,
+				Position = pos(x, y), Size = pos(w, h), BackgroundColor3 = bg, BorderSizePixel = 0, ZIndex = 5,
 			}, parent)
 			if class == "TextButton" then part.Text = "" end
 			corner(part, radius)
@@ -4680,7 +4675,7 @@ do
 		end
 		local function caption(parent, words, x, y, w, h, size, tint)
 			local label = text(parent, words, size, tint, if size >= 23 then 2.5 else 1.6, {
-				Position = pos(x, y), Size = pos(w, h), TextScaled = true, TextWrapped = true, ZIndex = 3,
+				Position = pos(x, y), Size = pos(w, h), TextScaled = true, TextWrapped = true, ZIndex = 10,
 			})
 			new("UITextSizeConstraint", { MaxTextSize = size }, label)
 			return label
@@ -4689,61 +4684,73 @@ do
 			local frame = new("ViewportFrame", {
 				BackgroundTransparency = 1, Position = pos(x, y), Size = pos(w, h),
 				Ambient = fromRGB(199, 205, 226), LightColor = fromRGB(255, 241, 209),
-				LightDirection = Vector3.new(-0.65, -1, -0.5), ZIndex = 2,
+				LightDirection = Vector3.new(-0.65, -1, -0.5), ZIndex = 6,
 			}, parent)
 			frame.CurrentCamera = new("Camera", { FieldOfView = 36 }, frame)
 			return frame
 		end
 
-		local ribbon = tile(panel, "Frame", 12, 10, 248, 45, white, 12)
-		vgrad(ribbon, fromRGB(244, 51, 57), wine)
-		stroke(ribbon, 2, gold, true)
-		caption(ribbon, "SANTA SHOP", 5, 0, 238, 43, 33, gold)
-		caption(panel, "SANTA EGG", 275, 6, 183, 31, 25, white)
-		caption(panel, "One pet per egg", 275, 34, 183, 20, 16, mint)
-		local stamp = tile(panel, "Frame", 474, 14, 248, 35, pine, 18)
-		caption(stamp, if studio then "STUDIO  •  NO ROBUX" else "FIXED ODDS  •  NO BOOSTS", 6, 0, 236, 35, 17, gold)
-		for i = 0, 14 do
-			local size = if i % 3 == 0 then 4 else 3
-			tile(panel, "Frame", 18 + i*50, 59 + (i % 3), size, size, if i % 2 == 0 then gold else mint, 4)
-		end
+		caption(panel, "SANTA SHOP", 10, 6, 246, 43, 35, white)
+		caption(panel, "Santa Egg   •   1 pet per egg", 255, 12, 258, 31, 19, mint)
+		caption(panel, if studio then "STUDIO  •  TEST" else "0.5% DIVINE", 529, 9, 195, 38, 22, gold)
 
-		-- An original stepped 3D Santa egg with a quilted white rim and gilded buckle.
+		-- Faceted red enamel, a scalloped fur collar, raised gold buckle and a
+		-- little offset pom-pom. All pieces are local to the shop viewport.
+		local eggView
 		local function buildEgg()
-			local frame = scene(panel, 1, 68, 139, 151)
-			local red, dark = fromRGB(220, 22, 38), fromRGB(26, 23, 38)
-			local function block(x, y, z, w, h, d, tint)
+			local frame = scene(panel, 0, 49, 146, 161)
+			eggView = frame
+			local red, dark = fromRGB(233, 27, 55), fromRGB(26, 19, 39)
+			local function piece(cf, size, tint, ball)
 				new("Part", {
-					CFrame = CFrame.new(x, y, z), Size = Vector3.new(w, h, d), Anchored = true,
-					CanCollide = false, Material = Enum.Material.SmoothPlastic, Color = tint,
+					CFrame = cf, Size = size, Anchored = true, CanCollide = false, CastShadow = false,
+					Shape = if ball then Enum.PartType.Ball else Enum.PartType.Block,
+					Material = Enum.Material.SmoothPlastic, Color = tint,
 				}, frame)
 			end
-			for i, w in { 2.4, 3.4, 4, 4.3, 4.3, 4.1, 3.7, 3.3, 2.9, 2.25, 1.45 } do
-				local y = (i - 6)*0.46
-				local tint = if i == 4 or i == 5 then dark elseif i == 9 then white else red
-				block(0, y, 0, w, 0.47, w*0.68, tint)
-				block(0, y, 0, w*0.68, 0.47, w, tint)
-				block(0, y, 0, w*0.87, 0.47, w*0.87, tint)
-				if i < 4 or (i > 5 and i < 9) then block(0, y, w/2, 0.45, 0.47, 0.05, white) end
+			local function block(x,y,z,w,h,d,tint)
+				piece(CFrame.new(x,y,z), Vector3.new(w,h,d), tint)
 			end
-			for i = -2, 2 do block(i*0.6, 1.42, 1.42 - 0.08*math.abs(i), 0.57, 0.57, 0.35, white) end
-			block(0, -0.69, 2.22, 1.55, 1.31, 0.29, gold)
-			block(0, -0.69, 2.38, 1.02, 0.78, 0.1, dark)
-			block(0.35, -0.69, 2.44, 0.75, 0.21, 0.12, gold)
-			frame.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(3.1, 1.8, 9.2), Vector3.zero)
+			for i, w in { 2.45, 3.32, 3.88, 4.12, 4.12, 3.95, 3.62, 3.24, 2.85, 2.24, 1.55, 0.94 } do
+				local y = (i - 6)*0.43
+				local belt = i == 4 or i == 5
+				local tint = if belt then dark elseif i == 9 then white else red
+				for j = 0, 3 do
+					piece(CFrame.new(0,y,0)*CFrame.Angles(0,j*math.pi/4,0), Vector3.new(w*0.42,0.44,w), tint)
+				end
+				if i < 9 and not belt then block(0,y,w/2,0.47,0.445,0.055,white) end
+			end
+			for j=0,13 do
+				local a = j * math.pi/7
+				piece(CFrame.new(1.38*math.sin(a),1.25,1.38*math.cos(a)), Vector3.one*0.72, white, true)
+			end
+			piece(CFrame.new(0.33,2.77,0),Vector3.one*0.93,white,true)
+			block(0,-0.65,2.1,1.53,1.29,0.29,fromRGB(239,135,19))
+			block(0,-0.59,2.21,1.45,1.21,0.21,gold)
+			block(0,-0.59,2.33,0.98,0.72,0.07,dark)
+			block(0.35,-0.59,2.41,0.76,0.22,0.1,gold)
+			for _,side in {-1,1} do
+				block(side*1.04,-0.64,1.91,0.17,0.17,0.19,gold)
+				for _,tilt in {0, math.pi/2} do
+					piece(CFrame.new(side*0.96,0.48,1.62)*CFrame.Angles(0,side*0.6,tilt),
+						Vector3.new(0.11,0.55,0.18),white)
+				end
+			end
+			frame.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(2.6,1.6,10.45),Vector3.new(0,0.27,0))
 		end
 
 		local cards, offers = {}, {}
 		local tones = { mint, fromRGB(122, 224, 255), fromRGB(204, 169, 255), fromRGB(255, 168, 102), fromRGB(255, 135, 174), gold }
 		for i, pet in ProductCatalog.SantaPets do
 			local divine = pet.Id == "Abyss_6"
-			local card = tile(panel, "Frame", 140 + (i-1)*98, 72, 91, 147, white, 10)
+			local card = tile(panel, "Frame", 145 + (i-1)*98, 57, 91, 147, white, 10)
 			card.Name = pet.Id
-			vgrad(card, if divine then fromRGB(122, 87, 32) else fromRGB(16, 54, 57), fromRGB(13, 30, 45))
+			vgrad(card, if divine then fromRGB(155, 87, 26) else fromRGB(74, 46, 134), fromRGB(23, 12, 48))
 			stroke(card, if divine then 3 else 1.5, tones[i], true)
 			caption(card, if divine then "DIVINE" else pet.Name:gsub(" ", "\n"), 2, 3, 87, 33, if divine then 19 else 15, tones[i])
 			if divine then caption(card, pet.Name, 1, 94, 89, 19, 12, gold) end
-			local stripe = tile(card, "Frame", 6, 115, 79, 27, tones[i], 9)
+			local stripe = tile(card, "Frame", 6, 115, 79, 27, white, 9)
+			vgrad(stripe, tones[i], tones[i]:Lerp(color, 0.34))
 			caption(stripe, tostring(pet.Weight / 10) .. "%", 0, 0, 79, 27, 21, white)
 			cards[i] = card
 		end
@@ -4759,11 +4766,23 @@ do
 			frame.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(-0.45, 0.2, -1).Unit * size.Magnitude * 1.55, Vector3.zero)
 			art.Fit(frame, clone, pet, true)
 		end
-		local status = caption(panel, "Checking availability…", 14, 300, 457, 43, 17, mint)
-		local open = tile(panel, "TextButton", 482, 300, 240, 42, white, 13)
-		vgrad(open, fromRGB(255, 94, 75), wine)
-		stroke(open, 2, gold, true)
-		local openText = caption(open, "NO EGGS", 6, 0, 228, 42, 20, white)
+		-- Disclose both independent rolls before any purchase. Derive the
+		-- numbers directly from the same tables used for receipt fulfillment.
+		local odds = tile(panel, "Frame", 14, 215, 712, 62, fromRGB(25, 13, 56), 10)
+		local function oddsRow(title, options, rates, y, tint)
+			caption(odds, title, 4, y, 80, 28, 16, tint)
+			for i, option in options do
+				local pct = ("%.5f"):format(rates[option.Id]*100):gsub("0+$",""):gsub("%.$","")
+				caption(odds, (option.Name or option.Id) .. " " .. pct .. "%", 84 + 104*(i-1), y, 102, 28, 16, white)
+			end
+		end
+		oddsRow("SIZE", mutations.Sizes, mutations.SizeChances(1), 2, mint)
+		oddsRow("FINISH", mutations.Visuals, mutations.VisualChances(1), 31, gold)
+		local status = caption(panel, "Checking availability…", 14, 351, 459, 44, 17, mint)
+		local open = glossyButton(panel, fromRGB(115,207,255), fromRGB(76,132,255), fromRGB(72,66,201),
+			pos(241,40), pos(483,352), nil, 11, true)
+		open.Name = "OpenSanta"
+		local openText = caption(open, "NO EGGS", 6, 0, 229, 40, 20, white)
 		local allowed, busy = false, false
 		local function updateCount()
 			local n = LocalPlayer:GetAttribute("SantaEggs") or 0
@@ -4786,26 +4805,33 @@ do
 			end
 			for i, pet in ProductCatalog.SantaPets do
 				if pet.Id == reply.id then
-					status.Text = (if i == 6 then "DIVINE!   " else "HATCHED   ") .. pet.Name .. "   •   " .. pet.Weight/10 .. "%"
+					local full = mutations.FullName(pet.Name, reply.size, reply.visual)
+					status.Text = (if i == 6 then "DIVINE!   " else "HATCHED   ") .. full
+					if eggView and not game:GetService("GuiService").ReducedMotionEnabled then
+						eggView.Rotation = -9
+						tween(eggView, 0.42, { Rotation = 0 }, Enum.EasingStyle.Back)
+					end
 					status.TextColor3 = tones[i]
 					local ring = cards[i]:FindFirstChildOfClass("UIStroke")
 					ring.Thickness = 5
 					tween(ring, 0.75, { Thickness = if i == 6 then 3 else 1.5 })
-					NoticeBanner.Show(if i == 6 then "DIVINE!" else "SANTA EGG", pet.Name .. " added to Pets", "ok", 3)
+					NoticeBanner.Show(if i == 6 then "DIVINE!" else "SANTA EGG", full .. " added to Pets", "ok", 3)
 					break
 				end
 			end
 		end)
 		for i, item in ProductCatalog.SantaPacks do
-			local buy = tile(panel, "TextButton", 14 + (i-1)*179, 232, 171, 57, white, 12)
+			local x = 16 + (i-1)*180
+			caption(panel, item.Count .. (if item.Count == 1 then " EGG" else " EGGS"), x, 279, 166, 22, 18, white)
+			local buy, row = glossyButton(panel, top, result, result2, pos(166,40), pos(x,302), nil, 10, true)
 			buy.Name = item.Key
-			vgrad(buy, fromRGB(134, 241, 64), fromRGB(12, 153, 72))
-			stroke(buy, 2.5, pine, true)
-			caption(buy, item.Count .. (if item.Count == 1 then " EGG" else " EGGS"), 0, 1, 171, 21, 17, white)
 			local icon = new("ImageLabel", {
-				Image = ShopFxAssets.Robux, BackgroundTransparency = 1, Position = pos(31, 25), Size = pos(26, 26), Visible = false,
-			}, buy)
-			local amount = caption(buy, "…", 0, 21, 171, 33, 25, white)
+				Name = "RobuxIcon", Image = ShopFxAssets.Robux, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit,
+				Size = pos(26,26), LayoutOrder = 1, ZIndex = 8, Visible = false,
+			}, row)
+			local amount = text(row, "…", 24, white, 2.8, {
+				AutomaticSize = Enum.AutomaticSize.X, Size = pos(0,40), LayoutOrder = 2, ZIndex = 8,
+			})
 			buy.Active = false
 			buy.Activated:Connect(function()
 				if not allowed or not buy.Active then return end
@@ -4818,11 +4844,10 @@ do
 			offers[i] = function()
 				local price = if allowed then LivePrice.Verified(item.Key) else nil
 				local ready = price ~= nil
-				buy.Active, buy.AutoButtonColor = ready, ready
+				buy.Active = ready
 				buy.BackgroundColor3 = if ready then white else fromRGB(137, 151, 158)
 				icon.Visible = ready
-				amount.Position = pos(if ready then 53 else 0, 21)
-				amount.Size = pos(if ready then 93 else 171, 33)
+				amount.TextSize = if ready then 24 else 17
 				amount.Text = if ready then tostring(price) else "OFF SALE"
 				return ready
 			end
@@ -4864,7 +4889,7 @@ do
 				local ready = false
 				for _, offer in offers do if offer() then ready = true end end
 				if initial or status.Text == "Sales are currently closed." then
-					status.Text = if ready then "Fixed odds  •  Duplicates possible  •  No luck boosts" else "Sales are currently closed."
+					status.Text = if ready then "Independent rolls  •  Duplicates possible  •  Base luck" else "Sales are currently closed."
 					initial = false
 				end
 				task.wait(2)

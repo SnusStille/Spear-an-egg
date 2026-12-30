@@ -333,7 +333,7 @@ add({
 	Count = rainbow.Mult or 50,
 })
 -- One independent roll per egg. Integer weights in tenths of a percent
--- are also the source of the pre-purchase odds. No gifts, luck or mutations.
+-- are also the source of the pre-purchase odds. Fixed species odds, independent base-size and visual rolls.
 ProductCatalog.SantaPets = {
 	{ Id = "Frostpeak_1", Name = "Frostfang Wolf", Weight = 390 },
 	{ Id = "Frostpeak_2", Name = "Glacier Behemoth", Weight = 240 },

@@ -128,6 +128,7 @@ local services = {
 }
 local mods = {
 	OwnerAuth = {
+		IsOwner = function(p) return p.owner == true end,
 		IsAdmin = function(p)
 			return p.staff
 		end,
@@ -275,6 +276,24 @@ check(
 	"back outside mouth",
 	not guest.RealmPreview and (root.Position - CFrameGate.Position).Magnitude > 12 and guest.profile == wallet
 )
+local owner = person(true)
+owner.owner = true
+owner.profile.TutorialStep = 3
+check("owner respects pause", not staff(owner, "trip").ok)
+staff(admin, "pause", { on = false })
+check("owner normal gate still locked", not enter(owner).ok)
+check("owner menu works before first unlock", staff(owner, "trip").ok and owner.RealmPreview)
+check("owner visit grants no progress", next(owner.profile.UnlockedWorlds) == nil and owner.profile.TutorialStep == 3)
+check("authenticated visitor only", events.IsVisiting(owner) and not events.IsVisiting(admin))
+check("owner return", staff(owner, "trip").ok and not events.IsVisiting(owner))
+step()
+step()
+step()
+check("owner returned", not owner.RealmPreview)
+owner.IsTraining = true
+check("owner cannot interrupt training", not staff(owner, "trip").ok)
+staff(admin, "pause", { on = true })
+admin.StilleRole = "Owner"
 admin.profile.UnlockedWorlds = table.clone(guest.profile.UnlockedWorlds)
 check("pause blocks qualified staff", not staff(admin, "trip").ok)
 staff(admin, "pause", { on = false })

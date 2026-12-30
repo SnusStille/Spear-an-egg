@@ -270,6 +270,9 @@ local function initCrossing(crossing)
 		original.VoidSky.Parent = ReplicatedStorage
 		original.Parent = Workspace
 		forest = original
+		if EventsAndWorldService.OnForestReady then
+			task.defer(EventsAndWorldService.OnForestReady, forest, entry)
+		end
 		return true
 	end
 
@@ -297,6 +300,7 @@ local function initCrossing(crossing)
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.AssemblyAngularVelocity = Vector3.zero
 		character:PivotTo(CFrame.lookAt(spawn, spawn + Vector3.new(0.35, 0, 1)))
+		player:SetAttribute("ThrowMeterActive", false)
 		player:SetAttribute("RealmLanding", landing)
 		player:SetAttribute("RealmPreview", true)
 		player:SetAttribute("Realm2Visited", true)
@@ -349,8 +353,9 @@ local function initCrossing(crossing)
 		if ReplicatedStorage:GetAttribute("Realm2Open") ~= true or crossing:GetAttribute("TravelOpen") ~= true then
 			return "paused"
 		end
-		-- Every route, including the staff shortcut and the final commit,
-		-- requires the actual set of worlds on the loaded server profile.
+		-- SECURITY: only the verified owner can skip progression from the
+		-- staff menu. Normal gate requests and commits always need 16/16.
+		if direct and OwnerAuth.IsOwner(player) then return nil end
 		if data.TutorialStep ~= 0 then return "finish the tutorial first" end
 		if type(data.UnlockedWorlds) ~= "table" or #ZoneConfig.Zones < 16 then return "last world" end
 		for _, zone in ZoneConfig.Zones do
@@ -373,6 +378,10 @@ local function initCrossing(crossing)
 		if visiting[player] then
 			visiting[player].returning = true
 			return { ok = true, result = "returning" }
+		end
+		local pending = requests[player]
+		if pending and pending.character == player.Character and pending.expires > os.clock() then
+			return { ok = false, reason = "Already travelling" }
 		end
 		local reason = eligible(player, true)
 		if reason then return { ok = false, reason = reason } end
@@ -418,6 +427,10 @@ local function initCrossing(crossing)
 		requests[player], visiting[player] = nil, nil
 	end)
 	EventsAndWorldService.ClearCrossing = clear
+	function EventsAndWorldService.IsVisiting(player)
+		local state = visiting[player]
+		return state ~= nil and not state.returning and player:GetAttribute("RealmReturning") ~= true
+	end
 end
 
 function EventsAndWorldService.Init()
@@ -436,6 +449,7 @@ function EventsAndWorldService.Init()
 	local giantEggFx = Remotes:FindFirstChild("GiantEggFx")
 	if giantEggJoin and giantEggJoin:IsA("RemoteFunction") then
 		giantEggJoin.OnServerInvoke = function(player)
+			if player:GetAttribute("RealmPreview") then return { ok = false, why = "Return to the lobby first" } end
 			if not DataService.Allow(player, "giantEggJoin", 2, 5) then return { ok = false, reason = "Slow down", why = "Try again shortly" } end
 			local st = EventsAndWorldService.EggState
 			if not st.active or Workspace:GetServerTimeNow() >= st.endAt or not DataService.Get(player) then

@@ -26,7 +26,10 @@ overwrite earlier stubs):
    (`TrackProgress`), so they cannot be forged by clients.
 7. **EventsAndWorldService** — leaderboards (60 s cycle), giant-egg fight,
    world event state attributes.
-8. **AdminService** — owner/admin panels (live events, realm launch,
+8. **VoidRealmService** — original map interactions, boss, free eggs.
+   Hooks into `EventsAndWorldService.OnForestReady` and uses the server
+   visitor list. `VoidRealmController` draws the encounter for visitors.
+9. **AdminService** — owner/admin panels (live events, realm launch,
    feedback inbox). Initialised last because its `OnServerInvoke` handlers
    for `LiveEventAdmin`, `OwnerAdmin`, `RealmLaunchAdmin`, and `Feedback`
    replace stubs registered by earlier services.
@@ -59,8 +62,10 @@ In Studio only, `ServerMain` also clones animation clips from
 
 ## Remotes
 
-74 remotes live under `ReplicatedStorage/Remotes` (46 RemoteEvents,
-28 RemoteFunctions), plus the `DimensionCrossing` remote folder.
+Remotes live under `ReplicatedStorage/Remotes` and the
+`DimensionCrossing` remote folder. The server creates the `VoidRealm`
+RemoteEvent on startup. Clients request Sync, Summon, Strike or Hatch.
+ProximityPrompts on the original landmarks handle collection.
 Handlers by service:
 
 | Service | RemoteFunctions | Notable RemoteEvents |
@@ -69,10 +74,11 @@ Handlers by service:
 | DataService | — | SetSetting, UpdateLogSeen, friend-boost pings |
 | PlotService | PetInventory (lock/sell/hotbar/place/pickup) | CarryPet etc. |
 | ProgressionService | DailyReward, LuckySpin, Achievements, HunterGuild | — |
-| ShopService | SpearShop, RedeemCode, IndexClaim | Purchase (Studio test only) |
+| ShopService | SpearShop, RedeemCode, IndexClaim, Purchase | PurchaseResult |
 | ThrowService | VoidSpear, EggEncounterPick, TutorialEggPick | MeterStart, ThrowRequest, HatchSkip, ThrowReturn, ThrowStarted (server→client) |
 | TrainingService | MachineUpgrade | TrainingBubble, TrainingStop, TrainingThrow |
 | EventsAndWorldService | GiantEggJoin, leaderboards | GiantEggAct, GiantEggFx |
+| VoidRealmService | — | VoidRealm |
 
 Client code lives in `src/client/Controllers/` (ThrowController is the
 largest single client script) plus feature folders such as `RealmStory/`,

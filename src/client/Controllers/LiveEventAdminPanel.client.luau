@@ -1994,7 +1994,9 @@ do
 			textLabel3.TextColor3 = textColor3
 			return response
 		end
-		local trip = button(screen, "VISIT REALM II  •  16/16 REQUIRED", fromRGB(128, 69, 225), UDim2.new(1, 0, 0, 60), function()
+		local isOwner = LocalPlayer.UserId == require(ReplicatedStorage.Shared.OwnerConfig).GetOwnerUserId()
+		local tripLabel = if isOwner then "ENTER VOID  •  OWNER" else "VISIT REALM II  •  16/16 REQUIRED"
+		local trip = button(screen, tripLabel, fromRGB(128, 69, 225), UDim2.new(1, 0, 0, 60), function()
 			if ask("trip") then
 				frame.Visible = false
 				textLabel3.Text = ""
@@ -2023,13 +2025,13 @@ do
 			local response = ask("check")
 			if response then textLabel3.Text = if response.open then "Portal open" else "Portal paused" end
 		end)
-		text(screen, "Everyone needs all 16 worlds and a completed tutorial. This shortcut only skips the walk to the portal.", 16, result3, {
+		text(screen, if isOwner then "Owner visit • Enter without unlocking worlds. Your progress stays the same." else "Finish the tutorial and unlock all 16 worlds. This shortcut only skips the walk to the portal.", 16, result3, {
 			TextWrapped = true, LayoutOrder = ord(), Size = UDim2.new(1, 0, 0, 68),
 		})
 		local function draw()
 			status.Text = if paused() then "REALM II  •  ENTRY PAUSED" else "REALM II  •  VOIDED FOREST"
 			pause.Text = if paused() then "REOPEN ENTRY" else "PAUSE ENTRY"
-			trip.Text = if LocalPlayer:GetAttribute("RealmPreview") then "RETURN TO LOBBY" else "VISIT REALM II  •  16/16 REQUIRED"
+			trip.Text = if LocalPlayer:GetAttribute("RealmPreview") then "RETURN TO LOBBY" else tripLabel
 		end
 		ReplicatedStorage:GetAttributeChangedSignal("Realm2Open"):Connect(draw)
 		LocalPlayer:GetAttributeChangedSignal("RealmPreview"):Connect(draw)

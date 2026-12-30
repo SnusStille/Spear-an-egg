@@ -178,6 +178,11 @@ for i, item in mods.ProductCatalog.SantaPacks do
 	check("prompt alone grants nothing " .. key, santa("Buy",key).ok and market.promptedProduct == id and #profile.SantaEggs == prior)
 	local order = "test_" .. key
 	roll = if i == 4 then 1000 else 1
+	-- First 49 ordinary, then one Big Golden result on the final egg.
+	if i == 4 then
+		sequence = table.create(98, 0.5)
+		for _, x in { 0.01, 0.9, 0.97 } do table.insert(sequence, x) end
+	end
 	if i == 1 then
 		P.failWrite = true
 		check("failed write defers Santa", receipt(id,order,cost) == "pending" and not santa("OpenSanta").ok)
@@ -192,7 +197,7 @@ now += 5
 boot("Santa")
 profile = D.Load(plr)
 roll = 1
-check("rejoin preserves all 64 eggs and sealed Divine", #profile.SantaEggs == 64 and profile.SantaEggs[64] == "Abyss_6")
+check("rejoin preserves all 64 eggs and sealed Divine", #profile.SantaEggs == 64 and profile.SantaEggs[64].Id == "Abyss_6" and profile.SantaEggs[64].S == "Big" and profile.SantaEggs[64].V == "Golden")
 check("replayed pack after rejoin", receipt(santaIds.SantaEgg50,"test_SantaEgg50",2800)=="granted" and #profile.SantaEggs == 64)
 services.PolicyService.GetPolicyInfoForPlayerAsync = function() return {ArePaidRandomItemsRestricted=true} end
 check("restricted cannot open", not santa("OpenSanta").ok and #profile.SantaEggs==64)
@@ -204,12 +209,23 @@ check("failed grant preserves egg", not santa("OpenSanta").ok and #profile.Santa
 D.AddPet = add
 local opened = santa("OpenSanta", "Frostpeak_1")
 local openedUid = "pet_" .. issued
-check("sealed roll beats client and later RNG", opened.ok and opened.id=="Abyss_6" and opened.remaining==63 and profile.Pets[openedUid].Locked)
+check("sealed roll beats client and later RNG", opened.ok and opened.id=="Abyss_6" and opened.remaining==63 and opened.size=="Big" and opened.visual=="Golden" and profile.Pets[openedUid].Locked)
+profile.VoidResearch = {
+	Crystals = { ["1"] = true, ["2"] = true, ["3"] = true },
+	Notes = { ["1"] = true, ["???"] = true },
+	Eggs = 2, Wins = 3, Hunts = 4, Ready = true, Rewarded = false,
+}
 players.PlayerRemoving.fire(plr)
 now += 5
 boot("SantaOpen")
 profile = D.Load(plr)
-check("opening persisted on leave", #profile.SantaEggs==63 and profile.Pets[openedUid].PetId=="Abyss_6")
+local research = profile.VoidResearch
+check("rejoin preserves the hunt, pages and eggs", research.Ready and research.Crystals["3"] and research.Notes["???"]
+	and research.Eggs == 2 and research.Wins == 3 and research.Hunts == 4 and not research.Rewarded)
+check("opening persisted on leave", #profile.SantaEggs==63 and profile.Pets[openedUid].PetId=="Abyss_6" and profile.Pets[openedUid].Visual=="Golden" and profile.Pets[openedUid].Size=="Big")
+table.insert(profile.SantaEggs,"Frostpeak_1")
+local legacy=santa("OpenSanta")
+check("TEST 13 outcomes preserved", legacy.ok and legacy.id=="Frostpeak_1" and legacy.size=="Normal" and legacy.visual=="Normal")
 D.IsStudio=true
 local token
 function remote.PurchaseResult:FireClient(_, kind, info)

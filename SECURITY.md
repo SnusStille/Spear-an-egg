@@ -71,11 +71,16 @@ exposed keys. URLs in code are `roblox.com/asset` / asset-delivery only.
 3. ~~**Set `OWNER_USER_ID`**~~ — **done** (2026-12-28): set to Stille's
    verified UserId in `src/shared/OwnerConfig.luau`. The CreatorId
    fallback remains as a safety net when the place is user-owned.
-4. **DimensionCrossing** uses the local island only. Server-side `OwnerAuth`
-   gates the direct staff trip. A visit grants no currency, world unlocks or
-   saved progression. Returns ignore the entry pause and use the server's
-   lobby portal transform. Historical destination IDs in the archived config
-   are never consulted. Any future cross-place travel needs a separate review.
+4. **DimensionCrossing** stays in the same server. Only a verified owner
+   using the staff trip can bypass the tutorial and 16 biome requirements.
+   The normal portal checks both even for the owner. Returning works during
+   a pause. The server checks its active visitor list and loaded profile
+   before accepting Void actions. The server selects the collection target,
+   enforces distance and cooldowns, and computes damage and egg rewards.
+   No reward is granted simply for travelling.
+   Santa checkout and opening require server policy approval. Only
+   ProcessReceipt fulfills a live purchase. Keep Santa off sale until all
+   old servers have been drained and the owner approves activation.
 5. **Verify asset ownership.** Animation/audio/model asset IDs in the
    place were uploaded under the previous account. Under a new owner they
    must be re-uploaded/transferred or they will fail to load. Test every

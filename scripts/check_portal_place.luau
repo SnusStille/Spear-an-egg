@@ -81,3 +81,14 @@ local function signature(model)
 end
 assert(signature(forest) == signature(original))
 print("PASS Voided Forest, 3215 original anchored parts, 2894 meshes, 1044 point lights, entry, sky and no map scripts")
+assert(server.Modules.VoidRealmService.Source == fs.readFile("src/server/Modules/VoidRealmService.luau"))
+assert(sp.Controllers.VoidRealmController.Source == fs.readFile("src/client/Controllers/VoidRealmController.client.luau"))
+assert(not sp.Controllers.VoidRealmController.Disabled)
+assert(rs.Shared.PetConfig.Source == fs.readFile("src/shared/PetConfig.luau"))
+assert(server.Modules.ThrowService.Source == fs.readFile("src/server/Modules/ThrowService.luau"))
+for _, i in { 1, 2, 4 } do
+	local originalPet = rs.Assets.Pets["ShatteredReality_" .. i]
+	assert(originalPet.Archivable and originalPet:IsA("Model") and originalPet.PrimaryPart)
+	for _, node in originalPet:GetDescendants() do assert(not node:IsA("LuaSourceContainer")) end
+end
+print("PASS server and client Void scripts, three model sources and gameplay integration")

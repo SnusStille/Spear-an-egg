@@ -143,18 +143,21 @@ local function openSanta(player, data)
 		end
 	end
 	local queue = data.SantaEggs
-	local id = queue[#queue]
-	if not id then return { ok = false, reason = "No eggs" } end
+	local sealed = queue[#queue]
+	if not sealed then return { ok = false, reason = "No eggs" } end
+	-- TEST 13 saved plain IDs. Those outcomes remain unmodified.
+	local id = if type(sealed) == "table" then sealed.Id else sealed
+	local size, visual = MutationConfig.Read(sealed)
 	local config = PetConfig.Get(id)
 	if not config then return { ok = false, reason = "Pet unavailable" } end
 	-- No yielding between removing a sealed result and granting its pet.
 	table.remove(queue)
-	local pet = DataService.AddPet(player, id, "Normal", "Normal", { Locked = true, Fresh = true })
+	local pet = DataService.AddPet(player, id, size, visual, { Locked = true, Fresh = true })
 	if not pet then
-		table.insert(queue, id)
+		table.insert(queue, sealed)
 		return { ok = false, reason = "Try again" }
 	end
-	return { ok = true, id = id, remaining = #queue }
+	return { ok = true, id = id, size = size, visual = visual, remaining = #queue }
 end
 
 local function packAmount(data, item)
@@ -182,7 +185,10 @@ local function grantExtra(player, data, item)
 		for _ = 1, item.Count do
 			local pet = ProductCatalog.SantaRoll(random:NextInteger(1, 1000))
 			if not pet or not PetConfig.Get(pet.Id) then return false end
-			table.insert(sealed, pet.Id)
+			-- Use the standard mutation roll at base luck. These probabilities
+			-- match the pre-purchase odds regardless of delayed delivery.
+			local size, visual = MutationConfig.Roll(random, 1)
+			table.insert(sealed, { Id = pet.Id, S = size, V = visual })
 		end
 		for _, id in sealed do table.insert(data.SantaEggs, id) end
 		return true

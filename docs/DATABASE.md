@@ -22,7 +22,7 @@ supported way to reset/wedge-fix production data.
 In Studio, DataService runs fully in-memory (no DataStore access) —
 Studio can never touch production data.
 
-## Profile schema (`_schema = 4`)
+## Profile schema (`_schema = 5`)
 
 One table per player. Highlights: `Money`, `Power`, `Level`, `XP`,
 `PlotLevel`, `MachineLevel`, `BackpackCap`, `EquippedSpearId`,
@@ -35,6 +35,17 @@ One table per player. Highlights: `Money`, `Power`, `Level`, `XP`,
 `ProcessedPurchases` (PurchaseId → true), `TrainBubbleCredit`,
 `TotalRobuxSpent`.
 
+Version 5 seals each new Santa outcome as `{Id, S, V}` (species, size and
+visual). Older string outcomes keep their original species with normal
+size and appearance. New receipts store the pack and purchase ID together.
+A rejoin or opening the egg later does not reroll the outcome.
+
+`VoidResearch` stores per-player crystal keys, journal days, wins, completed
+hunts, free eggs and the one-time journal reward flag. `Ready` is reconstructed
+from the three crystal keys on load. A win resets a charged collection for
+participating players in range. Boss health and attacks are local to the
+current server. The owner shortcut never modifies biome progression.
+
 Version 4 adds `SantaEggs`, an array of sealed pet IDs. Older profiles
 get an empty array through the default merge. The receipt and all rolls
 are written in the same profile snapshot. Only the count is replicated.
@@ -42,7 +53,7 @@ The Purchase remote supports `SantaAccess` and `OpenSanta`. Server policy
 checks apply to checkout and opening. A paid receipt is still honored when
 prompts are off. Opening consumes one stored outcome and creates a locked
 pet before the next save. A failed grant restores the outcome. Migrate
-older servers before enabling sales. TEST 12 refuses newer profiles.
+older servers before enabling sales. TEST 13 refuses schema 5. Rollbacks must preserve the newer reader.
 
 Version 3 normalizes legacy numeric booleans and audio levels, validates
 the throw target against current power and fills missing preference keys.

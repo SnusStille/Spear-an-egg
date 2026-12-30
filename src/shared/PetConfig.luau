@@ -774,6 +774,20 @@ for i, spec in ipairs({
 	table.insert(PetConfig.Rescues, pet)
 end
 
+-- Separate collection IDs keep forest rewards outside the biome index.
+PetConfig.ForestPets = {}
+for i, spec in {
+	{ "Duskmaw", "Duskmaw", 1, Color3.fromRGB(142, 96, 250) },
+	{ "PrismNautilus", "Prism Nautilus", 2, Color3.fromRGB(72, 235, 246) },
+	{ "CrownedRift", "The Crowned Rift", 4, Color3.fromRGB(255, 164, 64) },
+} do
+	local base = dict["ShatteredReality_" .. spec[3]]
+	local pet = table.clone(base)
+	pet.Id, pet.Name, pet.DisplayName = spec[1], spec[2], spec[2]
+	pet.SourceId, pet.Model, pet.Tint, pet.Limited = base.Id, pet.Id, spec[4], true
+	dict[pet.Id], PetConfig.ForestPets[i] = pet, pet
+end
+
 function PetConfig.Get(key: string)
 	return dict[key]
 end

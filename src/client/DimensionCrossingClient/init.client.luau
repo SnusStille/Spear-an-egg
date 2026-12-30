@@ -208,13 +208,12 @@ exitGui.DisplayOrder = 15
 exitGui.Enabled = false
 local exitButton = Instance.new("TextButton")
 exitButton.AnchorPoint = Vector2.new(0.5, 1)
-exitButton.Position = UDim2.new(0.5, 0, 1, -115)
-exitButton.Size = UDim2.fromOffset(212, 46)
+exitButton.Size = UDim2.fromOffset(116, 35)
 exitButton.BackgroundColor3 = Color3.fromRGB(39, 24, 76)
 exitButton.TextColor3 = Color3.new(1, 1, 1)
 exitButton.Font = Enum.Font.FredokaOne
 exitButton.TextSize = 17
-exitButton.Text = "RETURN TO LOBBY"
+exitButton.Text = "← LOBBY"
 exitButton.Parent = exitGui
 Instance.new("UICorner", exitButton).CornerRadius = UDim.new(0, 13)
 local rim = Instance.new("UIStroke")
@@ -224,6 +223,16 @@ rim.Thickness = 2
 rim.Parent = exitButton
 exitGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 local returning = false
+-- Leave a clear row below the hunt panel when the top corners are too narrow.
+local function fitExit()
+	local size = exitGui.AbsoluteSize
+	local scale = math.clamp(math.min((size.X - 18) / 472, size.Y / 410), 0.62, 1)
+	local stacked = size.X - 472 * scale < 268
+	exitButton.Position = UDim2.new(1, -67, 0, if stacked then 52 + math.ceil(88 * scale) else 40)
+end
+exitGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitExit)
+fitExit()
+
 exitButton.Activated:Connect(function()
 	if returning then return end
 	returning = true
