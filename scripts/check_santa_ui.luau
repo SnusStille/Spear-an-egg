@@ -25,6 +25,7 @@ local function exercise(studio, permitted, sale)
 	local function new(class, props, parent)
 		props.class = class
 		props.parent = parent
+        if class == "ImageButton" then props.Activated = signal() end
 		if class == "TextButton" then
 			props.Activated = signal()
 			table.insert(targets, props)
@@ -49,10 +50,11 @@ local function exercise(studio, permitted, sale)
 			return { ok = permitted }
 		end
 		assert(action == "OpenSanta" and permitted)
-		return { ok = true, id = "Abyss_6", size = "Huge", visual = "Golden", remaining = 0 }
+		return { ok = true, id = "SantaCrystalDragon", size = "Huge", visual = "Golden", remaining = 0 }
 	end
 	local function obj()
 		return {
+            GetAttribute = noop,
 			WaitForChild = function(self)
 				return self
 			end,
@@ -129,10 +131,10 @@ local function exercise(studio, permitted, sale)
 		ShopFxAssets = { Robux = "icon" },
         PetConfig={Get=function(id)
 				return {
-					Rarity = if id == "Abyss_6"
+					Rarity = if id == "SantaCrystalDragon"
 						then "Divine"
-						elseif id == "Frostpeak_1" then "Epic"
-						elseif id == "Frostpeak_4" or id == "Frostpeak_5" then "Mythic"
+						elseif id == "SantaLobo" then "Epic"
+						elseif id == "SantaCervoclop" or id == "SantaKrampus" then "Mythic"
 						else "Legendary",
 				}
         end},
@@ -194,7 +196,7 @@ local function exercise(studio, permitted, sale)
 			"6.5%",
 			"0.5%",
 			"EPIC","LEGENDARY","MYTHIC","DIVINE",
-			"Ocean Sovereign",
+			"Crystal Dragon",
 			"Golden 2.8%",
 			"Titan 0.0224%",
 			"Universe 0.02%",
@@ -217,7 +219,7 @@ local function exercise(studio, permitted, sale)
 			t.Activated.callback()
 			assert((granted == "DIVINE!") == permitted)
 			if permitted then
-				assert(labels["Checking availability…"].Text:find("Huge Golden Ocean Sovereign"))
+				assert(labels["Checking availability…"].Text:find("Huge Golden Crystal Dragon"))
 			end
 		else
 			assert(t.Position.X.Offset > last and t.Position.Y.Offset + t.Size.Y.Offset < targets[1].Position.Y.Offset)

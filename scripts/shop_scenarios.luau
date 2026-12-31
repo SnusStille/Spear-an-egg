@@ -197,7 +197,7 @@ now += 5
 boot("Santa")
 profile = D.Load(plr)
 roll = 1
-check("rejoin preserves all 64 eggs and sealed Divine", #profile.SantaEggs == 64 and profile.SantaEggs[64].Id == "Abyss_6" and profile.SantaEggs[64].S == "Big" and profile.SantaEggs[64].V == "Golden")
+check("rejoin preserves all 64 eggs and sealed Divine", #profile.SantaEggs == 64 and profile.SantaEggs[64].Id == "SantaCrystalDragon" and profile.SantaEggs[64].S == "Big" and profile.SantaEggs[64].V == "Golden")
 check("replayed pack after rejoin", receipt(santaIds.SantaEgg50,"test_SantaEgg50",2800)=="granted" and #profile.SantaEggs == 64)
 services.PolicyService.GetPolicyInfoForPlayerAsync = function() return {ArePaidRandomItemsRestricted=true} end
 check("restricted cannot open", not santa("OpenSanta").ok and #profile.SantaEggs==64)
@@ -209,7 +209,7 @@ check("failed grant preserves egg", not santa("OpenSanta").ok and #profile.Santa
 D.AddPet = add
 local opened = santa("OpenSanta", "Frostpeak_1")
 local openedUid = "pet_" .. issued
-check("sealed roll beats client and later RNG", opened.ok and opened.id=="Abyss_6" and opened.remaining==63 and opened.size=="Big" and opened.visual=="Golden" and profile.Pets[openedUid].Locked)
+check("sealed roll beats client and later RNG", opened.ok and opened.id=="SantaCrystalDragon" and opened.remaining==63 and opened.size=="Big" and opened.visual=="Golden" and profile.Pets[openedUid].Locked)
 profile.VoidResearch = {
 	Crystals = { ["1"] = true, ["2"] = true, ["3"] = true },
 	Notes = { ["1"] = true, ["???"] = true },
@@ -222,7 +222,7 @@ profile = D.Load(plr)
 local research = profile.VoidResearch
 check("rejoin preserves the hunt, pages and eggs", research.Pickaxe and research.Starhearts == 2 and research.DragonMilestones.Heart2 and research.Pearls == nil and research.LastDragon == 1800000000 and research.Crystals["3"] and research.Notes["???"]
 	and research.Eggs == 2 and research.Wins == 3 and research.Hunts == 4 and not research.Rewarded)
-check("opening persisted on leave", #profile.SantaEggs==63 and profile.Pets[openedUid].PetId=="Abyss_6" and profile.Pets[openedUid].Visual=="Golden" and profile.Pets[openedUid].Size=="Big")
+check("opening persisted on leave", #profile.SantaEggs==63 and profile.Pets[openedUid].PetId=="SantaCrystalDragon" and profile.Pets[openedUid].Visual=="Golden" and profile.Pets[openedUid].Size=="Big")
 table.insert(profile.SantaEggs,"Frostpeak_1")
 local legacy=santa("OpenSanta")
 check("TEST 13 outcomes preserved", legacy.ok and legacy.id=="Frostpeak_1" and legacy.size=="Normal" and legacy.visual=="Normal")

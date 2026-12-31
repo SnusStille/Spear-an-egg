@@ -4798,6 +4798,16 @@ do
 		local function buildEgg()
 			local frame = scene(showcase, 0, 51, 152, 167)
 			eggView = frame
+			local asset = ReplicatedStorage:GetAttribute("WinterEggArt")
+			if asset then
+				local art = new("ImageLabel", {
+					Image = asset, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit,
+					Position = pos(4, 55), Size = pos(141, 147), ZIndex = 6,
+				}, showcase)
+				local function update() frame.Visible = not art.IsLoaded end
+				art:GetPropertyChangedSignal("IsLoaded"):Connect(update)
+				update()
+			end
 			local red, dark = fromRGB(252,29,71), fromRGB(178,13,44)
 			local ice = fromRGB(26,144,255)
 			local amber = fromRGB(255, 166, 25)
@@ -4914,6 +4924,19 @@ do
 			end
 			local stripe = tile(card, "Frame", 4, 95+rise, 82, 38, fromRGB(15, 15, 52), 8)
 			caption(stripe, pet.Name, 3, 0, 76, 38, 14, if divine then gold else white)
+			local preview = new("ImageButton", {
+				Name = "Preview", Image = "", BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1), ZIndex = 12,
+			}, card)
+			preview.Activated:Connect(function()
+				local spec = PetConfig.Get(pet.Id)
+				require(Shared:WaitForChild("CreatureViewer")).Open({
+					preview = true, petId = pet.Id, name = pet.Name, rarity = rarity,
+					look = { edge = tones[i] }, nowTitle = "CHANCE PER EGG",
+					now = tostring(pet.Weight / 10) .. "%", withTitle = "BASE INCOME",
+					with = PetConfig.GetDisplayIncomeText(spec), note = "Drag to rotate. Scroll or pinch to zoom.",
+				})
+			end)
 			cards[i] = card
         end
 		local lastPick = {}
@@ -5011,8 +5034,16 @@ do
 					ring.Thickness = 5
 					tween(ring, 0.75, { Thickness = if i == 6 then 3 else 1.5 })
 					NoticeBanner.Show(string.upper(PetConfig.Get(pet.Id).Rarity) .. "!", full .. " added to Inventory", "ok", 3)
-					break
+					return
 				end
+			end
+			-- Pre-update sealed rewards retain their original biome IDs.
+			local original = PetConfig.Get(reply.id)
+			if original then
+				for _, star in lastPick do star.Visible = false end
+				local full = mutations.FullName(original.DisplayName, reply.size, reply.visual)
+				status.Text = string.upper(original.Rarity) .. "!   " .. full
+				NoticeBanner.Show("SANTA SHOP", full .. " added to Inventory", "ok", 3)
 			end
 		end)
 		for i, item in ProductCatalog.SantaPacks do
@@ -5086,7 +5117,7 @@ do
 				local ready = false
 				for _, offer in offers do if offer() then ready = true end end
 				if initial or status.Text == "Sales are currently closed." then
-					status.Text = if ready then "One pet per egg   •   Duplicates possible" else "Sales are currently closed."
+					status.Text = if ready then "Tap a pet for 3D   •   Duplicates possible" else "Sales are currently closed."
 					initial = false
 				end
 				task.wait(2)

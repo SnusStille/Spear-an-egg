@@ -117,7 +117,7 @@ local function tab(name, caption, x)
 end
 local allTab = tab("AllPets", "PERMANENT", 0)
 local limitedTab = tab("LimitedPets", "LIMITED", 0.5)
-local limited, limitedRow = false, nil
+local limited, limitedRows = false, {}
 local worldScroll = Vector2.zero
 local scroll = new("ScrollingFrame", panel, {
 	Name = "Worlds",
@@ -351,38 +351,42 @@ end
 -- Event milestones have their own row. Never count them toward a biome,
 -- discovery cash, or luck. Discovery persists even after selling the pet.
 local function clearLimited()
-	if limitedRow then
-		limitedRow:Destroy()
-		limitedRow = nil
-	end
+	for _, row in limitedRows do row:Destroy() end
+	table.clear(limitedRows)
 end
 local function showLimited()
 	clearLimited()
 	local width = math.floor(scroll.AbsoluteSize.X)
-	if width < 100 then
-		return
-	end
+	if width < 100 then return end
 	local disc = player:FindFirstChild("DiscoveredPets")
 	local cols = if width >= 596 then 6 else 3
- local w=math.floor((width-28-gap*(cols-1))/cols)
- local h=72+math.clamp(math.floor(w*0.83),60,114)
- local height=51+math.ceil(#PetConfig.VoidCollection/cols)*(h+gap)
- local row=box(scroll,"VoidedForest",UDim2.fromOffset(2,0),UDim2.new(1,-10,0,height),white,15)
- limitedRow=row
- local accent=rgb(189,146,255)
- gradient(row,ink:Lerp(accent,0.2),rgb(35,38,61))
- local found=0
- for i,pet in PetConfig.VoidCollection do
-  local known=disc~=nil and disc:FindFirstChild(pet.Id)~=nil
-  if known then found+=1 end
-  petCard(row,pet,9+((i-1)%cols)*(w+gap),49+math.floor((i-1)/cols)*(h+gap),w,h,known,false)
- end
- label(row,"Voided Forest   "..found.."/"..#PetConfig.VoidCollection,UDim2.fromOffset(11,6),UDim2.new(1,-32,0,25),accent,20,true)
- local bar=box(row,"Progress",UDim2.fromOffset(11,36),UDim2.new(1,-32,0,4),ink,3)
- box(bar,"Found",UDim2.new(),UDim2.fromScale(found/#PetConfig.VoidCollection,1),accent,3)
- total.Text = ("%d / %d discovered"):format(found, #PetConfig.VoidCollection)
-	fill.Size = UDim2.fromScale(found / #PetConfig.VoidCollection, 1)
-	scroll.CanvasSize = UDim2.fromOffset(0, height + 10)
+	local w = math.floor((width - 28 - gap * (cols - 1)) / cols)
+	local h = 72 + math.clamp(math.floor(w * 0.83), 60, 114)
+	local y, count, discovered = 0, 0, 0
+	local function group(key, title, list, accent)
+		local height = 51 + math.ceil(#list / cols) * (h + gap)
+		local row = box(scroll, key, UDim2.fromOffset(2, y), UDim2.new(1, -10, 0, height), white, 15)
+		table.insert(limitedRows, row)
+		gradient(row, ink:Lerp(accent, 0.2), rgb(35, 38, 61))
+		local found = 0
+		for i, pet in list do
+			local known = disc ~= nil and disc:FindFirstChild(pet.Id) ~= nil
+			if known then found += 1 end
+			local x = 9 + ((i - 1) % cols) * (w + gap)
+			petCard(row, pet, x, 49 + math.floor((i - 1) / cols) * (h + gap), w, h, known, false)
+		end
+		label(row, title .. "   " .. found .. "/" .. #list, UDim2.fromOffset(11, 6), UDim2.new(1, -32, 0, 25), accent, 20, true)
+		local bar = box(row, "Progress", UDim2.fromOffset(11, 36), UDim2.new(1, -32, 0, 4), ink, 3)
+		box(bar, "Found", UDim2.new(), UDim2.fromScale(found / #list, 1), accent, 3)
+		count += #list
+		discovered += found
+		y += height + 10
+	end
+	group("Winter", "Santa Shop", PetConfig.WinterPets, rgb(136, 233, 255))
+	group("VoidedForest", "Voided Forest", PetConfig.VoidCollection, rgb(189, 146, 255))
+	total.Text = ("%d / %d discovered"):format(discovered, count)
+	fill.Size = UDim2.fromScale(discovered / count, 1)
+	scroll.CanvasSize = UDim2.fromOffset(0, y)
 end
 local function updateVisible()
 	if limited then

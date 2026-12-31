@@ -1,9 +1,9 @@
 local fs, roblox, luau = require("@lune/fs"), require("@lune/roblox"), require("@lune/luau")
-local path = require("@lune/process").args[1] or "releases/TEST-20/Spear-an-Egg-Stilledev-TEST-20.rbxl"
+local path = require("@lune/process").args[1] or "releases/TEST-22/Spear-an-Egg-Stilledev-TEST-22.rbxl"
 local place = roblox.deserializePlace(fs.readFile(path))
 local rs = place:GetService("ReplicatedStorage")
 local expected = require("@lune/serde").decode("json", fs.readFile("releases/TEST-10-SHOP/Stilledev-IDs-10.json"))
-local santa = require("@lune/serde").decode("json", fs.readFile("releases/TEST-20/Santa-IDs.json"))
+local santa = require("@lune/serde").decode("json", fs.readFile("releases/TEST-22/Santa-IDs.json"))
 for key, id in santa do expected[key] = id end
 assert(rs:GetAttribute("StilleCheckout") == true)
 assert((rs:GetAttribute("StilleCommunityId") or 0) == 0)
@@ -108,3 +108,16 @@ for _, id in { "Frostpeak_1", "Frostpeak_2", "Frostpeak_3", "Frostpeak_4", "Fros
 	for _, child in pet:GetDescendants() do assert(not child:IsA("LuaSourceContainer"), id) end
 end
 print("PASS six Santa portraits")
+
+local winter = place:GetService("ServerStorage").WinterRelics
+assert(#winter:GetChildren() == 8 and winter:GetAttribute("EggImage"))
+local allowed = { MeshPart=true, Part=true, Motor6D=true, Bone=true, SurfaceAppearance=true }
+for _, model in winter:GetChildren() do
+	assert(model:IsA("Model") and model.PrimaryPart and model.PrimaryPart:IsDescendantOf(model))
+	assert(model:GetAttribute("Portrait") and model:FindFirstChildWhichIsA("MeshPart", true))
+	for _, o in model:GetDescendants() do
+		assert(allowed[o.ClassName], o.ClassName)
+		if o:IsA("Motor6D") then assert(o.Part0:IsDescendantOf(model) and o.Part1:IsDescendantOf(model)) end
+	end
+end
+print("PASS eight winter rigs, local joints, no imported scripts")

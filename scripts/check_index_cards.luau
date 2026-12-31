@@ -106,6 +106,8 @@ env.gap = 7
 env.total, env.fill = {}, {}
 env.PetConfig.VoidOdds = { 65, 30, 5 }
 env.PetConfig.DragonGoal = 30
+env.limitedRows = {}
+env.PetConfig.WinterPets = {{Id="SantaLobo"},{Id="SantaGolem"},{Id="SantaTree"},{Id="SantaCervoclop"},{Id="SantaKrampus"},{Id="SantaCrystalDragon"}}
 env.PetConfig.VoidCollection = {
 	{ Id = "Duskmaw" },
 	{ Id = "PrismNautilus" },
@@ -134,12 +136,12 @@ for _, width in { 288, 376, 580, 600, 900 } do
 	discovered.Duskmaw = true
 	discovered.VoidDragon = nil
 	show()
-	assert(env.total.Text == "1 / 8 discovered" and rendered.Duskmaw and not rendered.VoidDragon)
+	assert(env.total.Text == "1 / 14 discovered" and rendered.Duskmaw and not rendered.VoidDragon)
 	assert(not texts["Void Egg   •   65%"])
 	assert(not texts["Dragon   •   29 / 30 wins"])
 	wins = 30
 	discovered.VoidDragon = true
 	show()
-	assert(rendered.VoidDragon and env.total.Text == "2 / 8 discovered" and not texts["Dragon   •   30 / 30 wins"])
+	assert(rendered.VoidDragon and env.total.Text == "2 / 14 discovered" and not texts["Dragon   •   30 / 30 wins"])
 end
-print("PASS eight limited cards, silhouettes, simple progress at five widths")
+print("PASS fourteen limited cards, silhouettes, simple progress at five widths")

@@ -22,7 +22,9 @@ supported way to reset/wedge-fix production data.
 In Studio, DataService runs fully in-memory (no DataStore access) —
 Studio can never touch production data.
 
-## Profile schema (`_schema = 8`)
+## Profile schema (`_schema = 9`)
+
+TEST 22 adds seasonal pet IDs. Sealed rewards keep their original IDs. Retain the schema 9 reader and seasonal catalog on rollback. Restart older servers after publication.
 
 One table per player. Highlights: `Money`, `Power`, `Level`, `XP`,
 `PlotLevel`, `MachineLevel`, `BackpackCap`, `EquippedSpearId`,

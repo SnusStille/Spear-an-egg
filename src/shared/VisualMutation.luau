@@ -427,9 +427,11 @@ function VisualMutation.Apply(instance, childName: string?, value: string?, flag
 	restore(instance)
 	instance:SetAttribute("VisualFallback", nil)
 	if v == "Normal" then return true end
-	local instance2 = skinsFor(childName, v)
-	if not instance2 and instance:GetAttribute("ForestRelic") then
-		-- Rift rigs have no biome UV skins. Tint their native surfaces, without
+	-- The two winter dragons no longer share UVs with their fallback rigs.
+	local winter = instance:GetAttribute("WinterRelic")
+	local instance2 = if winter then nil else skinsFor(childName, v)
+	if not instance2 and (winter or instance:GetAttribute("ForestRelic")) then
+		-- Limited rigs have no biome UV skins. Tint their native surfaces, without
 		-- replacing the model with a mismatched world skin. restore() reverses it.
 		local tones = {
 			Golden = Color3.fromRGB(255, 188, 42),

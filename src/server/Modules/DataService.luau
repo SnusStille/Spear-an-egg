@@ -27,7 +27,7 @@ local VipConfig = require(Shared:WaitForChild("VipConfig"))
 -- =====================================================================
 -- Schema: profile tables carry `_schema`. Bump SCHEMA_VERSION when the
 -- shape changes and teach migrateProfile() below to upgrade old saves.
-local SCHEMA_VERSION = 8
+local SCHEMA_VERSION = 9
 local Offline = require(Shared:WaitForChild("OfflineIncomeConfig"))
 local LOAD_MAX_ATTEMPTS = 4
 local SAVE_MAX_ATTEMPTS = 3
@@ -719,6 +719,8 @@ local function migrateProfile(data, fromVersion)
 	-- v1 -> v2: ProcessedPurchases introduced (idempotent receipts); the
 	-- default merge already provides an empty set for older saves.
 	data.ProcessedPurchases = data.ProcessedPurchases or {}
+	-- v8 -> v9. Older servers cannot resolve seasonal IDs. Keep saved
+	-- IDs verbatim, including sealed biome pets purchased before TEST 22.
 	data._schema = SCHEMA_VERSION
 end
 

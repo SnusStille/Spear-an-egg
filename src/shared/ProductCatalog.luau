@@ -335,12 +335,12 @@ add({
 -- One independent roll per egg. Integer weights in tenths of a percent
 -- are also the source of the pre-purchase odds. Fixed species odds, independent base-size and visual rolls.
 ProductCatalog.SantaPets = {
-	{ Id = "Frostpeak_1", Name = "Frostfang Wolf", Weight = 390 },
-	{ Id = "Frostpeak_2", Name = "Glacier Behemoth", Weight = 240 },
-	{ Id = "Frostpeak_3", Name = "Cryofang Sabertooth", Weight = 180 },
-	{ Id = "Frostpeak_4", Name = "Frozen Colossus", Weight = 120 },
-	{ Id = "Frostpeak_5", Name = "Avalanche Wyvern", Weight = 65 },
-	{ Id = "Abyss_6", Name = "Ocean Sovereign", Weight = 5 },
+	{ Id = "SantaLobo", Name = "Lobo", Weight = 390 },
+	{ Id = "SantaGolem", Name = "Christmas Golem", Weight = 240 },
+	{ Id = "SantaTree", Name = "Christmas Tree", Weight = 180 },
+	{ Id = "SantaCervoclop", Name = "Cervoclop", Weight = 120 },
+	{ Id = "SantaKrampus", Name = "Krampus", Weight = 65 },
+	{ Id = "SantaCrystalDragon", Name = "Crystal Dragon", Weight = 5 },
 }
 function ProductCatalog.SantaRoll(n)
 	if n < 1 or n > 1000 or n % 1 ~= 0 then return nil end

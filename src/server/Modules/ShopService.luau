@@ -241,6 +241,11 @@ local function requestPurchase(player, data, key)
 	if not fulfillable(item) or not activeProfile(player, data) then return unavailable end
 	if item.Kind == "SantaEgg" then
 		if not santaAllowed(player, data) then return { ok = false, reason = "Not available in your region" } end
+		-- Only gate new prompts. Existing paid receipts and sealed eggs
+		-- must still be honored during a partial asset deployment.
+		if ReplicatedStorage:GetAttribute("WinterReady") ~= true then
+			return { ok = false, reason = "Santa pets are loading" }
+		end
 		for _, pet in ProductCatalog.SantaPets do
 			if not PetConfig.Get(pet.Id) then return unavailable end
 		end

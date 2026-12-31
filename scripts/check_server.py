@@ -22,7 +22,7 @@ local remote={}
 for _,name in {"RedeemCode","IndexClaim","Feedback","SpearShop","DailyReward","Quests","HunterGuild","Achievements","LiveEventAdmin","OwnerAdmin","RealmLaunchAdmin","FeedbackAdmin","Purchase","PetInventory","ThrowSlot","EggEncounterPick","TutorialEggPick"} do
  remote[name]={IsA=function(_,kind) return kind=="RemoteFunction" end}
 end
-local config={SnowGate=true}
+local config={SnowGate=true,WinterReady=true}
 local node={FindFirstChild=nop,SetAttribute=function(self,k,v) self[k]=v end,GetAttribute=function(self,k) return self[k] or config[k] end}
 local remotes={WaitForChild=function(_,key) return assert(remote[key]) end,FindFirstChild=function(_,key) return remote[key] end}
 function node:WaitForChild(k) if k=="Remotes" then return remotes elseif k=="Shared" then return self else return k end end
@@ -255,11 +255,11 @@ d.Money=201 game.close() boot("D") d=D.Load(plr)
 check("restart after BindToClose",not plr.kicked and d.Money==201)
 reset() P.rows["101"]={_schema=4,Money=51,SantaEggs={"Frostpeak_1"},ProcessedPurchases={paid13=true}}
 d=D.Load(plr)
-check("TEST 13 profile upgrades without rerolling or losing receipts",d._schema==8 and d.Money==51
+check("TEST 13 profile upgrades without rerolling or losing receipts",d._schema==9 and d.Money==51
  and d.ProcessedPurchases.paid13 and #d.SantaEggs==1 and d.SantaEggs[1]=="Frostpeak_1" and not d.VoidResearch.Pickaxe and d.VoidResearch.Pearls==nil)
 reset() P.rows["101"]={_schema=5,VoidResearch={Crystals={["1"]=true,["2"]=true,["3"]=true},Ready=true,Eggs=3,Wins=1,Notes={["1"]=true}}}
 d=D.Load(plr)
-check("TEST 14 keeps earned eggs without paying twice",d._schema==8 and d.VoidResearch.Eggs==3 and d.VoidResearch.Notes["1"] and next(d.VoidResearch.Crystals)==nil and d.VoidResearch.Wins==1)
+check("TEST 14 keeps earned eggs without paying twice",d._schema==9 and d.VoidResearch.Eggs==3 and d.VoidResearch.Notes["1"] and next(d.VoidResearch.Crystals)==nil and d.VoidResearch.Wins==1)
 reset() P.rows["101"]={_schema=5,VoidResearch={Crystals={["2"]=true},Ready=false}}
 d=D.Load(plr)
 check("TEST 14 partial hunt survives",d.VoidResearch.Crystals["2"] and d.VoidResearch.Pearls==nil)
@@ -731,7 +731,7 @@ do
   progression.Init()
  end
  initProgression()
- check("schema 8 initializes research and sealed eggs",d._schema==8 and d.VoidResearch.Eggs==0 and next(d.VoidResearch.Notes)==nil and #d.SantaEggs==0 and plr.ShowMyPets==false and plr.ShowOtherPets==true)
+ check("schema 9 initializes research and sealed eggs",d._schema==9 and d.VoidResearch.Eggs==0 and next(d.VoidResearch.Notes)==nil and #d.SantaEggs==0 and plr.ShowMyPets==false and plr.ShowOtherPets==true)
  check("bad audio and target restored to safe defaults",plr.MusicVolume==1 and plr.SfxVolume==1 and plr.ThrowTarget==0)
  check("private attributes cannot be set by old preferences",plr.StilleRole==nil and plr.AutoSkipOn==false)
  check("old exclusive spear cannot stay equipped",plr.EquippedSpearId=="Master_Spear")

@@ -40,7 +40,46 @@ if RunService:IsStudio() then
 	end
 end
 
--- Create the two runtime models before inventory and plot replication.
+-- Bake display dimensions into a scale-1 template. Inventory and plots
+-- call ScaleTo independently of the original artist's scale.
+local function mountWinterPets()
+	local kit = ServerStorage:FindFirstChild("WinterRelics")
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local pets = assets and assets:FindFirstChild("Pets")
+	if not kit or not pets then return end
+	local function mount(id, length)
+		local source = kit:FindFirstChild(id)
+		if not source or not source.PrimaryPart then return false end
+		local copy = source:Clone()
+		local _, size = copy:GetBoundingBox()
+		copy:ScaleTo(copy:GetScale() * length / math.max(size.X, size.Y, size.Z))
+		copy:PivotTo(CFrame.identity)
+		local model = Instance.new("Model")
+		model.Name = id
+		local root = copy.PrimaryPart
+		for _, child in copy:GetChildren() do child.Parent = model end
+		model.PrimaryPart = root
+		model:SetAttribute("Portrait", source:GetAttribute("Portrait"))
+		model:SetAttribute("WinterRelic", true)
+		model.Parent = pets
+		copy:Destroy()
+		return true
+	end
+	local lengths = { 8, 9, 10, 11, 12, 16 }
+	local ready = true
+	for i, pet in PetConfig.WinterPets do
+		if not mount(pet.Id, lengths[i]) then ready = false end
+	end
+	ReplicatedStorage:SetAttribute("WinterEggArt", kit:GetAttribute("EggImage"))
+	ReplicatedStorage:SetAttribute("WinterReady", ready)
+	-- The Void service retains its existing fallback if either rig is absent.
+	mount("GlacierWing", 16)
+	mount("EclipseFox", 17)
+end
+local mounted, winterError = pcall(mountWinterPets)
+if not mounted then warn("[WinterRelics]", winterError) end
+
+-- Create the two rescue models before inventory and plot replication.
 RescuePets.Init(ReplicatedStorage, PetConfig.Rescues)
 DataService.Init(AchievementService)
 PlotService.Init()

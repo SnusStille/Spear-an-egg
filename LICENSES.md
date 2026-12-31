@@ -71,3 +71,7 @@ The TikTok edit uses the supplied gameplay recording and an original instrumenta
 ## TEST 19
 
 Starheart uses [Kenney's Platformer Kit heart](https://github.com/shorepine/kenney/blob/3694c6879e487c108f55677be7dd2ca75b07cc3b/3d/platformer/heart.glb), distributed under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The mesh was converted into indexed Roblox wedge geometry in `UIKit.Starheart`, recolored and decorated with a gold star. Both the shop and bag render it locally.
+
+## TEST 22
+
+WinterRelics contains eight filtered rigs and image references supplied by the owner in Chop a Tree and Grow an Egg (1).rbxl. No scripts from that place are included. Verify asset rights and Roblox permissions before publication.

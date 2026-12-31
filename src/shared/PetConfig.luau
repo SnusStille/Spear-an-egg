@@ -774,6 +774,25 @@ for i, spec in ipairs({
 	table.insert(PetConfig.Rescues, pet)
 end
 
+-- Preserve the income and rarity of each original Santa roll. The six
+-- seasonal IDs never occupy slots in the regular biome collection.
+PetConfig.WinterPets = {}
+for slot, spec in {
+	{ "SantaLobo", "Lobo", "Frostpeak_1" },
+	{ "SantaGolem", "Christmas Golem", "Frostpeak_2" },
+	{ "SantaTree", "Christmas Tree", "Frostpeak_3" },
+	{ "SantaCervoclop", "Cervoclop", "Frostpeak_4" },
+	{ "SantaKrampus", "Krampus", "Frostpeak_5" },
+	{ "SantaCrystalDragon", "Crystal Dragon", "Abyss_6" },
+} do
+	local pet = table.clone(dict[spec[3]])
+	pet.Id, pet.Model = spec[1], spec[1]
+	pet.Name, pet.DisplayName = spec[2], spec[2]
+	pet.WorldId, pet.Slot, pet.Limited = "Winter", slot, true
+	dict[pet.Id] = pet
+	table.insert(PetConfig.WinterPets, pet)
+end
+
 -- Separate collection IDs keep forest rewards outside the biome index.
 PetConfig.ForestPets = {}
 PetConfig.VoidCollection = {}

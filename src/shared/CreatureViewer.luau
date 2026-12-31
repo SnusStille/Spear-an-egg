@@ -398,8 +398,13 @@ function CreatureViewer.Open(data): boolean
 		TextColor3 = fromRGB(222, 208, 246),
 	}, 2)
 
+	local resetView
 	local debounce = false
 	local function show()
+		if data.preview then
+			if resetView then resetView() end
+			return
+		end
 		if debounce or currentState ~= state then return end
 		debounce = true
 		local v = state.handle and PetAnimator.Play(state.handle, "Special", 0.2)
@@ -407,7 +412,7 @@ function CreatureViewer.Open(data): boolean
 	end
 	UIKit.Button(object5, {
 		name = "Move",
-		text = "SHOW ITS MOVE",
+		text = if data.preview then "RESET VIEW" else "SHOW ITS MOVE",
 		textSize = 26,
 		colors = UIKit.C.Purple,
 		size = UDim2.fromOffset(400, 56),
@@ -417,10 +422,12 @@ function CreatureViewer.Open(data): boolean
 	})
 
 	local button = UIKit.Button(object5, {
-		name = "Buy", text = tostring(if data.price then LivePrice.Display(data.price) else ""), textSize = 38, icon = ShopFxAssets.Robux,
+		name = if data.preview then "Back" else "Buy",
+		text = if data.preview then "BACK TO SHOP" else tostring(if data.price then LivePrice.Display(data.price) else ""),
+		textSize = 38, icon = if data.preview then nil else ShopFxAssets.Robux,
 		iconPx = 42, colors = UIKit.C.Green, size = UDim2.fromOffset(400, 72), position = UDim2.fromOffset(0, 418), z = 7,
 		onClick = function()
-			if data.onBuy then data.onBuy() end
+			if data.preview then CreatureViewer.Close() elseif data.onBuy then data.onBuy() end
 		end,
 	})
 	if data.price then
@@ -454,6 +461,9 @@ function CreatureViewer.Open(data): boolean
 	local sum = 1
 	local v2 = 1
 	local elapsed = 0
+	resetView = function()
+		angle, angle2, v, sum, v2, elapsed = 0.35, 0.05, 0, 1, 1, 0
+	end
 	local currentInput, position, v3
 	table.insert(state.conns, instance.InputBegan:Connect(function(input)
 		if
