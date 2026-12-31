@@ -22,7 +22,7 @@ supported way to reset/wedge-fix production data.
 In Studio, DataService runs fully in-memory (no DataStore access) —
 Studio can never touch production data.
 
-## Profile schema (`_schema = 7`)
+## Profile schema (`_schema = 8`)
 
 One table per player. Highlights: `Money`, `Power`, `Level`, `XP`,
 `PlotLevel`, `MachineLevel`, `BackpackCap`, `EquippedSpearId`,
@@ -34,6 +34,16 @@ One table per player. Highlights: `Money`, `Power`, `Level`, `XP`,
 `Boosts`, `AchState`, `Settings`, `OwnedPasses`,
 `ProcessedPurchases` (PurchaseId → true), `TrainBubbleCredit`,
 `TotalRobuxSpent`.
+
+TEST 20 migrates to schema 8. Existing wins and pets remain. Convert each
+started block of 12 old pearls to one Starheart once, then remove Pearls.
+Preserve any higher saved companion income. DragonMilestones tracks the
+new win rewards and Afterglow. VoidResearch.ExpeditionGift records the
+one-time FREE chest spin. LastDragon guards against duplicate round payouts.
+
+**Rollback warning** — TEST 19 rejects schema 8 profiles. Retain the schema 8
+reader and migrated fields in any rollback after live writes. Avoid mixing
+old and new servers during rollout.
 
 TEST 19 keeps schema 7 and existing Limited IDs. A nonempty `Hotbar` can
 contain `@pickaxe` once if `VoidResearch.Pickaxe` is true. Existing owners

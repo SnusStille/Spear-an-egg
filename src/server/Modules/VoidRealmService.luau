@@ -8,7 +8,7 @@ local Mutations = require(Storage.Shared:WaitForChild("MutationConfig"))
 local Realm = {}
 local rng = Random.new()
 local crystalCost = 20
-local blastRadius = 11
+local blastRadius = 13
 local anchors = {
 	Vector3.new(32, 2, 24),
 	Vector3.new(-5, 6, -46),
@@ -93,14 +93,14 @@ end
 -- Time is synchronized to the actual half hour, never server uptime.
 function Realm.Window(now)
 	local start = math.floor(now / 1800) * 1800
-	return start, start + 600, start + 1800
+	return start, start + 300, start + 1800
 end
 function Realm.NewFight(now, participants)
 	local start, ends = Realm.Window(now)
 	if now >= ends then
 		return nil
 	end
-	local hp = 13000 + math.clamp(participants - 1, 0, 9) * 6500
+	local hp = 16500 + math.clamp(participants - 1, 0, 9) * 8250
 	return {
 		hp = hp,
 		max = hp,
@@ -108,6 +108,7 @@ function Realm.NewFight(now, participants)
 		damage = {},
 		crits = {},
 		nextHit = {},
+        counter = {},
 		pulse = now + 7,
 		attack = "Pulse",
 		ends = ends,
@@ -121,16 +122,19 @@ function Realm.Pay(research, round, hits)
 	end
 	research.LastDragon = round.start
 	research.Wins += 1
-	local reward = rng:NextInteger(1, 10)
-	research.Pearls += reward
-	return reward
+	-- After completing the chain, every third additional victory drops a heart.
+	if research.Wins > Pets.DragonGoal and (research.Wins - Pets.DragonGoal) % 3 == 0 then
+		research.Starhearts = (research.Starhearts or 0) + 1
+	end
+	return true
 end
 
 function Realm.Strike(fight, player, now)
 	if fight.hp <= 0 or now >= fight.ends or now < (fight.nextHit[player] or 0) then
 		return
 	end
-	local critical = now >= fight.pulse - 1.6 and now < fight.pulse - 0.4
+	local critical = now < (fight.counter[player] or 0) or (now >= fight.pulse - 1.6 and now < fight.pulse - 0.4)
+	fight.counter[player] = nil
 	local damage = if critical then 400 else 200
 	fight.nextHit[player] = now + 0.85
 	fight.hits[player] = (fight.hits[player] or 0) + 1
@@ -193,11 +197,20 @@ function Realm.DragonReward(player, research)
 	local paid = research.DragonMilestones or {}
 	research.DragonMilestones = paid
 	local last
-	for _, spec in Pets.BossPets do
+	-- The sixth journal and first victory can arrive in either order.
+	if research.Wins >= 1 and research.Rewarded and not paid.Afterglow then
+		paid.Afterglow = true
+		research.Eggs += 1
+	end
+    for _, spec in Pets.DragonRewards do
 		local id = spec.Id
 		if research.Wins >= spec.Goal and not paid[id] then
-			if
-				(id == Pets.VoidDragon.Id and research.DragonAwarded)
+			if spec.Hearts then
+				research.Starhearts = (research.Starhearts or 0) + spec.Hearts
+				paid[id] = true
+				last = spec.DisplayName
+            elseif
+                (id == Pets.VoidDragon.Id and research.DragonAwarded)
 				or (data.DiscoveredPets and data.DiscoveredPets[id])
 			then
 				paid[id] = true
@@ -269,7 +282,17 @@ function Realm.Hatch(player, research, random)
 	end
 	local n = random:NextInteger(1, 100)
 	local odds = Pets.VoidOdds
-	local spec = Pets.ForestPets[if n <= odds[1] then 1 elseif n <= odds[1] + odds[2] then 2 else 3]
+	local spec
+	for i, weight in ipairs(odds) do
+		n -= weight
+		if n <= 0 then
+			spec = Pets.ForestPets[i]
+			break
+		end
+	end
+	if not spec then
+		return
+	end
 	local size, visual = Mutations.Roll(random, 1)
 	local prior = research.Crystals
 	if stored then
@@ -446,7 +469,7 @@ function Realm.Init(crossing)
 	local shopping = {}
 	local veinTimers = {}
 	local session = 0
-	local journal = {}
+	local journal, bearings = {}, {}
 	local function archive(research)
 		local pages = {}
 		for i, day in days do
@@ -454,10 +477,18 @@ function Realm.Init(crossing)
 				table.insert(pages, { day = day, text = journal[i] })
 			end
 		end
+		if #pages < #days and research.Hunts > 0 then
+			for i, day in days do
+				if not research.Notes[day] and bearings[i] then
+					table.insert(pages, 1, { day = "STAR COMPASS", text = bearings[i] })
+					break
+				end
+			end
+		end
 		return pages
-	end
+    end
 
-	local function eligible(player)
+    local function eligible(player)
 		if
 			not center
 			or not crossing.IsVisiting(player)
@@ -494,8 +525,8 @@ function Realm.Init(crossing)
 	end
 	local function send(player, research)
 		player:SetAttribute("RiftPickaxe", research.Pickaxe == true)
-		player:SetAttribute("Starhearts", research.Starhearts or 0)
 		local unlocked = Realm.DragonReward(player, research)
+		player:SetAttribute("Starhearts", research.Starhearts or 0)
 		player:SetAttribute("VoidDragonWins", research.Wins)
 		remote:FireClient(player, "Progress", {
 			readyAt = table.clone(veinTimers[player] or {}),
@@ -503,7 +534,6 @@ function Realm.Init(crossing)
 			notes = count(research.Notes),
 			eggs = research.Eggs,
 			pickaxe = research.Pickaxe,
-			pearls = research.Pearls,
 			hearts = research.Starhearts or 0,
 			milestones = table.clone(research.DragonMilestones),
 			wins = research.Wins,
@@ -573,12 +603,14 @@ function Realm.Init(crossing)
 		remote:SetAttribute("MaxHP", if fight then fight.max else 0)
 		remote:SetAttribute("Attack", if fight then fight.attack else "")
 		remote:SetAttribute("Pulse", if fight then fight.pulse else 0)
-		remote:SetAttribute("Radius", if fight and fight.skyPulse then 95 else 46)
+		remote:SetAttribute("Radius", if fight and fight.skyPulse then 95 else 62)
 		remote:SetAttribute("Ends", if fight then fight.ends else 0)
 		remote:SetAttribute("HP", if fight then fight.hp else 0)
 	end
 	local function finish(victory)
 		local old = fight
+		remote:SetAttribute("Defeated", victory)
+		remote:SetAttribute("DragonUntil", 0)
 		fight = nil
 		syncBoss()
 		for player, hits in old.hits do
@@ -597,7 +629,7 @@ function Realm.Init(crossing)
 					crits = old.crits[player] or 0,
 					damage = old.damage[player],
 					total = old.max,
-					pearls = research.Pearls,
+					wins = research.Wins,
 				})
 			end
 		end
@@ -609,13 +641,14 @@ function Realm.Init(crossing)
 			return
 		end
 		announced = slot
+		remote:SetAttribute("DragonUntil", ends)
 		remote:FireAllClients("DragonRise", ends)
 	end
 	task.spawn(function()
 		while remote.Parent do
 			local now = workspace:GetServerTimeNow()
 			local slot, ends, nextStart = Realm.Window(now)
-			if now - slot < 3 then
+			if now < ends then
 				announce(slot, ends)
 			end
 			task.wait(math.clamp(nextStart - now, 0.1, 10))
@@ -638,6 +671,7 @@ function Realm.Init(crossing)
 						nearby += 1
 					end
 				end
+				remote:SetAttribute("Defeated", false)
 				fight = Realm.NewFight(now, nearby)
 				syncBoss()
 				announce(slot, ends)
@@ -648,7 +682,7 @@ function Realm.Init(crossing)
 		end
 		local airborne = fight.hp * 3 <= fight.max
 		local slam = fight.attack == "Meteor"
-		local radius = if airborne then 15 else blastRadius
+		local radius = if airborne then 17 else blastRadius
 		-- Snapshot before impact. Stepping out of the marked circle is enough
 		-- to evade, and late arrivals cannot be hit by an unannounced meteor.
 		if slam and not fight.marks and now >= fight.pulse - 2 then
@@ -678,21 +712,25 @@ function Realm.Init(crossing)
 			if slam and mark then
 				local delta = root.Position - mark
 				hit = delta.X ^ 2 + delta.Z ^ 2 <= fight.markRadius ^ 2 and math.abs(delta.Y) < 14
-			elseif not slam and (root.Position - center).Magnitude <= (if fight.skyPulse then 95 else 46) then
+			elseif not slam and (root.Position - center).Magnitude <= (if fight.skyPulse then 95 else 62) then
 				hit = Realm.Pulse(fight, p, now, root.Position.Y - center.Y)
 			end
 			if hit then
 				local hum = p.Character:FindFirstChildOfClass("Humanoid")
 				local before = hum.Health
-				local power = (if slam then 31 else 24) + (if airborne then 12 elseif enraged then 6 else 0)
+				local power = (if slam then 35 else 27) + (if airborne then 14 elseif enraged then 7 else 0)
 				hum:TakeDamage(power)
 				remote:FireClient(p, "Stun", if slam then 0 else now + 2, math.max(0, math.round(before - hum.Health)))
+            elseif mark and fight.hits[p] and (root.Position-center).Magnitude<=95 then
+				-- Only a participant who actually left a marked strike earns a counter.
+				fight.counter[p] = now + 2.5
+				remote:FireClient(p, "Counter", fight.counter[p])
 			end
 		end
 		fight.marks = nil
 		fight.attack = if slam then "Pulse" else "Meteor"
 		fight.skyPulse = airborne and slam
-		fight.pulse = now + (if airborne then 3.6 elseif enraged then 4.5 else 6)
+		fight.pulse = now + (if airborne then 3.1 elseif enraged then 4 else 5.5)
 		syncBoss()
 	end
 	local function byShop(root)
@@ -705,6 +743,15 @@ function Realm.Init(crossing)
 		end
 		for i, page in pages do
 			journal[i] = page.text
+			local spawn = entry.Position + Vector3.new(15, 4, 0)
+			local bearing = CFrame.lookAt(spawn, spawn + Vector3.new(0.35, 0, 1)):PointToObjectSpace(page.part.Position)
+			local side = if bearing.X < 0 then "left" else "right"
+			local direction = if bearing.Z < 0 then "ahead" else "behind"
+			bearings[i] = ("Stand at the landing site facing the way you first arrived. One torn page lies %s and to your %s, %s. The ink still glows."):format(
+				direction,
+				side,
+				if bearing.Magnitude > 135 then "deep in the forest" else "near the clearing"
+			)
 			prompt(page.part, "Note", i, page.text)
 		end
 		-- The star-shaped crack under the center rock is part of the original map.
@@ -771,7 +818,7 @@ function Realm.Init(crossing)
 			end
 		elseif action == "Close" and shopping[player] and shopping[player].id == ticket then
 			shopping[player] = nil
-		elseif action == "Pickaxe" or action == "BuyHeart" or action == "UseHeart" or action == "Hatch" then
+		elseif action == "Pickaxe" or action == "UseHeart" or action == "Hatch" then
 			-- A second tap or a delayed packet from an earlier visit must not
 			-- consume another egg. A fresh server prompt issues a new ticket.
 			local offer = shopping[player]
@@ -813,18 +860,6 @@ function Realm.Init(crossing)
 				)
 				return
 			end
-			if action == "BuyHeart" then
-				if record.Pearls < 12 then
-					remote:FireClient(player, "Notice", "A Starheart costs 12 pearls.")
-					return
-				end
-				shopping[player] = nil
-				record.Pearls -= 12
-				record.Starhearts = (record.Starhearts or 0) + 1
-				send(player, record)
-				remote:FireClient(player, "BoughtHeart")
-				return
-			end
 			if not uid and not record.Pickaxe and record.Eggs < 1 then
 				return
 			end
@@ -842,7 +877,7 @@ function Realm.Init(crossing)
 				if not shopping[player] then
 					shopping[player] = offer
 				end
-				remote:FireClient(player, "Notice", "Check your crystals, pearls and inventory.")
+				remote:FireClient(player, "Notice", "Check your crystals, Starhearts and inventory.")
 			end
 		elseif action == "Strike" and fight and (root.Position - center).Magnitude <= 95 then
 			if
@@ -876,7 +911,7 @@ function Realm.Init(crossing)
 				fight.marks[player] = nil
 			end
 			fight.hits[player], fight.nextHit[player] = nil, nil
-			fight.damage[player], fight.crits[player] = nil, nil
+			fight.damage[player], fight.crits[player], fight.counter[player] = nil, nil, nil
 		end
 	end)
 end

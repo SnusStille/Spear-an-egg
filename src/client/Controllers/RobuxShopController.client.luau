@@ -1688,14 +1688,15 @@ local function bestOwnedMps()
 	if riftRefIncome and riftRefIncome == riftRefIncome and riftRefIncome > 0 and riftRefIncome < math.huge then
 		return riftRefIncome
 	end
-	local maxMoneyPerSecond = 0
+	-- Match refreshExclusiveIncome during initial replication, including the empty bag baseline.
+	local maxMoneyPerSecond = 4
 	local petInventory = LocalPlayer:FindFirstChild("PetInventory")
 	if petInventory then
 		for _, stringValue in ipairs(petInventory:GetChildren()) do
 			if stringValue:IsA("StringValue") then
 				local result = PetConfig.Get(stringValue.Value)
 				local moneyPerSecond = result
-					and not PetConfig.IsRift(result)
+					and not PetConfig.IsLimited(result)
 					and tonumber(PetConfig.GetMoneyPerSecond(result))
 					or 0
 				if moneyPerSecond > maxMoneyPerSecond then maxMoneyPerSecond = moneyPerSecond end
@@ -4662,7 +4663,7 @@ do
 		local pos = UDim2.fromOffset
 		local gold, mint = fromRGB(255, 221, 100), fromRGB(162, 255, 218)
 		local mutations = require(Shared:WaitForChild("MutationConfig"))
-		local panel = card(list3, pos(740, 361), fromRGB(211, 100, 145), fromRGB(132, 45, 93), fromRGB(48, 16, 62))
+		local panel = card(list3, pos(740,361), fromRGB(15,209,188), fromRGB(15,102,105), fromRGB(12,21,45))
 		panel.Name = "SantaShop"
 		local showcase =
 			new("Frame", { Position = pos(0, 0), Size = pos(740, 230), BackgroundTransparency = 1, ZIndex = 5 }, panel)
@@ -4674,8 +4675,8 @@ do
 		sparkle(showcase, pos(18, 108), 24, white, 2.7)
 		sparkle(showcase, pos(121, 175), 21, gold, 0.3)
 		sparkle(showcase, pos(26, 184), 15, gold, 2.1)
-		guiObject = nil
-		local function tile(parent, class, x, y, w, h, bg, radius)
+		-- Keep the FX associated with this card, so scrolling it away pauses them.
+        local function tile(parent, class, x, y, w, h, bg, radius)
 			local part = new(class, {
 				Position = pos(x, y), Size = pos(w, h), BackgroundColor3 = bg, BorderSizePixel = 0, ZIndex = 5,
 			}, parent)
@@ -4700,7 +4701,72 @@ do
 			return frame
 		end
 
-		local heading=caption(panel, "SANTA SHOP", 18, 8, 226, 38, 32, white)
+		-- A velvet ribbon above the display and a separate checkout shelf.
+		local ribbon = tile(panel, "Frame", 6, 5, 728, 43, white, 12)
+		ribbon.ZIndex = 3
+		ribbon.ClipsDescendants = true
+		for i = 0, 16 do
+			local slash = tile(ribbon, "Frame", 2 + i * 46, -10, 16, 64, white, 3)
+			slash.Rotation = 24
+			slash.BackgroundTransparency = 0.89
+		end
+		vgrad(ribbon, fromRGB(205, 46, 74), fromRGB(112, 19, 57))
+		stroke(ribbon, 1.5, gold, true)
+		local shelf = tile(panel, "Frame", 7, 222, 726, 132, fromRGB(10, 26, 47), 12)
+		shelf.ZIndex = 3
+		shelf.BackgroundTransparency = 0.22
+		stroke(shelf, 1.5, fromRGB(44, 128, 127), true)
+		for i = 1, 3 do
+			tile(shelf, "Frame", 180 * i + 2, 9, 2, 58, fromRGB(51, 99, 108), 1)
+		end
+		for i = 0, 5 do
+			local ball = tile(showcase, "Frame", 37 + 14 * i, 193 + math.abs(i - 2) * 1.5, 12, 12, white, 6)
+			vgrad(ball, white, fromRGB(115, 204, 238))
+		end
+		local snow = tile(showcase, "Frame", 16, 201, 119, 8, white, 5)
+		vgrad(snow, white, fromRGB(95, 180, 238))
+		sparkle(showcase, pos(121, 193), 16, white, 1.9)
+		local present = new(
+			"ImageLabel",
+			{
+				Image = ShopFxAssets.Gift,
+				Position = pos(10, 5),
+				Size = pos(42, 42),
+				Rotation = -11,
+				BackgroundTransparency = 1,
+				ZIndex = 8,
+			},
+			panel
+		)
+		local heading = caption(panel, "SANTA SHOP", 56, 8, 194, 38, 28, white)
+		-- Falling ice follows the two edges of the pedestal, never the prices.
+		local flakes = {}
+		for i = 1, 12 do
+			local px = if i % 3 == 0 then 8 else 4
+			local flake = tile(showcase, "Frame", 8, 58, px, px, if i % 3 == 0 then gold else white, 2)
+			flake.BackgroundTransparency = 1
+			flake.ZIndex = 7
+			table.insert(flakes, flake)
+		end
+		local eggView
+		animate(function(t)
+			if not showcase.Visible then
+				return
+			end
+			present.Rotation = -9 + 5 * math.sin(t * 1.9)
+			if eggView then
+				eggView.Position = pos(0, 49 + math.sin(t * 2.2) * 3)
+				eggView.CurrentCamera.CFrame =
+					CFrame.lookAt(Vector3.new(1.35 + math.sin(t * 1.5) * 1.75, 1.35, 10.05), Vector3.new(0, 0.29, 0))
+			end
+			for i, flake in flakes do
+				local u = (t * (0.22 + 0.04 * (i % 3)) + i * 0.381) % 1
+				local x = if i % 2 == 0 then 16 else 125
+				flake.Position = pos(x + 10 * math.sin(i + t * 2.4), 55 + u * 144)
+				flake.Rotation = 45 + u * 90
+				flake.BackgroundTransparency = 1 - 0.86 * math.sin(math.pi * u)
+			end
+		end)
   heading.TextXAlignment=Enum.TextXAlignment.Left
   grad(heading,{{0,fromRGB(255,250,150)},{1,fromRGB(255,196,40)}})
 		caption(
@@ -4729,7 +4795,6 @@ do
 
 		-- Faceted red enamel, a scalloped fur collar, raised gold buckle and a
 		-- little offset pom-pom. All pieces are local to the shop viewport.
-		local eggView
 		local function buildEgg()
 			local frame = scene(showcase, 0, 51, 152, 167)
 			eggView = frame
@@ -4784,13 +4849,14 @@ do
 						Vector3.new(0.11,0.55,0.18),white)
 				end
 			end
-			frame.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(2.6,1.6,10.45),Vector3.new(0,0.27,0))
+			frame.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(2.12,1.35,9.96),Vector3.new(0,0.29,0))
 		end
 
 		local cards, offers = {}, {}
 		local tones = { mint, fromRGB(122, 224, 255), fromRGB(204, 169, 255), fromRGB(255, 168, 102), fromRGB(255, 135, 174), gold }
 		for i, pet in ProductCatalog.SantaPets do
-			local divine = pet.Id == "Abyss_6"
+			local rarity = PetConfig.Get(pet.Id).Rarity
+			local divine = rarity == "Divine"
 			local card = tile(showcase, "Frame", 150 + (i-1)*97, 57, 90, 158, white, 10)
 			card.Name = pet.Id
 			vgrad(
@@ -4812,21 +4878,58 @@ do
 				},
 				card
 			)
+			-- Stage each pet above its own pool of light.
+			local shadow = tile(card, "Frame", 16, 98, 58, 7, tones[i], 4)
+			shadow.BackgroundTransparency = 0.42
+			new(
+				"ImageLabel",
+				{
+					Image = ShopFxAssets.Glow,
+					ImageColor3 = tones[i],
+					BackgroundTransparency = 1,
+					ImageTransparency = 0.32,
+					Position = pos(1, 63),
+					Size = pos(88, 55),
+					ZIndex = 5,
+				},
+				card
+			)
+			local tier = tile(card, "Frame", 3, 4, 84, 20, fromRGB(23, 16, 45), 8)
+			stroke(tier, 1.2, tones[i], true)
+			caption(tier, string.upper(rarity), 1, 0, 82, 20, 14, tones[i])
 			if divine then
-				caption(card, "DIVINE", 1, 2, 88, 21, 15, gold)
+				glintRim(card, 10, colorSequence2, 46, 2.4, 0.34, 7)
+				sparkle(card, pos(5, 24), 15, gold, 1.32)
+				sparkle(card, pos(71, 86), 17, white, 2.1)
 			end
 			local stripe = tile(card, "Frame", 4, 111, 82, 42, fromRGB(35, 19, 51), 8)
 			caption(stripe, pet.Name, 3, 1, 76, 40, 14, if divine then gold else white)
 			cards[i] = card
+        end
+		local lastPick = {}
+		for i, display in cards do
+			local star = new(
+				"ImageLabel",
+				{
+					Image = ShopFxAssets.Sparkle,
+					ImageColor3 = white,
+					Position = pos(61, 74),
+					Size = pos(26, 26),
+					BackgroundTransparency = 1,
+					ZIndex = 8,
+					Visible = false,
+				},
+				display
+			)
+			lastPick[i] = star
 		end
-
-		local function portrait(i, pet, pets)
+        local function portrait(i, pet, pets)
 			local source = pets:FindFirstChild(pet.Id)
 			if not source or not source:IsA("Model") then return end
 			local clone = cache.Clone(source)
 			local bounds, size = clone:GetBoundingBox()
 			clone:PivotTo(clone:GetPivot() - bounds.Position)
-			local frame = scene(cards[i], 1, if i == 6 then 20 else 4, 88, if i == 6 then 90 else 106)
+			local frame = scene(cards[i], 1, 24, 88, 87)
 			clone.Parent = frame
 			frame.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(-0.45, 0.2, -1).Unit * size.Magnitude * 1.55, Vector3.zero)
 			art.Fit(frame, clone, pet, true)
@@ -4884,7 +4987,11 @@ do
 			for i, pet in ProductCatalog.SantaPets do
 				if pet.Id == reply.id then
 					local full = mutations.FullName(pet.Name, reply.size, reply.visual)
-					status.Text = (if i == 6 then "DIVINE!   " else "HATCHED   ") .. full
+					for j, star in lastPick do
+						star.Visible = i == j
+					end
+					odds.Visible, showcase.Visible, oddsTitle.Text = false, true, "VIEW ODDS"
+					status.Text = string.upper(PetConfig.Get(pet.Id).Rarity) .. "!   " .. full
 					if eggView and not game:GetService("GuiService").ReducedMotionEnabled then
 						eggView.Rotation = -9
 						tween(eggView, 0.42, { Rotation = 0 }, Enum.EasingStyle.Back)
@@ -4893,14 +5000,14 @@ do
 					local ring = cards[i]:FindFirstChildOfClass("UIStroke")
 					ring.Thickness = 5
 					tween(ring, 0.75, { Thickness = if i == 6 then 3 else 1.5 })
-					NoticeBanner.Show(if i == 6 then "DIVINE!" else "SANTA EGG", full .. " added to Pets", "ok", 3)
+					NoticeBanner.Show(string.upper(PetConfig.Get(pet.Id).Rarity) .. "!", full .. " added to Inventory", "ok", 3)
 					break
 				end
 			end
 		end)
 		for i, item in ProductCatalog.SantaPacks do
 			local x = 16 + (i-1)*180
-			caption(panel, item.Count .. (if item.Count == 1 then " EGG" else " EGGS"), x, 225, 166, 22, 18, white)
+			caption(panel, item.Count .. (if item.Count == 1 then " EGG" else " EGGS"), x, 225,166,22,18,if i==4 then gold else white)
 			local buy, row = glossyButton(panel, top, result, result2, pos(166, 44), pos(x, 252), nil, 10, true)
 			buy.Name = item.Key
 			local icon = new("ImageLabel", {
@@ -4977,6 +5084,7 @@ do
 		gui:GetPropertyChangedSignal("Enabled"):Connect(refresh)
 	end
 	local ok, err = pcall(mountSanta)
+	guiObject = nil
 	if not ok then warn("[SantaShop] Cannot mount", err) end
 end
 

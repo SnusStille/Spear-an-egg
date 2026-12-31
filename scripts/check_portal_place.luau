@@ -162,7 +162,7 @@ local lookup = visual.Source:sub(
 	assert(visual.Source:find("local function skinsFor", 1, true)),
 	assert(visual.Source:find("VisualMutation.SkinsFor =", 1, true)) - 1
 )
-local specs = {Duskmaw={SourceId="Rift_1"},PrismNautilus={SourceId="Rift_2"},CrownedRift={SourceId="Rift_7"}}
+local specs = {Duskmaw={SourceId="Rift_1"},PrismNautilus={SourceId="Rift_2"},CrownedRift={SourceId="Rift_7"},GlacierWing={SourceId="Rift_4"},JadeRex={SourceId="Rift_6"}}
 local skin = lua.load(lookup .. "\nreturn skinsFor", {
 	environment = {
 		ReplicatedStorage = rs,
@@ -198,7 +198,7 @@ for id, spec in specs do
 end
 assert(skin("Frostpeak_1", "Golden") == rs.MutationSkins.Frostpeak_1.Golden)
 assert(skin("Missing", "Void") == nil)
-print("PASS all 15 forest finishes, original skins and missing pet fallback")
+print("PASS all 25 forest finishes, original skins and missing pet fallback")
 assert(server.ServerMain.Source == fs.readFile("src/server/ServerMain.server.luau"))
 assert(server.Modules.DataService.Source == fs.readFile("src/server/Modules/DataService.luau"))
 assert(kit.Void_Dragon:FindFirstChild("Void_Core", true))

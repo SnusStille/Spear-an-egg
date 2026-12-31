@@ -1754,7 +1754,7 @@ else
 		"Shop"
 	)
 	result4 = button(
-		instance3, 78, 386, "Animals", nil, "Animals", HudStyle.Ramps.Orange, Color3.fromRGB(255, 138, 40), "Paw"
+		instance3, 78, 386, "Animals", nil, "Inventory", HudStyle.Ramps.Orange, Color3.fromRGB(255, 138, 40), "Paw"
 	)
 	result5 = button(
 		instance3, 93, 293, "Settings", nil, nil, HudStyle.Ramps.White, Color3.fromRGB(150, 170, 210), "Settings", 62

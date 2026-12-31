@@ -508,6 +508,42 @@ function ProgressionService.Init()
 			if not DataService.Allow(player, "chestRemote", 6, 16) then return { ok = false, reason = "Slow down", why = "Try again shortly" } end
 			local data = DataService.Get(player)
 			local id = CommunityChestConfig.GroupId
+			if id == 0 and action == "Dispatch" then
+				-- SECURITY: a separate one-time field letter, never a group membership claim.
+				local meta = DataService.Meta[player]
+				if
+					not data
+					or not meta
+					or not meta.loadedOK
+					or meta.poisoned
+					or meta.closing
+					or not data.VoidResearch
+				then
+					return { ok = false }
+				end
+				local map = workspace:FindFirstChild("Map")
+				local lobby = map and map:FindFirstChild("Lobby")
+				local vault = lobby and lobby:FindFirstChild("CommunityVault")
+				local pad = vault and vault:FindFirstChild("ChestPad")
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+				if
+					not root
+					or not hum
+					or hum.Health <= 0
+					or not pad
+					or (root.Position - pad.Position).Magnitude > 14
+				then
+					return { ok = false }
+				end
+				if data.VoidResearch.ExpeditionGift then
+					return { ok = false, claimed = true }
+				end
+				data.VoidResearch.ExpeditionGift = true
+				data.SpinTickets = (data.SpinTickets or 0) + 1
+				DataService.SyncAttributes(player)
+				return { ok = true }
+			end
 			if id == 0 or not data or (action ~= "Claim" and action ~= "State") then return { ok = false } end
 			if data.CommunityChestClaimed then
 				return { ok = action == "State", claimed = true, known = false, reason = "claimed" }

@@ -1030,7 +1030,7 @@ local function hints()
 				table.insert(list, { KeyCode.DPadDown, "Robux upgrade" })
 			end
 		end
-		table.insert(list, { KeyCode.ButtonL1, "Animals", KeyCode.ButtonR1 })
+		table.insert(list, { KeyCode.ButtonL1, "Inventory", KeyCode.ButtonR1 })
 		table.insert(list, { KeyCode.DPadUp, "Menu" })
 		table.insert(list, { KeyCode.ButtonSelect, "Controls" })
 		show(list)

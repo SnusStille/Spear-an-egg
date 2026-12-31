@@ -352,6 +352,45 @@ syncVisit()
 local invitation = { title = "ENTER THE VOIDED FOREST?", text = "Realm II • Return any time.", yes = "ENTER" }
 local key = "Corruption"
 local gate = Config.Portals[key]
+-- A visitor gets one invitation per approach. STAY never sends a trip.
+local home = { title = "RETURN TO REALM I?", text = "Your crystals and Dragon Wins stay with you.", yes = "RETURN" }
+task.spawn(function()
+	local dialog, busy
+	local armed = true
+	while true do
+		task.wait(0.1)
+		local inside = LocalPlayer:GetAttribute("RealmPreview") and not LocalPlayer:GetAttribute("RealmReturning")
+		local model = inside and Workspace:FindFirstChild("ForestReturnGate")
+		local _, _, root = liveCharacter()
+		local delta = if model and root then root.Position - model:GetPivot().Position else nil
+		if not delta or delta.Magnitude > 12 then
+			if dialog then
+				dialog.close()
+				dialog = nil
+			end
+			armed = true
+		elseif armed and not busy and delta.Magnitude <= 9 then
+			armed = false
+			local frame = Util.portalFrame(model)
+			dialog = Confirm.open(Util, frame, Config.Looks[gate.Look], home, function(yes)
+				if not yes then
+					if LocalPlayer:GetAttribute("RealmPreview") then
+						Confirm.stepBack(frame, 14)
+					end
+					return
+				end
+				busy = true
+				local ok, response = pcall(function()
+					return Request:InvokeServer("return")
+				end)
+				busy = false
+				if not ok or not response or not response.ok then
+					Screens.notice(Util, "Step away and approach the portal again.", 3)
+				end
+			end)
+		end
+	end
+end)
 if gate.From == here then
 	task.spawn(function()
 		local dialog

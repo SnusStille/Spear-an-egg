@@ -1,11 +1,15 @@
 local fs, roblox, luau = require("@lune/fs"), require("@lune/roblox"), require("@lune/luau")
-local path = require("@lune/process").args[1] or "releases/TEST-19/Spear-an-Egg-Stilledev-TEST-19.rbxl"
+local path = require("@lune/process").args[1] or "releases/TEST-20/Spear-an-Egg-Stilledev-TEST-20.rbxl"
 local place = roblox.deserializePlace(fs.readFile(path))
 local rs = place:GetService("ReplicatedStorage")
 local expected = require("@lune/serde").decode("json", fs.readFile("releases/TEST-10-SHOP/Stilledev-IDs-10.json"))
-local santa = require("@lune/serde").decode("json", fs.readFile("releases/TEST-19/Santa-IDs.json"))
+local santa = require("@lune/serde").decode("json", fs.readFile("releases/TEST-20/Santa-IDs.json"))
 for key, id in santa do expected[key] = id end
 assert(rs:GetAttribute("StilleCheckout") == true)
+assert((rs:GetAttribute("StilleCommunityId") or 0) == 0)
+local pad = place:GetService("Workspace").Map.Lobby.CommunityVault.ChestPad
+assert(pad:IsA("BasePart"))
+print("PASS FREE pad, independent of community membership")
 assert(rs.Shared.ShopBindings.Source == fs.readFile("src/shared/ShopBindings.luau"))
 local owner = luau.load(
 	rs.Shared.OwnerConfig.Source,

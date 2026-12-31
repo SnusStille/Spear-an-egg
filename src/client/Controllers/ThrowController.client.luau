@@ -69,7 +69,7 @@ local function warnBackpackFull()
 	local _, len, backpackCap = backpackState()
 	NoticeBanner.Show(
 		("BACKPACK FULL  %d/%d"):format(len, backpackCap),
-		"Sell animals in the Animals menu to keep throwing",
+		"Sell pets in Inventory to keep throwing",
 		"warn",
 		3.5
 	)

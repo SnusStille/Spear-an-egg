@@ -2032,7 +2032,7 @@ local function showPlotFull(p: number, capacity: number)
 	if plotFullNotice.Enabled then return end
 	count += 1
 	local thisCount = count
-	notice.Text = ("Plot full (%d/%d) - pick an animal up in the Animals menu"):format(p, capacity)
+	notice.Text = ("Plot full (%d/%d) - pick a pet up in Inventory"):format(p, capacity)
 	notice.TextColor3 = Color3.fromRGB(255, 140, 140)
 	notice.TextTransparency = 0
 	if noticeUiStroke then noticeUiStroke.Transparency = 0 end

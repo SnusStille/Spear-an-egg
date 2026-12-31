@@ -776,58 +776,50 @@ end
 
 -- Separate collection IDs keep forest rewards outside the biome index.
 PetConfig.ForestPets = {}
-PetConfig.VoidOdds = {65, 30, 5}
-PetConfig.DragonGoal = 30
+PetConfig.VoidCollection = {}
+PetConfig.BossPets = {}
+PetConfig.VoidOdds = { 45, 28, 16, 8, 3 }
+PetConfig.DragonGoal = 5
 PetConfig.PickaxePrice = 3e36
-for i, spec in {
-	{ "Duskmaw", "Dusk Watcher", 1, Color3.fromRGB(142, 96, 250) },
-	{ "PrismNautilus", "Prism Seraph", 2, Color3.fromRGB(72, 235, 246) },
-	{ "CrownedRift", "The Crowned Rift", 7, Color3.fromRGB(255, 164, 64) },
-} do
-	local base = dict["ShatteredReality_" .. ({1, 2, 4})[i]]
-	local pet = table.clone(base)
-	pet.Id, pet.Name, pet.DisplayName = spec[1], spec[2], spec[2]
-	pet.SourceId, pet.Model, pet.Tint, pet.Limited = "Rift_" .. spec[3], pet.Id, spec[4], true
-	pet.WorldId = "VoidedForest"
-	-- A 20-crystal egg yields 2, 5 or 16 times the starting income of biome 16.
-	pet.Income = dict.ShatteredReality_1.Income * ({ 2, 5, 16 })[i]
-	pet.MoneyPerSecond = pet.Income
-	dict[pet.Id], PetConfig.ForestPets[i] = pet, pet
+
+-- Stable IDs preserve ownership and old index entries when a pet moves to the egg.
+local function forestPet(id, name, model, rarity, income, tint, goal)
+	local pet = table.clone(dict.ShatteredReality_6)
+	pet.Id, pet.Name, pet.DisplayName, pet.Model = id, name, name, id
+	pet.WorldId, pet.SourceId, pet.Limited = "VoidedForest", model, true
+	pet.Tier, pet.Rarity, pet.Tint, pet.Goal = rarity, rarity, tint, goal
+	pet.Income, pet.MoneyPerSecond = income, income
+	local pool = if goal then PetConfig.BossPets else PetConfig.ForestPets
+	table.insert(pool, pet)
+	pet.Slot = #pool
+	dict[id] = pet
+	table.insert(PetConfig.VoidCollection, pet)
+	return pet
 end
 
--- Collection only. The boss companion cannot roll in an egg or count
--- toward claiming a regular biome. Use the existing last-world income tier.
-PetConfig.VoidDragon = table.clone(dict.ShatteredReality_6)
-do
- local pet = PetConfig.VoidDragon
- pet.Id, pet.Model = "VoidDragon", "VoidDragon"
- pet.Name, pet.DisplayName, pet.Limited = "Void Dragon", "Void Dragon", true
- pet.WorldId = "VoidedForest"
- dict[pet.Id] = pet
- PetConfig.VoidCollection = table.clone(PetConfig.ForestPets)
- PetConfig.BossPets = {}
- -- Derive rewards from the existing end-game economy, not player inventory.
- for i, spec in {
-  {"EmberFang", "Ember Reaper", "Rift_3", 3, 0.20, Color3.fromRGB(255, 115, 49)},
-  {"GlacierWing", "Frost Eclipse", "Rift_4", 7, 0.35, Color3.fromRGB(86, 215, 255)},
-  {"EclipseFox", "Twilight Warden", "Rift_5", 12, 0.52, Color3.fromRGB(184, 112, 255)},
-  {"JadeRex", "Jade Oracle", "Rift_6", 20, 0.75, Color3.fromRGB(92, 248, 179)},
- } do
-		local gift = table.clone(pet)
-		gift.Rarity = if i < 3 then "Secret" else "Divine"
-		gift.Tier = gift.Rarity
-  gift.Id, gift.Model, gift.SourceId = spec[1],spec[1],spec[3]
-  gift.Name,gift.DisplayName,gift.Goal,gift.Tint = spec[2],spec[2],spec[4],spec[6]
-  gift.Limited,gift.WorldId = true,"VoidedForest"
-  gift.Income = math.floor(pet.Income * spec[5])
-  gift.MoneyPerSecond = gift.Income
-  dict[gift.Id], PetConfig.BossPets[i] = gift,gift
-  table.insert(PetConfig.VoidCollection,gift)
- end
- pet.Goal,pet.Tint = PetConfig.DragonGoal, Color3.fromRGB(252,98,222)
- table.insert(PetConfig.BossPets,pet)
- table.insert(PetConfig.VoidCollection,pet)
+local base = dict.ShatteredReality_1.Income
+forestPet("Duskmaw", "Dusk Watcher", "Rift_1", "Mythic", 2 * base, Color3.fromRGB(180, 126, 255))
+forestPet("PrismNautilus", "Prism Seraph", "Rift_2", "Mythic", 5 * base, Color3.fromRGB(72, 235, 246))
+forestPet("CrownedRift", "The Crowned Rift", "Rift_7", "Secret", 16 * base, Color3.fromRGB(255, 176, 75))
+forestPet("GlacierWing", "Frost Eclipse", "Rift_4", "Secret", 70 * base, Color3.fromRGB(112, 175, 255))
+forestPet("JadeRex", "Jade Oracle", "Rift_6", "Divine", 150 * base, Color3.fromRGB(92, 248, 179))
+
+local cap = dict.ShatteredReality_6.Income
+local ember = forestPet("EmberFang", "Ember Reaper", "Rift_3", "Divine", cap * 1.05, Color3.fromRGB(255, 115, 49), 1)
+local warden =
+	forestPet("EclipseFox", "Twilight Warden", "Rift_5", "Divine", cap * 1.125, Color3.fromRGB(213, 148, 255), 3)
+PetConfig.VoidDragon = forestPet("VoidDragon", "Void Dragon", nil, "Cosmic", cap * 1.2, Color3.fromRGB(252, 98, 222), 5)
+local function heartPrize(goal)
+	return {
+		Id = "Heart" .. goal,
+		Goal = goal,
+		Hearts = 1,
+		DisplayName = "Starheart",
+		Rarity = "Mutation",
+		Tint = Color3.fromRGB(255, 105, 159),
+	}
 end
+PetConfig.DragonRewards = {ember, heartPrize(2), warden, heartPrize(4), PetConfig.VoidDragon}
 
 function PetConfig.Get(key: string)
 	return dict[key]

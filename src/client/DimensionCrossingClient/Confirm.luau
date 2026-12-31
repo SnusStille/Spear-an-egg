@@ -19,7 +19,7 @@ function Confirm.open(p, p2, data, data2, callback)
 	local Shared = shared("UIKit")
 	local Shared2 = shared("UIFeedback")
 	if not Shared then
-		task.defer(callback, true)
+		task.defer(callback, false)
 		return nil
 	end
 	local maid = p.Maid.new()

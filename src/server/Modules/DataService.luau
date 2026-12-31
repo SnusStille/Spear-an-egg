@@ -27,7 +27,7 @@ local VipConfig = require(Shared:WaitForChild("VipConfig"))
 -- =====================================================================
 -- Schema: profile tables carry `_schema`. Bump SCHEMA_VERSION when the
 -- shape changes and teach migrateProfile() below to upgrade old saves.
-local SCHEMA_VERSION = 7
+local SCHEMA_VERSION = 8
 local Offline = require(Shared:WaitForChild("OfflineIncomeConfig"))
 local LOAD_MAX_ATTEMPTS = 4
 local SAVE_MAX_ATTEMPTS = 3
@@ -145,7 +145,7 @@ local function createDefaultData()
 		-- idempotency — Roblox may deliver the same receipt twice).
 		ProcessedPurchases = {},
 		SantaEggs = {}, -- sealed results, only the count is replicated
-		VoidResearch = { Notes = {}, Crystals = {}, DragonMilestones = {}, Starhearts = 0, Wins = 0, Eggs = 0, Hunts = 0, Pearls = 0, LastDragon = 0, Pickaxe = false, Rewarded = false },
+		VoidResearch = { Notes = {}, Crystals = {}, DragonMilestones = {}, Starhearts = 0, Wins = 0, Eggs = 0, Hunts = 0, LastDragon = 0, Pickaxe = false, Rewarded = false },
 		-- Paid training-bubble credits (stocked ONLY by ProcessReceipt for
 		-- the TrainBubble product; consumed by TrainingService buyPaid).
 		TrainBubbleCredit = 0,
@@ -381,6 +381,7 @@ function DataService.SyncAttributes(player)
 	player:SetAttribute("UpdateLogSeen", data.UpdateLogSeen)
 	player:SetAttribute("UpdateLogCodes", data.UpdateLogCodes)
 	player:SetAttribute("CommunityChestClaimed", data.CommunityChestClaimed == true)
+	player:SetAttribute("ExpeditionGift", data.VoidResearch and data.VoidResearch.ExpeditionGift == true)
 	player:SetAttribute("QuestsOn", true)
 	player:SetAttribute("HunterGuildOn", true)
 	player:SetAttribute("SpinPaidAllowed", true)
@@ -697,6 +698,19 @@ local function migrateProfile(data, fromVersion)
 	if type(data.OfflineBank) ~= "number" or not (data.OfflineBank >= 0 and data.OfflineBank <= 1e300) then
 		data.OfflineBank = 0
 	end
+	-- v7 -> v8. Retire pearls without discarding partial credit. Only increase
+	-- existing companions, keeping their rolled modifiers and Starheart.
+	if fromVersion < 8 then
+		research.Starhearts += math.ceil(research.Pearls / 12)
+		for _, pet in pairs(data.Pets or {}) do
+			local spec = type(pet) == "table" and PetConfig.Get(pet.PetId)
+			if spec and spec.WorldId == "VoidedForest" and spec.Goal then
+				local updated = MutationConfig.Apply(spec.Income, pet.Size or "Normal", pet.Visual or "Normal")
+				pet.Income = math.max(tonumber(pet.Income) or 0, updated * (if pet.Starheart then 1.5 else 1))
+			end
+		end
+	end
+	research.Pearls = nil
 	-- v3 -> v4. A missing queue starts empty via the default merge.
 	-- Never replace an existing queue, including on an older profile.
 	if fromVersion >= SCHEMA_VERSION then

@@ -100,7 +100,7 @@ local function user()
 	profiles[p] = {
 		Pets = {},
 		PlacedPets = {},
-		VoidResearch = { Crystals = {}, Notes = {}, Eggs = 0, Wins = 0, Hunts = 0, LastDragon = 0, Pearls = 0 },
+		VoidResearch = { Crystals = {}, Notes = {}, Eggs = 0, Wins = 0, Hunts = 0, LastDragon = 0, Starhearts = 0 },
 	}
 	Data.Meta[p] = { loadedOK = true }
 	table.insert(people, p)
@@ -129,7 +129,7 @@ local players = {
 local rises = 0
 local remote = {
 	FireAllClients = function(_, kind, ends)
-		assert(kind == "DragonRise" and ends % 1800 == 600)
+		assert(kind == "DragonRise" and ends % 1800 == 300)
 		rises += 1
 	end,
 	OnServerEvent = signal(),
@@ -282,12 +282,12 @@ local function visitShop(p)
 	p.Character.root.Position = origin
 	prompts[19].Triggered.fire(p)
 end
-check("dragon at the original star", remote.Arena == rock and remote.HP == 13000 and remote.Ends == 4200)
+check("dragon at the original star", remote.Arena == rock and remote.HP == 16500 and remote.Ends == 3900)
 check(
 	"hour and half-hour only",
-	service.NewFight(1800, 1).ends == 2400 and service.NewFight(2400, 1) == nil and service.NewFight(3599.99, 1) == nil
+	service.NewFight(1800, 1).ends == 2100 and service.NewFight(2100, 1) == nil and service.NewFight(3599.99, 1) == nil
 )
-check("multiplayer scaling", service.NewFight(3600, 2).hp == 19500)
+check("multiplayer scaling", service.NewFight(3600, 2).hp == 24750)
 touch(a, "Crystal1", true)
 check("need pickaxe", next(ra.Crystals) == nil)
 send(a, "Pickaxe")
@@ -380,8 +380,10 @@ check("show hatch details", a.reward.price == 0 and a.reward.stored == false and
 check("cooldown survives trading", a.Progress.readyAt["1"] > clock and a.Progress.crystals == 0)
 check(
 	"one hatch for twenty",
-	total == 1 and ra.Hunts == 1 and not next(ra.Crystals) and a.Hatched == "The Crowned Rift"
+	total == 1 and ra.Hunts == 1 and not next(ra.Crystals) and a.Hatched == "Jade Oracle"
 )
+visitShop(a)
+check("first crystal hatch unlocks compass", a.pages[1].day == "STAR COMPASS" and a.pages[1].text:find("page"))
 for i = 1, 6 do
 	touch(a, "Note" .. i, true)
 	touch(a, "Note" .. i, true)
@@ -389,7 +391,7 @@ end
 check("archive bonus once", ra.Eggs == 3 and ra.Rewarded)
 a.Character.held,b.Character.held=nil,nil
 send(a, "Strike")
-check("distance gates spear", remote.HP == 13000)
+check("distance gates spear", remote.HP == 16500)
 local function near(p)
 	p.Character.root.Position = rock + v.new(1, 3, 1)
 end
@@ -399,40 +401,37 @@ near(c)
 ticket = 5
 send(a, "Strike")
 send(a, "Strike")
-check("attack cooldown", remote.HP == 12800)
-for i = 1, 34 do
+check("attack cooldown", remote.HP == 16300)
+for i = 1, 44 do
 	clock += 1
 	send(a, "Strike")
 	send(b, "Strike")
 end
 check(
 	"damage capped and shared",
-	a.Result.damage + b.Result.damage == 13000 and a.Result.earned and b.Result.earned and not c.Result
+	a.Result.damage + b.Result.damage == 16500 and a.Result.earned and b.Result.earned and not c.Result
 )
-check("two contributors paid, idle unpaid", remote.HP == 0 and ra.Pearls == 5 and rb.Pearls == 5 and rc.Pearls == 0)
-check("rejoin same window never pays twice", not service.Pay(ra, { start = 3600 }, 5) and ra.Pearls == 5)
+check("two contributors paid, idle unpaid", remote.HP == 0 and ra.Wins == 1 and rb.Wins == 1 and rc.Wins == 0)
+check("rejoin same window never pays twice", not service.Pay(ra, { start = 3600 }, 5) and ra.Wins == 1)
 send(a, "Summon")
 send(a, "Strike")
 check("no manual summon", remote.HP == 0 and ra.Wins == 1)
 visitShop(a)
+check("shared timer clears on victory",remote.Defeated and remote.DragonUntil==0 and remote.NextSpawn==5400)
 check("read recovered notes at Stille", #a.pages == 6 and a.pages[1].day == "1" and a.pages[6].day == "???")
 local oldOffer = a.Shop
 visitShop(a)
 remote.OnServerEvent.fire(a, "Hatch", oldOffer)
-check("expired shop packet ignored", ra.Eggs == 3)
+check("expired shop packet ignored", ra.Eggs == 4)
 send(a, "Void")
-check("cost checked on server", ra.Eggs == 3 and ra.Pearls == 5)
+check("cost checked on server", ra.Eggs == 4 and ra.Wins == 1)
 send(a, "Golden")
 send(a, "Golden")
-check("retired infusions cannot be purchased", ra.Pearls == 5 and ra.Eggs == 3)
+check("retired infusions cannot be purchased", ra.Wins == 1 and ra.Eggs == 4)
 send(a, "Hatch")
 send(a, "Hatch")
-check("no second debit from open offer", ra.Eggs == 2)
-for i = 1, 10 do
-	ticket = i
-	local rec = { Pearls = 3, Wins = 0, LastDragon = 0 }
-	check("pearl payout " .. i, service.Pay(rec, { start = 3600 }, 1) == i and rec.Pearls == 3 + i)
-end
+check("no second debit from open offer", ra.Eggs == 3)
+check("archive plus first kill gives one extra egg", ra.DragonMilestones.Afterglow and ra.Wins == 1)
 local owned = { PetId = "PrismNautilus", Visual = "Normal", Size = "Huge", Income = 5 }
 profiles[a].Pets.owned = owned
 profiles[a].Pets.other = { PetId = "Meadow_1", Visual = "Normal" }
@@ -446,25 +445,25 @@ visitShop(a)
 local function infuse(id)
 	remote.OnServerEvent.fire(a, "Void", a.Shop, id)
 end
-ra.Pearls = 15
+ra.Starhearts = 0
 infuse("bad")
 infuse("other")
 profiles[a].PlacedPets.owned = {}
 infuse("owned")
-check("deny unknown, ordinary and placed pet", ra.Pearls == 15 and owned.Visual == "Normal")
+check("deny unknown, ordinary and placed pet", ra.Starhearts == 0 and owned.Visual == "Normal")
 profiles[a].PlacedPets.owned = nil
 infuse("owned")
 infuse("owned")
-check("legacy item upgrade rejected", ra.Eggs == 2 and ra.Pearls == 15 and owned.Visual == "Normal")
+check("legacy item upgrade rejected", ra.Eggs == 3 and ra.Starhearts == 0 and owned.Visual == "Normal")
 owned.Visual = "Void"
 visitShop(a)
-ra.Pearls = 30
+ra.Starhearts = 1
 infuse("owned")
-check("protect previous finish", ra.Pearls == 30)
+check("protect previous finish", ra.Starhearts == 1)
 local earnedBefore = owned.Income
 send(a, "BuyHeart")
 send(a, "BuyHeart")
-check("single heart debit per E ticket", ra.Starhearts == 1 and ra.Pearls == 18)
+check("retired purchase ignored", ra.Starhearts == 1)
 visitShop(a)
 profiles[a].PlacedPets.owned = true
 remote.OnServerEvent.fire(a, "UseHeart", a.Shop, "owned")
@@ -484,7 +483,7 @@ check("one heart per pet", ra.Starhearts == 1 and owned.Income == earnedBefore *
 visitShop(a)
 send(a, "Close")
 send(a, "Hatch")
-check("closed shop denies exchange", ra.Eggs == 2)
+check("closed shop denies exchange", ra.Eggs == 3)
 local round = service.NewFight(3600, 1)
 check("critical window", service.Strike(round, b, 3606) == 400)
 check("jump evades pulse", not service.Pulse(round, b, 3607, 6))
@@ -496,41 +495,50 @@ assert(coroutine.resume(job))
 check("no early spawn", remote.HP == 0)
 clock = 5400
 assert(coroutine.resume(job))
-check("automatic next spawn", remote.HP == 19500 and remote.Ends == 6000)
+check("automatic next spawn", remote.HP == 24750 and remote.Ends == 5700)
 send(b, "Strike")
 clock = 5407
 c.Character.root.Position = rock + v.new(1, 7, 1)
 assert(coroutine.resume(job))
 check(
 	"pulse damages grounded player but not jumper",
-	b.hum.Health == 76 and c.hum.Health == 100 and remote.Attack == "Meteor"
+	b.hum.Health == 73 and c.hum.Health == 100 and remote.Attack == "Meteor"
 )
+send(c,"Strike")
 clock = 5411
 assert(coroutine.resume(job))
 check("meteor warns both players", b.Mark and c.Mark)
 c.Character.root.Position += v.new(15, 0, 0)
 clock = 5413
 assert(coroutine.resume(job))
-check("meteor hits stationary player only", b.hum.Health == 45 and c.hum.Health == 100)
-clock = 6000
+check("meteor hits stationary player only", b.hum.Health == 38 and c.hum.Health == 100)
+local beforeCounter = remote.HP
+send(c, "Strike")
+check("dodge counters the next spear", remote.HP == beforeCounter - 400)
+clock += 1
+send(c, "Strike")
+check("counter can only be used once", remote.HP == beforeCounter - 600)
+clock = 5700
 assert(coroutine.resume(job))
 check("timeout recap", b.Result.won == false and b.Result.damage == 200 and not b.Result.earned)
-check("timeout no pearls", remote.HP == 0 and rb.Pearls == 5)
+check("timeout no win", remote.HP == 0 and rb.Wins == 1 and not remote.Defeated)
 local dist = {}
 for i = 1, 100 do
 	ticket = i
-	local _, id = service.Hatch(a, { Eggs = 1, Pearls = 0 }, random, "Hatch")
+	local _, id = service.Hatch(a, { Eggs = 1, Starhearts = 0 }, random, "Hatch")
 	dist[id] = (dist[id] or 0) + 1
 end
-check("species 65/30/5", dist.Duskmaw == 65 and dist.PrismNautilus == 30 and dist.CrownedRift == 5)
+check("species 45/28/16/8/3", dist.Duskmaw == 45 and dist.PrismNautilus == 28 and dist.CrownedRift == 16 and dist.GlacierWing==8 and dist.JadeRex==3)
 check("one alert per spawn", rises == 2)
 local grants = 0
-local stored = Data.AddPet
+local saved = Data.AddPet
 Data.AddPet = function()
 	return nil
 end
-ra.Wins = 30
-check("dragon failure retryable", not service.DragonReward(a, ra) and not ra.DragonAwarded)
+ra.Wins, ra.DragonMilestones, ra.DragonAwarded, ra.Starhearts = 5, { Afterglow = true }, false, 0
+check("dragon failure retryable", service.DragonReward(a, ra) and not ra.DragonAwarded and ra.Starhearts == 2)
+check("hearts retry safe", not service.DragonReward(a, ra) and ra.Starhearts == 2)
+ra.Wins, ra.DragonMilestones, ra.Starhearts = 0, { Afterglow = true }, 0
 local seen = {}
 Data.AddPet = function(player, id, size, visual, opts)
 	assert(player == a and C.Get(id) and opts.Locked and opts.Fresh and not seen[id])
@@ -538,24 +546,36 @@ Data.AddPet = function(player, id, size, visual, opts)
 	grants += 1
 	return { PetId = id }
 end
-local income = 0
-for i, spec in C.BossPets do
-	ra.Wins = spec.Goal - 1
-	check("locked until win " .. spec.Goal, not service.DragonReward(a, ra) and grants == i - 1)
-	service.Pay(ra, { start = 7200 + 1800 * i }, 1)
+for i, spec in C.DragonRewards do
+	assert(spec.Goal == i and not ra.DragonMilestones[spec.Id])
+	assert(service.Pay(ra, { start = 7200 + 1800 * i }, 1))
 	send(a, "Sync")
 	send(a, "Sync")
-	local value = C.GetMoneyPerSecond(spec)
-	check("stronger permanent prize " .. spec.Id, grants == i and seen[spec.Id] and value > income)
-	income = value
+	check(
+		"one prize on win " .. i,
+		ra.DragonMilestones[spec.Id] and grants == math.ceil(i / 2) and ra.Starhearts == math.floor(i / 2)
+	)
 end
-check("win 30 awards locked dragon once", a.Progress.dragon and a.Progress.wins == 30 and grants == 5)
-ra.DragonAwarded = nil
-ra.DragonMilestones.VoidDragon = nil
+check("dragon on fifth win", a.Progress.dragon and a.Progress.wins == 5 and seen.VoidDragon)
+ra.DragonAwarded, ra.DragonMilestones.VoidDragon = nil, nil
 profiles[a].DiscoveredPets = { VoidDragon = true }
 send(a, "Sync")
-check("prior discovery prevents extra grant", ra.DragonAwarded and grants == 5)
-check("eight limited, three hatchable", #C.VoidCollection == 8 and #C.ForestPets == 3 and C.Get("VoidDragon").Limited)
+check("prior discovery prevents extra grant", ra.DragonAwarded and grants == 3)
+for i = 6, 8 do
+	assert(service.Pay(ra, { start = 7200 + 1800 * i }, 1))
+end
+check("one extra mutation at eight", ra.Starhearts == 3 and not service.Pay(ra, { start = 21600 }, 1))
+check("eight limited, five hatchable", #C.VoidCollection == 8 and #C.ForestPets == 5 and C.Get("VoidDragon").Limited)
+local totalPets = 0
+for _, zone in load("ZoneConfig").Zones do
+	local prev = 0
+	for _, spec in C.GetWorldPets(zone.Id) do
+		assert(C.GetMoneyPerSecond(spec) > prev and not spec.Limited)
+		prev = C.GetMoneyPerSecond(spec)
+		totalPets += 1
+	end
+end
+check("96 pets in rising order within their biomes", totalPets == 96)
 local seenRigs = {}
 for _, spec in C.VoidCollection do
 	assert(not seenRigs[spec.SourceId or spec.Id])
@@ -568,7 +588,7 @@ for i, pet in C.ForestPets do
 	check("ascending egg income " .. i, amount > income and amount < C.BossPets[1].Income)
 	income = amount
 end
-local amounts = { "$2Dc", "$5Dc", "$16Dc", "$40Dc", "$70Dc", "$104Dc", "$150Dc", "$200Dc" }
+local amounts = { "$2Dc", "$5Dc", "$16Dc", "$70Dc","$150Dc","$210Dc","$225Dc","$240Dc" }
 local formatMoney = load("NumberFormat").Money
 check("pickaxe price", formatMoney(C.PickaxePrice) == "$3UDc")
 for i, spec in C.VoidCollection do

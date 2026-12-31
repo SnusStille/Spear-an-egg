@@ -64,7 +64,7 @@ In Studio only, `ServerMain` also clones animation clips from
 
 Remotes live under `ReplicatedStorage/Remotes` and the
 `DimensionCrossing` remote folder. The server creates the `VoidRealm`
-RemoteEvent on startup. Clients request Sync, Strike, Pickaxe, EquipPickaxe, Close, Hatch, BuyHeart or UseHeart. The server schedules the dragon and checks range,
+RemoteEvent on startup. Clients request Sync, Strike, Pickaxe, EquipPickaxe, Close, Hatch or UseHeart. The server schedules the dragon and checks range,
 profile health, equipped weapons, cooldowns and balances.
 ProximityPrompts on the original landmarks handle collection. Stille sends
 a short-lived offer ID and the pages the player has found. Pickaxe, Close
@@ -76,11 +76,12 @@ crystal set are now pouch slots. Per-player vein timers run in memory.
 Mining checks the equipped tool. Each vein recharges in 60 seconds per player.
 The inventory and hotbar share the reserved tool key `@pickaxe`.
 The server owns attacks, dodges, damage and payouts.
-DragonRise notifies both realms, while the encounter HUD is independent
-of the menu window. The saved win count grants companions at 3, 7, 12,
-20 and 30 wins. Milestones and discovery history guard against repeats.
-A Starheart costs 12 pearls and is consumed separately to improve one
-unequipped pet's income. The server validates the offer and pet owner. PetIndexController
+DragonRise announces each five-minute encounter in both realms. DragonUntil
+also serves late arrivals. Lifetime wins award companions at 1, 3 and 5,
+Starhearts at 2 and 4 and another heart every third win after 5.
+The server verifies the round, milestones, offer and ownership. One
+Starheart increases an eligible pet's income by 50% once.
+PetIndexController
 uses VoidCollection separately from world rewards and normal progression.
 Handlers by service:
 

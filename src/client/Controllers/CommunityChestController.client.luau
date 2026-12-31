@@ -17,6 +17,74 @@ local CommunityChestConfig = require(Shared:WaitForChild("CommunityChestConfig")
 local success, result = pcall(function() return require(Shared:WaitForChild("ShopFxAssets")) end)
 local CommunityChest = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CommunityChest")
 
+-- No community configured. Replace passive heartbeat popups with one
+-- explicit interaction. A spin ticket is unrelated to group membership.
+if CommunityChestConfig.GroupId == 0 then
+	local busy = false
+	local prompt
+	local function sync()
+		if prompt then
+			prompt.Enabled = not busy and not LocalPlayer:GetAttribute("ExpeditionGift")
+		end
+	end
+	local function claim()
+		if busy or LocalPlayer:GetAttribute("ExpeditionGift") then
+			return
+		end
+		busy = true
+		sync()
+		local ok, reply = pcall(function()
+			return CommunityChest:InvokeServer("Dispatch")
+		end)
+		if ok and reply and reply.ok then
+			UIFeedback.Play("Purchase")
+			NoticeBanner.Show(
+				"STILLE'S LETTER   •   +1 SPIN",
+				"I hid six pages beyond the purple gate. Find them before the dragon does.",
+				"ok",
+				7
+			)
+		elseif not (ok and reply and reply.claimed) then
+			NoticeBanner.Show("FREE CHEST", "Stand beside the chest and try again.", "info", 3)
+		end
+		task.wait(1)
+		busy = false
+		sync()
+	end
+	LocalPlayer:GetAttributeChangedSignal("ExpeditionGift"):Connect(sync)
+	local api = Instance.new("BindableFunction")
+	api.Name = "CommunityChestApi"
+	api.OnInvoke = function(action)
+		if action == "Open" or action == "Toggle" then
+			task.spawn(claim)
+		end
+		return false
+	end
+	api.Parent = script
+	while true do
+		local pad =
+			Workspace:WaitForChild("Map"):WaitForChild("Lobby"):WaitForChild("CommunityVault"):WaitForChild("ChestPad")
+		if pad:IsDescendantOf(Workspace) then
+			prompt = Instance.new("ProximityPrompt")
+			prompt.Name = "StilleDispatch"
+			prompt.RequiresLineOfSight = false
+			prompt.MaxActivationDistance = 10
+			prompt.ObjectText = "Stille's letter"
+			prompt.ActionText = "Claim free spin"
+			prompt.KeyboardKeyCode = Enum.KeyCode.E
+			prompt.HoldDuration = 0.22
+			prompt.Triggered:Connect(claim)
+			sync()
+			prompt.Parent = pad
+			while pad:IsDescendantOf(Workspace) do
+				pad.AncestryChanged:Wait()
+			end
+			prompt:Destroy()
+			prompt = nil
+		end
+		task.wait(0.5)
+	end
+end
 local new, ink, grad, studs = UIKit.new, UIKit.ink, UIKit.grad, UIKit.studs
 local C = UIKit.C
 local white = Color3.new(1, 1, 1)
@@ -448,10 +516,6 @@ local function promptFavorite()
 end
 
 fn = function()
-	if CommunityChestConfig.GroupId == 0 then
-		NoticeBanner.Show("COMMUNITY", "Coming soon!", "info")
-		return
-	end
 	if flag2 or communityChestClaimed then
 		if communityChestClaimed then
 			NoticeBanner.Show("ALREADY CLAIMED", "You already got the Community Reward. Thank you!", "info")
@@ -589,12 +653,6 @@ end
 
 local count = 0
 local function openMenu()
-	-- A social link is not a Roblox membership provider. Never advertise
-	-- an unconfigured requirement as a claimable reward.
-	if CommunityChestConfig.GroupId == 0 then
-		NoticeBanner.Show("STILLEDEV", "Community rewards are currently closed.", "info")
-		return
-	end
 	if debounce or LocalPlayer:GetAttribute("IsThrowing") == true then return end
 	debounce = true
 	MenuMotion.Opened("CommunityChest")
@@ -666,10 +724,10 @@ RunService.Heartbeat:Connect(function(dt)
 	local magnitude = vector2.Magnitude
 	if flow and magnitude < 120 then flow.Rotation = sum * 40 % 360 end
 	local flag4 = offset.Y > -2 and offset.Y < 8 and magnitude <= (if flag3 then v4 else v3)
-	if flag4 then
+	if flag4 and not flag3 then
 		flag3 = true
 		if not flag and not debounce then openMenu() end
-	elseif flag3 then
+	elseif not flag4 and flag3 then
 		flag3 = false
 		flag = false
 		fn2()

@@ -75,7 +75,7 @@ local mods={
  PlotRoam={Area=nop},PlotConfig={Tier=function() return {Slots=2} end,ReleasedMax=function() return 6 end},
  ZoneConfig={Zones={{Id="Meadow"},{Id="Forest"},{Id="Future"}}},
  PetConfig={WorldHasRealPets=function(id) return id~="Future" end,
-  Get=function(id) return {Id=id} end,GetMoneyPerSecond=function(cfg) return if cfg.Id=="Meadow_2" then 30 else 0 end,
+  Get=function(id) return if id=="EmberFang" then {Id=id,WorldId="VoidedForest",Goal=1,Income=210} else {Id=id} end,GetMoneyPerSecond=function(cfg) return if cfg.Id=="Meadow_2" then 30 else 0 end,
   RiftIncome=function(_,base,bonus) return base*(1+bonus/100) end},
  MutationConfig={IsSize=nop,IsVisual=nop,Apply=function(income) return income end,ShouldAutoLock=nop},
  EconomyConfig={PlotIncomeMultiplier=function() return 1 end,Machine={MaxLevel=18},XPToNext=function() return 10 end,
@@ -255,14 +255,20 @@ d.Money=201 game.close() boot("D") d=D.Load(plr)
 check("restart after BindToClose",not plr.kicked and d.Money==201)
 reset() P.rows["101"]={_schema=4,Money=51,SantaEggs={"Frostpeak_1"},ProcessedPurchases={paid13=true}}
 d=D.Load(plr)
-check("TEST 13 profile upgrades without rerolling or losing receipts",d._schema==7 and d.Money==51
- and d.ProcessedPurchases.paid13 and #d.SantaEggs==1 and d.SantaEggs[1]=="Frostpeak_1" and not d.VoidResearch.Pickaxe and d.VoidResearch.Pearls==0)
+check("TEST 13 profile upgrades without rerolling or losing receipts",d._schema==8 and d.Money==51
+ and d.ProcessedPurchases.paid13 and #d.SantaEggs==1 and d.SantaEggs[1]=="Frostpeak_1" and not d.VoidResearch.Pickaxe and d.VoidResearch.Pearls==nil)
 reset() P.rows["101"]={_schema=5,VoidResearch={Crystals={["1"]=true,["2"]=true,["3"]=true},Ready=true,Eggs=3,Wins=1,Notes={["1"]=true}}}
 d=D.Load(plr)
-check("TEST 14 keeps earned eggs without paying twice",d._schema==7 and d.VoidResearch.Eggs==3 and d.VoidResearch.Notes["1"] and next(d.VoidResearch.Crystals)==nil and d.VoidResearch.Wins==1)
+check("TEST 14 keeps earned eggs without paying twice",d._schema==8 and d.VoidResearch.Eggs==3 and d.VoidResearch.Notes["1"] and next(d.VoidResearch.Crystals)==nil and d.VoidResearch.Wins==1)
 reset() P.rows["101"]={_schema=5,VoidResearch={Crystals={["2"]=true},Ready=false}}
 d=D.Load(plr)
-check("TEST 14 partial hunt survives",d.VoidResearch.Crystals["2"] and d.VoidResearch.Pearls==0)
+check("TEST 14 partial hunt survives",d.VoidResearch.Crystals["2"] and d.VoidResearch.Pearls==nil)
+reset() P.rows["101"]={_schema=7,Pets={dragon={PetId="EmberFang",Income=40,Size="Normal",Visual="Normal",Starheart=true},high={PetId="EmberFang",Income=999}},VoidResearch={Wins=4,Starhearts=1,Pearls=13,DragonMilestones={EmberFang=true}}}
+d=D.Load(plr)
+check("TEST 19 Pearl conversion preserves wins and rounds up",d.VoidResearch.Wins==4 and d.VoidResearch.Pearls==nil and d.VoidResearch.Starhearts==3 and d.VoidResearch.DragonMilestones.EmberFang)
+check("retired companion baseline updated, preserves higher income",d.Pets.dragon.Income==315 and d.Pets.high.Income==999)
+game.close() boot("Pearls") d=D.Load(plr)
+check("no repeat conversion",d.VoidResearch.Starhearts==3 and d.Pets.dragon.Income==315)
 reset() P.rows["101"]={_schema=500,Money=30} D.Load(plr) D.Save(plr)
 check("future data version protected",plr.kicked and P.writes==0)
 reset() P.rows["101"]={ProcessedPurchases=false} D.Load(plr) D.Save(plr)
@@ -495,6 +501,21 @@ local realm=remote.RealmLaunchAdmin.OnServerInvoke
 check("pause resume",realm(admin,"pause",{on=true}).s.paused and realm(admin,"pause",{on=false}).open)
 check("realm server",realm(admin,"check").ping==realm(admin,"servers").list.new[1].ping and not realm(plr,"trip").ok)
 local chest=remote.CommunityChest.OnServerInvoke
+do
+ local prev=workspace.FindFirstChild
+ local ticket=d.SpinTickets or 0
+ mods.CommunityChestConfig.GroupId=0
+ local distance=35
+ workspace.FindFirstChild=function(self,name) if name=="ChestPad" then return {Position=0} end return self end
+ plr.Character={FindFirstChild=function()return {Position=setmetatable({},{__sub=function() return {Magnitude=distance} end})} end,FindFirstChildOfClass=function() return {Health=100} end}
+ check("FREE rejects distant player",not chest(plr,"Dispatch").ok and not d.VoidResearch.ExpeditionGift)
+ distance=3
+ check("FREE gives exactly one spin",chest(plr,"Dispatch").ok and not chest(plr,"Dispatch").ok and d.SpinTickets==ticket+1 and d.VoidResearch.ExpeditionGift)
+ plr.Character=nil
+ workspace.FindFirstChild=prev
+ mods.CommunityChestConfig.GroupId=5
+ now+=2
+end
 check("non-member",chest(plr,"Claim").reason=="notMember" and d.Money==pre+17)
 services.GroupService.GetGroupsAsync=function() return {{Id=5}} end
 now+=2
@@ -691,7 +712,7 @@ do
   progression.Init()
  end
  initProgression()
- check("schema 7 initializes research and sealed eggs",d._schema==7 and d.VoidResearch.Eggs==0 and next(d.VoidResearch.Notes)==nil and #d.SantaEggs==0 and plr.ShowMyPets==false and plr.ShowOtherPets==true)
+ check("schema 8 initializes research and sealed eggs",d._schema==8 and d.VoidResearch.Eggs==0 and next(d.VoidResearch.Notes)==nil and #d.SantaEggs==0 and plr.ShowMyPets==false and plr.ShowOtherPets==true)
  check("bad audio and target restored to safe defaults",plr.MusicVolume==1 and plr.SfxVolume==1 and plr.ThrowTarget==0)
  check("private attributes cannot be set by old preferences",plr.StilleRole==nil and plr.AutoSkipOn==false)
  check("old exclusive spear cannot stay equipped",plr.EquippedSpearId=="Master_Spear")
@@ -718,14 +739,17 @@ do
  check("equip using title name",ach(plr,"Equip","Thrower").ok and plr.Title=="Thrower" and plr.AchState.eq=="Thrower")
  check("seen clears notification",ach(plr,"Seen").ok and plr.AchievementsClaimable==0 and not toast)
  check("look and walk",ach(plr,"Look","Classic").ok and ach(plr,"Walk","Off").ok and not ach(plr,"Face","unknown").ok)
+ d.VoidResearch.ExpeditionGift=true
  d.TotalPerfectThrows=25
  D.SyncAttributes(plr)
+ check("FREE attribute synced",plr.ExpeditionGift)
  check("perfect throw title",plr.AchState.a.Perfect25.s=="claimed")
  D.AddBoost(plr,"Power",60)
  check("boost end matches HUD",plr.BoostEnd_Power==now+60 and plr.BoostPowerLeft==60)
  players.PlayerRemoving.fire(plr)
  boot("B") D.SyncAttributes=realSync d=D.Load(plr)
  initProgression()
+ check("FREE gift survives reconnect",plr.ExpeditionGift and d.VoidResearch.ExpeditionGift)
  check("new server retains title and settings",plr.Title=="Thrower" and not plr.TitleWalk and plr.TitleLook=="Classic" and not plr.ShowOtherPets and not plr.PadVibration and plr.ThrowTarget==2 and plr.MusicVolume==0.35 and plr.SfxVolume==0)
  check("unequip",remote.Achievements.OnServerInvoke(plr,"Unequip").ok and plr.Title=="")
  set(plr,"ThrowTarget",0)

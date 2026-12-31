@@ -260,7 +260,7 @@ local function initCrossing(crossing)
 			elseif item:IsA("BasePart") then
 				item.Anchored, item.CanCollide, item.CanTouch = true, false, false
 			elseif item:IsA("TextLabel") then
-				local title = { Realm = "R E A L M   I", Name = "HOME", Day = "STEP THROUGH TO RETURN", Soon = "" }
+				local title = { Realm = "R E A L M   I", Name = "HOME", Day = "STEP CLOSE TO RETURN", Soon = "" }
 				if title[item.Name] then item.Text = title[item.Name] end
 			elseif item.Name == "Count" and item:IsA("GuiObject") then
 				item.Visible = false
@@ -280,21 +280,8 @@ local function initCrossing(crossing)
 		end
 		back.Parent = Workspace
 		landing = exit + Vector3.new(15, 4, 0)
-		local mark = Instance.new("Attachment")
-		mark.Position = Vector3.new(0, 3, 0)
-		mark.Parent = entry
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText = "Return to lobby"
-		prompt.ObjectText = "Realm I"
-		prompt.RequiresLineOfSight = false
-		prompt.MaxActivationDistance = 9
-		prompt.Parent = mark
-		prompt.Triggered:Connect(function(player)
-			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-			if visiting[player] and root and (root.Position - exit).Magnitude <= 13 then
-				visiting[player].returning = true
-			end
-		end)
+		-- The client opens the same two-choice dialog as the lobby gate.
+		-- No automatic Touched/Prompt path is allowed to bypass that choice.
 		original.VoidSky.Parent = ReplicatedStorage
 		original.Parent = Workspace
 		forest = original
@@ -343,7 +330,6 @@ local function initCrossing(crossing)
   end
   land()
   local arrivingUntil=os.clock()+4
-  local armed=false
 		player:SetAttribute("ThrowMeterActive", false)
 		player:SetAttribute("RealmLanding", landing)
 		player:SetAttribute("RealmPreview", true)
@@ -363,9 +349,7 @@ local function initCrossing(crossing)
      land()
      continue
     end
-    if math.abs(offset.X)>8 and offset.Magnitude<80 then armed=true end
-    local inDoor = armed and math.abs(offset.X) < 5 and math.abs(offset.Z) < 5 and math.abs(offset.Y) < 8
-				if visitState.returning or inDoor or offset.Y < -6 or offset.Magnitude > 950 then
+    if visitState.returning or offset.Y < -6 or offset.Magnitude > 950 then
 					local back = visitState.back
 					if Workspace.StreamingEnabled and offset.Y >= -6 then
 						pcall(function() player:RequestStreamAroundAsync(back, 2) end)
@@ -441,7 +425,22 @@ local function initCrossing(crossing)
 
 	remotes.Request.OnServerInvoke = function(player, destination)
 		if destination == "return" and visiting[player] then
-			visiting[player].returning = true
+			-- SECURITY: require a live visitor at this server's actual portal.
+			local state = visiting[player]
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if
+				state.returning
+				or not root
+				or not hum
+				or hum.Health <= 0
+				or not exit
+				or (root.Position - exit).Magnitude > 14
+				or not DataService.Allow(player, "realmReturn", 2, 3)
+			then
+				return { ok = false, reason = "Stand by the return portal" }
+			end
+			state.returning = true
 			return { ok = true, result = "returning" }
 		end
 		if destination ~= "Corruption" or not DataService.Allow(player, "realmRequest", 1, 3) then

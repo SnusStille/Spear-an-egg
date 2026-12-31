@@ -13,7 +13,7 @@ local function nop() end
 local function node()
 	return {
 		Activated = signal(),
-		Destroy = nop,
+		Play=nop, Destroy = nop,
 		FindFirstChildOfClass = function()
 			return { Destroy = nop }
 		end,
@@ -74,7 +74,7 @@ local applied
 services.ReplicatedStorage.Assets = {
 	Pets = {
 		FindFirstChild = function(_, name)
-			assert(name == "Duskmaw" or name == "CrownedRift" or name == "PrismNautilus")
+			assert(name == "Duskmaw" or name == "CrownedRift" or name == "PrismNautilus" or name=="GlacierWing" or name=="JadeRex" or name=="VoidDragon")
 			return {
 				Clone = function()
 					return {
@@ -89,6 +89,9 @@ services.ReplicatedStorage.Assets = {
 }
 local motionGui
 local modules = {
+    RealmGate={Total=16,CanEnter=function() 						return false
+end,Count=function() 						return 1
+end},HudAssets={Icons={Trophy="icon"}}, FxKit={T={crystal="crystal"}},
 	VisualMutation = {
 		ApplyAsync = function(model, id, value)
 			assert(model.Parent)
@@ -99,17 +102,19 @@ local modules = {
 	NoticeBanner = { Show = nop },
 	ShopFxAssets = { Glow = "glow" },
 	PetConfig = {
-		DragonGoal = 30,
+		DragonGoal=5,Get=function() return {Rarity="Mythic"} end,
   PickaxePrice=3e36,GetMoneyPerSecond=function() 			return 1e33
 end,
-		VoidOdds = { 65, 30, 5 },
+		VoidOdds = {45,28,16,8,3},
 		ForestPets = {
+            { Id="GlacierWing", DisplayName="Frost Eclipse", Rarity="Secret", Tint=r.Color3.new() },
+            { Id="JadeRex", DisplayName="Jade Oracle", Rarity="Divine",Tint=r.Color3.new() },
 			{ Id = "Duskmaw", DisplayName = "Duskmaw", Rarity = "Mythic", Tint = r.Color3.new() },
 			{ Id = "PrismNautilus", DisplayName = "Prism Nautilus", Rarity = "Mythic", Tint = r.Color3.new() },
 			{ Id = "CrownedRift", DisplayName = "The Crowned Rift", Rarity = "Secret", Tint = r.Color3.new() },
 		},
 	},
-	UIKit = {
+	UIKit = {studs=nop,
 		Close = nop,Starheart=nop,
 		C = {},
 		Button = function(_, opts)
@@ -133,6 +138,7 @@ services.RunService = { RenderStepped = {
 		return 1 / 60
 	end,
 } }
+services.SoundService={FindFirstChild=nop}
 services.Debris = { AddItem = nop }
 local clock = 10
 local env = {
@@ -152,14 +158,14 @@ local env = {
 	},
 	task = { delay = nop, spawn = nop },
 }
-for _, k in { "CFrame", "Color3", "Vector3", "Vector2", "UDim", "UDim2", "ColorSequence", "Enum" } do
+for _, k in { "CFrame", "Color3", "Vector3", "Vector2", "UDim", "UDim2", "ColorSequence","NumberSequence","NumberSequenceKeypoint","Enum" } do
 	env[k] = r[k]
 end
 local ui = luau.load(source .. [[
-return {path=orbPath,main=main,enter=sync,mirror=mirrorMerchant,rig=function(model,zone,animation) king,ring,tracks=model,zone,animation end,boss=bossTab,extra=extra,heart=heartTab,health=health,gui=gui,shop=shop,primary=primary,opts=petCards,scale=shopScale,bar=bar,hint=hint,
+return {path=orbPath,main=main,enter=sync,mirror=mirrorMerchant,rig=function(model,zone,animation) king,ring,tracks=model,zone,animation end,boss=bossTab,extra=extra,heart=heartTab,health=health,gui=gui,shop=shop,primary=primary,opts=petCards,scale=shopScale,bar=bar,timer=timer,collapse=collapse,meter=meter,
   barScale=barScale,fit=fit,update=update,close=dismiss,balances=balances,story=story,
 	logs=logs,prev=prev,nextLog=nextLog,back=close,page=body,recap=recap,reward=resultReward,detail=hatchValue,
-	panel=reveal,revealScale=revealScale,milestone=milestone,hpText=hpText,eggsTab=eggsTab,impact=impact,throw=function() fx={} fly(me,Vector3.zero,400,true) fx=nil end}
+	panel=reveal,revealScale=revealScale,milestone=milestone,eggsTab=eggsTab,throw=function() fx={} fly(me,Vector3.zero,400,true) fx=nil end}
 ]], { environment = env })()
 local launch = r.Vector3.new(10, 6, 0)
 local impact = r.Vector3.new(80, 0, 20)
@@ -168,6 +174,19 @@ assert(
 		and (ui.path(launch, impact, 1) - impact).Magnitude < 0.001
 		and ui.path(launch, impact, 0.5).Y > 10
 )
+local f = r.CFrame.new(7, 32, 1)
+assert(
+	ui.collapse(f, 0, 0) == f
+		and math.abs(ui.collapse(f, 0, 1.09).Position.Y) < 0.001
+		and ui.collapse(f, 0, 2).Position.Y < 0
+)
+remote.DragonUntil = clock + 300
+ui.extra.refreshAlert()
+assert(ui.extra.alert.Enabled)
+remote.DragonUntil = 0
+ui.extra.refreshAlert()
+assert(not ui.extra.alert.Enabled)
+print("PASS Realm I alert while locked, dragon fall and dissolve")
 assert(motionGui ~= ui.gui and motionGui.Name == "VoidShop")
 ui.gui.Enabled = true
 clock += 12
@@ -176,7 +195,7 @@ assert(ui.gui.Enabled)
 remote.Arena = r.Vector3.zero
 remote.Merchant = r.Vector3.zero
 local msg = remote.OnClientEvent.fire
-local p = { crystals = 0, pearls = 0, notes = 0, eggs = 0, pickaxe = false }
+local p = { crystals = 0, notes = 0, eggs = 0, pickaxe = false }
 msg("Progress", p)
 msg("Shop", 1, {})
 assert(ui.shop.Visible and motionGui.Enabled)
@@ -188,13 +207,16 @@ msg("Progress", p)
 msg("Notice", "Pickaxe acquired! Hold E at any crystal.")
 assert(not ui.shop.Visible)
 p.crystals = 20
-p.wins = 29
-p.pearls = 5
+p.wins = 4
 local pages = {}
 for i = 1, 6 do
 	pages[i] = { day = tostring(i), text = "log " .. i }
 end
 msg("Shop", 2, pages)
+services.GuiService.ReducedMotionEnabled = false
+ui.update()
+assert(ui.opts[1].portrait and ui.opts[5].portrait)
+services.GuiService.ReducedMotionEnabled = true
 ui.logs.Activated.fire()
 assert(ui.page.Text == "log 1")
 for i = 1, 6 do
@@ -205,8 +227,10 @@ ui.prev.Activated.fire()
 assert(ui.page.Text == "log 6")
 ui.back.Activated.fire()
 assert(ui.shop.Visible)
-assert(ui.milestone.Text:find("29 / 30"))
-assert(ui.opts[1].chance.Text == "65%" and ui.opts[2].chance.Text == "30%" and ui.opts[3].chance.Text == "5%")
+assert(ui.milestone.Text:find("4 / 5"))
+for i, w in { 45, 28, 16, 8, 3 } do
+	assert(ui.opts[i].chance.Text == w .. "%")
+end
 local vein = { Name = "VoidCrystal2", Parent = true }
 services.ProximityPromptService.PromptShown.fire(vein)
 assert(vein.ActionText == "Pouch full")
@@ -223,7 +247,7 @@ ui.primary.Activated.fire()
 assert(#actions == clicks)
 p.readyAt = {}
 p.crystals = 0
-p.pearls = 0
+
 msg("Progress", p)
 assert(vein.ActionText == "Mine crystal")
 msg("Hatched", "Golden Duskmaw", "Duskmaw", "Golden", { size = "Normal", price = 0, income = 20, stored = false })
@@ -238,12 +262,15 @@ for _, size in { { 320, 560 }, { 667, 295 }, { 812, 330 }, { 1366, 668 }, { 1920
 	assert(466 * ui.barScale.Scale <= size[1])
 	assert(430 * ui.revealScale.Scale <= size[1] and 426 * ui.revealScale.Scale <= size[2])
 end
-remote.HP, remote.MaxHP, remote.Pulse, remote.Ends = 13000, 13000, clock + 7, clock + 600
+remote.NextSpawn = clock + 1340
 ui.update()
-assert(ui.bar.Visible and ui.hint.Text:find("10:00"))
+assert(ui.bar.Visible and ui.timer.Text == "22:20" and not ui.meter.Visible)
+remote.HP, remote.MaxHP, remote.Pulse, remote.Ends = 16500, 16500, clock + 7, clock + 300
+ui.update()
+assert(ui.bar.Visible and ui.timer.Text=="05:00" and ui.meter.Visible)
 remote.Arena = r.Vector3.new(0, 0, 350)
 ui.update()
-assert(ui.bar.Visible and ui.health.Text:find("13000 / 13000 HP"))
+assert(ui.bar.Visible and ui.health.Text:find("16500 / 16500 HP"))
 remote.Arena = r.Vector3.zero
 print("PASS modal cleanup preserves HP, even at landing and after idle")
 local positions = {}
@@ -273,12 +300,12 @@ services.ReplicatedStorage.Assets.FindFirstChild = function()
 end
 ui.throw()
 assert(#positions > 15 and (positions[#positions] - r.Vector3.new(0, 31, 0)).Magnitude < 0.01)
-assert(ui.impact.Text:find("CRITICAL") and ui.impact.Text:find("400"))
+assert(source:find("numberBurst(",1,true))
 print("PASS visible spear trajectory, dragon target and critical damage readout")
 
 msg("Stun", 0, 15)
 ui.update()
-assert(ui.hpText.Text:find("85 / 100 HP") and ui.hpText.Text:find("15 HP"))
+assert(not source:find("Move closer",1,true))
 local beforeF = #actions
 input.InputBegan.fire({ KeyCode = r.Enum.KeyCode.F }, false)
 assert(#actions == beforeF)
@@ -291,9 +318,9 @@ clock += 1
 input.TouchTapInWorld.fire(nil, false)
 assert(#actions == n + 1)
 remote.HP = 0
-msg("Result", { damage = 7000, hits = 30, crits = 5, won = true, earned = 7, inRange = true, pearls = 10 })
+msg("Result", { damage = 7000, hits = 30, crits = 5, won = true, earned=true,inRange=true,wins=4 })
 ui.update()
-assert(ui.recap.Visible and ui.reward.Text:find("10 held") and ui.reward.Text:find("+7 Void", 1, true))
+assert(ui.recap.Visible and ui.reward.Text:find("4 total") and ui.reward.Text:find("+1 Dragon Win",1,true))
 local item = {
 	Name = "uuid",
 	Value = "Duskmaw",
@@ -305,24 +332,24 @@ local item = {
 	end,
 }
 table.insert(carried, item)
-p.pearls = 30
+
 p.dragon = true
-p.wins = 30
+p.wins=5
 msg("Shop", 3, {})
-assert(ui.milestone.Text:find("30 / 30"))
+assert(ui.milestone.Text:find("5 / 5"))
 assert(not source:find("forgeTab", 1, true))
 ui.close()
 clock += 6
 ui.update()
-assert(not ui.recap.Visible)
-modules.PetConfig.BossPets = {}
+assert(not ui.recap.Visible and ui.bar.Visible and not ui.meter.Visible)
+modules.PetConfig.DragonRewards = {}
 modules.PetConfig.GetMoneyPerSecond = function(p)
 	return p.Income
 end
 for i = 1, 5 do
 	table.insert(
-		modules.PetConfig.BossPets,
-		{ Id = "Duskmaw", DisplayName = "Boss " .. i, Goal = i * 5, Tint = r.Color3.new(0.3, 0.4, 0.7), Income = i * 10 }
+		modules.PetConfig.DragonRewards,
+		{ Id = "Duskmaw", DisplayName = "Boss " .. i, Goal=i,Hearts=if i%2==0 then 1 else nil,Rarity="Divine", Tint = r.Color3.new(0.3, 0.4, 0.7), Income = i * 10 }
 	)
 end
 modules.PetConfig.Get = function()

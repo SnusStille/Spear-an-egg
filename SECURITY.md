@@ -63,9 +63,10 @@ exposed keys. URLs in code are `roblox.com/asset` / asset-delivery only.
    grants paid packs. A failed save keeps the receipt pending. Do not remove
    mappings with outstanding purchases. Verify the payout and delivery in Roblox.
    See [TEST 05](docs/TEST-05.md).
-2. Keep unsupported sales disabled, including gifts, random rewards, rift eggs,
-   machine-level, potions, offline-income double and starter pack. Unknown receipts stay pending.
-   The community chest stays closed with group ID zero. Cosmetic badges and avatar
+2. Keep unsupported sales disabled, including gifts, Rift eggs, machine-level,
+   offline-income double and starter pack. Santa eggs require eligibility. Unknown receipts stay pending.
+   With group ID zero, the FREE chest grants a single spin ticket per profile
+   after explicit interaction and a server proximity check. Cosmetic badges and avatar
    lookups never grant permissions. Admin gifts target loaded players on the same
    server only. Only server-filtered messages can be broadcast from the panel.
 3. ~~**Set `OWNER_USER_ID`**~~ — **done** (2026-12-28): set to Stille's
@@ -92,7 +93,8 @@ exposed keys. URLs in code are `roblox.com/asset` / asset-delivery only.
    server accepts the reserved hotbar key only for owners of this tool. Starhearts allow existing finishes and apply
    once per pet. Offline Cash uses a one-use session token and the
    server's saved balance. The client cannot
-   choose the damage, pearl roll, victory count or companion grant.
+   choose the damage, victory count or companion grant. Returning through
+   the portal requires server proximity validation.
 5. **Verify asset ownership.** Animation/audio/model asset IDs in the
    place were uploaded under the previous account. Under a new owner they
    must be re-uploaded/transferred or they will fail to load. Test every

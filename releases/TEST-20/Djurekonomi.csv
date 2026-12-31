@@ -1,0 +1,114 @@
+﻿Grupp,ID,Namn,Raritet,Villkor eller ordning,Basinkomst per sekund,Modellkälla
+Meadow,Meadow_1,Bunny,Common,Plats 1,$4,Meadow_1
+Meadow,Meadow_2,Chicken,Common,Plats 2,$5.4,Meadow_2
+Meadow,Meadow_3,Squirrel,Rare,Plats 3,$8,Meadow_3
+Meadow,Meadow_4,Fox,Rare,Plats 4,$16,Meadow_4
+Meadow,Meadow_5,Deer,Epic,Plats 5,$32,Meadow_5
+Meadow,Meadow_6,Bear,Epic,Plats 6,$72,Meadow_6
+Forest,Forest_1,Duck,Common,Plats 1,$100,Forest_1
+Forest,Forest_2,Hedgehog,Common,Plats 2,$135,Forest_2
+Forest,Forest_3,Owl,Rare,Plats 3,$200,Forest_3
+Forest,Forest_4,Red Panda,Rare,Plats 4,$400,Forest_4
+Forest,Forest_5,Moose,Epic,Plats 5,$800,Forest_5
+Forest,Forest_6,Wolf,Legendary,Plats 6,$1.8K,Forest_6
+Desert,Desert_1,Gold Beetle,Common,Plats 1,$800,Desert_1
+Desert,Desert_2,Sand Scorpion,Rare,Plats 2,$1.6K,Desert_2
+Desert,Desert_3,Desert Wolf,Rare,Plats 3,$3.2K,Desert_3
+Desert,Desert_4,Purple Cobra,Epic,Plats 4,$6.4K,Desert_4
+Desert,Desert_5,Sky Dragon,Epic,Plats 5,$8.64K,Desert_5
+Desert,Desert_6,Stone Spider,Legendary,Plats 6,$14.4K,Desert_6
+Volcano,Volcano_1,Lava Toad,Rare,Plats 1,$4K,Volcano_1
+Volcano,Volcano_2,Magmalotl,Epic,Plats 2,$8K,Volcano_2
+Volcano,Volcano_3,Cinder Hellhound,Epic,Plats 3,$16K,Volcano_3
+Volcano,Volcano_4,Obsidian Basilisk,Legendary,Plats 4,$32K,Volcano_4
+Volcano,Volcano_5,Inferno Phoenix,Legendary,Plats 5,$43.2K,Volcano_5
+Volcano,Volcano_6,Pyroclast Dragon,Mythic,Plats 6,$72K,Volcano_6
+Savanna,Savanna_1,Sunjackal Scout,Rare,Plats 1,$100K,Savanna_1
+Savanna,Savanna_2,Duskstripe Zebra,Rare,Plats 2,$135K,Savanna_2
+Savanna,Savanna_3,Solarhorn Gazelle,Epic,Plats 3,$200K,Savanna_3
+Savanna,Savanna_4,Ember-Tusk Boar,Epic,Plats 4,$400K,Savanna_4
+Savanna,Savanna_5,Sun-Mane Lion,Legendary,Plats 5,$800K,Savanna_5
+Savanna,Savanna_6,Sun King Elephant,Mythic,Plats 6,$1.8M,Savanna_6
+Jungle,Jungle_1,Venomcrest Toad,Rare,Plats 1,$4M,Jungle_1
+Jungle,Jungle_2,Thornbeak Raptor,Rare,Plats 2,$5.4M,Jungle_2
+Jungle,Jungle_3,Vinebound Stalker,Epic,Plats 3,$8M,Jungle_3
+Jungle,Jungle_4,Runefang Jaguar,Epic,Plats 4,$16M,Jungle_4
+Jungle,Jungle_5,Ancient Grove Titan,Legendary,Plats 5,$32M,Jungle_5
+Jungle,Jungle_6,Verdant World Serpent,Mythic,Plats 6,$72M,Jungle_6
+Lagoon,Lagoon_1,Coralshell Crusher,Epic,Plats 1,$400M,Lagoon_1
+Lagoon,Lagoon_2,Reefcrest Gecko,Epic,Plats 2,$540M,Lagoon_2
+Lagoon,Lagoon_3,Prismplume Heron,Legendary,Plats 3,$800M,Lagoon_3
+Lagoon,Lagoon_4,Pearlfang Drake,Legendary,Plats 4,$1.6B,Lagoon_4
+Lagoon,Lagoon_5,Skyreef Octopus,Mythic,Plats 5,$3.2B,Lagoon_5
+Lagoon,Lagoon_6,Celestial Reef Wyvern,Mythic,Plats 6,$7.2B,Lagoon_6
+Frostpeak,Frostpeak_1,Frostfang Wolf,Epic,Plats 1,$40B,Frostpeak_1
+Frostpeak,Frostpeak_2,Glacier Behemoth,Legendary,Plats 2,$80B,Frostpeak_2
+Frostpeak,Frostpeak_3,Cryofang Sabertooth,Legendary,Plats 3,$160B,Frostpeak_3
+Frostpeak,Frostpeak_4,Frozen Colossus,Mythic,Plats 4,$320B,Frostpeak_4
+Frostpeak,Frostpeak_5,Avalanche Wyvern,Mythic,Plats 5,$720B,Frostpeak_5
+Frostpeak,Frostpeak_6,Eternal Winter,Secret,Plats 6,$1.6T,Frostpeak_6
+Primeval,Primeval_1,Wild Raptor,Epic,Plats 1,$4T,Primeval_1
+Primeval,Primeval_2,Ankylosaurus,Legendary,Plats 2,$8T,Primeval_2
+Primeval,Primeval_3,Ancient Triceratops,Legendary,Plats 3,$16T,Primeval_3
+Primeval,Primeval_4,Bloodjaw Rex,Mythic,Plats 4,$32T,Primeval_4
+Primeval,Primeval_5,Primordial Spinosaurus,Mythic,Plats 5,$72T,Primeval_5
+Primeval,Primeval_6,Extinction Titan,Secret,Plats 6,$160T,Primeval_6
+Abyss,Abyss_1,Dreadlight Angler,Epic,Plats 1,$1Qa,Abyss_1
+Abyss,Abyss_2,Trenchbreaker,Legendary,Plats 2,$2Qa,Abyss_2
+Abyss,Abyss_3,Abyssal Reaper,Legendary,Plats 3,$4Qa,Abyss_3
+Abyss,Abyss_4,Dreadmaw Megalodon,Mythic,Plats 4,$8Qa,Abyss_4
+Abyss,Abyss_5,Voidborn Kraken,Secret,Plats 5,$40Qa,Abyss_5
+Abyss,Abyss_6,Ocean Sovereign,Divine,Plats 6,$90Qa,Abyss_6
+Jade Ruins,JadeRuins_1,Jade Sabertooth,Epic,Plats 1,$300Qa,JadeRuins_1
+Jade Ruins,JadeRuins_2,Emerald Basilisk,Legendary,Plats 2,$600Qa,JadeRuins_2
+Jade Ruins,JadeRuins_3,Templecrusher,Legendary,Plats 3,$1.2Qi,JadeRuins_3
+Jade Ruins,JadeRuins_4,Nine-Tailed Phantom,Mythic,Plats 4,$2.4Qi,JadeRuins_4
+Jade Ruins,JadeRuins_5,Imperial Qilin,Secret,Plats 5,$12Qi,JadeRuins_5
+Jade Ruins,JadeRuins_6,Heavenbreaker,Divine,Plats 6,$27Qi,JadeRuins_6
+Paradise,Paradise_1,Prism Stag,Epic,Plats 1,$300Qi,Paradise_1
+Paradise,Paradise_2,Rosewing Griffin,Legendary,Plats 2,$600Qi,Paradise_2
+Paradise,Paradise_3,Lotus Tortoise,Legendary,Plats 3,$1.2Sx,Paradise_3
+Paradise,Paradise_4,Dreamweaver Moth,Mythic,Plats 4,$2.4Sx,Paradise_4
+Paradise,Paradise_5,Dawnfeather Phoenix,Secret,Plats 5,$12Sx,Paradise_5
+Paradise,Paradise_6,Paradise Sovereign,Divine,Plats 6,$27Sx,Paradise_6
+Umbral,Umbral_1,Obsidian Pangolin,Legendary,Plats 1,$300Sx,Umbral_1
+Umbral,Umbral_2,Dreadwing Owl,Legendary,Plats 2,$600Sx,Umbral_2
+Umbral,Umbral_3,Phantom Mantis,Mythic,Plats 3,$1.2Sp,Umbral_3
+Umbral,Umbral_4,Eclipse Moth,Mythic,Plats 4,$2.4Sp,Umbral_4
+Umbral,Umbral_5,Nightmare Centipede,Secret,Plats 5,$12Sp,Umbral_5
+Umbral,Umbral_6,The Hollow Monarch,Divine,Plats 6,$27Sp,Umbral_6
+Wasteland,Wasteland_1,Plaguefang Rat,Legendary,Plats 1,$300Sp,Wasteland_1
+Wasteland,Wasteland_2,Venomveil Axolotl,Mythic,Plats 2,$600Sp,Wasteland_2
+Wasteland,Wasteland_3,Radscarab,Mythic,Plats 3,$1.2Oc,Wasteland_3
+Wasteland,Wasteland_4,The Devouring Bloom,Secret,Plats 4,$2.4Oc,Wasteland_4
+Wasteland,Wasteland_5,Meltdown Colossus,Secret,Plats 5,$12Oc,Wasteland_5
+Wasteland,Wasteland_6,Extinction,Cosmic,Plats 6,$60Oc,Wasteland_6
+Celestial,Celestial_1,Celestial Kirin,Mythic,Plats 1,$1No,Celestial_1
+Celestial,Celestial_2,Empyrean Stallion,Mythic,Plats 2,$2No,Celestial_2
+Celestial,Celestial_3,Radiant Gryphon,Secret,Plats 3,$4No,Celestial_3
+Celestial,Celestial_4,The Golden Seraph,Secret,Plats 4,$8No,Celestial_4
+Celestial,Celestial_5,Celestial Sovereign,Divine,Plats 5,$89.9No,Celestial_5
+Celestial,Celestial_6,The Astral Emperor,Cosmic,Plats 6,$200No,Celestial_6
+Shattered Reality,ShatteredReality_1,Sundermaw,Mythic,Plats 1,$1Dc,ShatteredReality_1
+Shattered Reality,ShatteredReality_2,Null Nautilus,Mythic,Plats 2,$2Dc,ShatteredReality_2
+Shattered Reality,ShatteredReality_3,Graviton,Mythic,Plats 3,$4Dc,ShatteredReality_3
+Shattered Reality,ShatteredReality_4,The Fractured King,Secret,Plats 4,$8Dc,ShatteredReality_4
+Shattered Reality,ShatteredReality_5,Dimensional Devourer,Secret,Plats 5,$40Dc,ShatteredReality_5
+Shattered Reality,ShatteredReality_6,Reality Incarnate,Cosmic,Plats 6,$200Dc,ShatteredReality_6
+Rescue,CinderKite,Cinder Kite,Rare,3 Giant Eggs,$12,CinderKite
+Rescue,AuroraFawn,Aurora Fawn,Epic,8 Giant Eggs,$24,AuroraFawn
+Void Egg,Duskmaw,Dusk Watcher,Mythic,45%,$2Dc,Rift_1
+Void Egg,PrismNautilus,Prism Seraph,Mythic,28%,$5Dc,Rift_2
+Void Egg,CrownedRift,The Crowned Rift,Secret,16%,$16Dc,Rift_7
+Void Egg,GlacierWing,Frost Eclipse,Secret,8%,$70Dc,Rift_4
+Void Egg,JadeRex,Jade Oracle,Divine,3%,$150Dc,Rift_6
+Dragon Wins,EmberFang,Ember Reaper,Divine,1 seger,$210Dc,Rift_3
+Dragon Wins,EclipseFox,Twilight Warden,Divine,3 segrar,$225Dc,Rift_5
+Dragon Wins,VoidDragon,Void Dragon,Cosmic,5 segrar,$240Dc,VoidDragon
+Robux Shop,Rift_3,Hexbound Executioner,Secret,299 Robux,2.5× högsta ordinarie bas,Rift_3
+Robux Shop,Rift_4,Eclipse Leviathan,Secret,599 Robux,5× högsta ordinarie bas,Rift_4
+Robux Shop,Rift_5,Abyssal Sovereign,Divine,999 Robux,8.5× högsta ordinarie bas,Rift_5
+Robux Shop,Rift_6,The Unwritten,Divine,1499 Robux,13× högsta ordinarie bas,Rift_6
+Rift,Rift_1,Hollow Witness,Mythic,Äldre katalog,Separat bonusregel,Rift_1
+Rift,Rift_2,Starved Seraph,Mythic,Äldre katalog,Separat bonusregel,Rift_2
+Rift,Rift_7,Astral Regent,Divine,Eventkonfiguration,Separat bonusregel,Rift_7

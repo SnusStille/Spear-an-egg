@@ -1005,7 +1005,7 @@ local function popup(data)
 				UIFeedback.Play("Purchase")
 				guiObject3.ImageTransparency = 0.15
 				tween(guiObject3, 0.5, { Size = UDim2.fromOffset(420, 420) }, Enum.EasingStyle.Back)
-				guiObject4.Text = "Added to your Animals!"
+				guiObject4.Text = "Added to your Inventory!"
 				guiObject4.TextColor3 = fromRGB(150, 255, 120)
 				object15.Size = UDim2.fromScale(1, 1)
 				task.delay(1.4, function()
@@ -1015,7 +1015,7 @@ local function popup(data)
 				state.result = "committed"
 				closeCurrent(nil)
 				toast(
-					"ALMOST THERE!", tostring(data.Name), "It will appear in your Animals in a moment", amber,
+					"ALMOST THERE!", tostring(data.Name), "It will appear in your Inventory in a moment", amber,
 					data.FromId, data.FromDisplay
 				)
 			elseif accept.state == "pending" then

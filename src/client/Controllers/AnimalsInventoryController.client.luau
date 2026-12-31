@@ -77,9 +77,9 @@ local object = new("Frame", {
 }, instance)
 HudStyle.corner(object, 14)
 
-local text2 = text(object, "Heading", "Animals", 24, UDim2.fromOffset(14, 8), UDim2.fromOffset(145, 28), 4)
+local text2 = text(object, "Heading", "Inventory", 24, UDim2.fromOffset(14, 8), UDim2.fromOffset(145, 28), 4)
 text2.TextXAlignment = Enum.TextXAlignment.Left
-local text3 = text(object, "AnimalCount", "Animals: 0", 13, UDim2.fromOffset(15, 36), UDim2.fromOffset(120, 18), 4)
+local text3 = text(object, "AnimalCount", "Pets: 0", 13, UDim2.fromOffset(15, 36), UDim2.fromOffset(120, 18), 4)
 text3.TextXAlignment = Enum.TextXAlignment.Left
 text3.TextColor3 = color2
 local textBox = new("TextBox", {
@@ -336,9 +336,16 @@ local function makeCard(stringValue, p)
 	local visual = stringValue:GetAttribute("Visual")
 	local size = stringValue:GetAttribute("Size")
 	local tag = if stringValue:GetAttribute("Starheart") then "★ STARHEART" elseif visual and visual ~= "Normal" then visual elseif size and size ~= "Normal" then size else p.Rarity
-	local chip = text(guiObject, "Trait", string.upper(tag or ""), 10, UDim2.fromOffset(5, 3), UDim2.new(1, -24, 0, 14), 8)
+	local chip = text(guiObject, "Trait", string.upper(p.Rarity or ""), 10, UDim2.fromOffset(5, 3), UDim2.new(1, -24, 0, 14), 8)
 	chip.TextXAlignment, chip.TextColor3 = Enum.TextXAlignment.Left, edgeColor:Lerp(color, 0.34)
 	chip.TextTruncate = Enum.TextTruncate.AtEnd
+	if tag and tag ~= p.Rarity then
+		local special =
+			text(guiObject, "Modifier", string.upper(tag), 10, UDim2.fromOffset(5, 16), UDim2.new(1, -10, 0, 12), 8)
+		special.TextXAlignment = Enum.TextXAlignment.Left
+		special.TextColor3 = Color3.fromRGB(255, 222, 115)
+		special.TextScaled = true
+	end
 	local instanceDisplayMoneyPerSecond = PetConfig.GetInstanceDisplayMoneyPerSecond(
 		p,
 		stringValue:GetAttribute("Size"),
@@ -564,8 +571,10 @@ fn = function()
 		item.frame.LayoutOrder = layoutOrder
 	end
 
-	text2.Text = text5 == "Backpack" and "Animals" or text5
-	text3.Text = if pattern ~= "" then ("%d of %d"):format(#list, count) else ("Animals: %d"):format(if text5 == "Backpack" then count2 else count)
+	text2.Text = text5 == "Backpack" and "Inventory" or text5
+	text3.Text = if pattern ~= ""
+		then ("%d of %d"):format(#list, count)
+		else ("Pets: %d"):format(if text5 == "Backpack" then count2 else count)
 	local hearts = LocalPlayer:GetAttribute("Starhearts") or 0
 	local pinned = table.find(HotbarDrag.BarList, "@pickaxe") ~= nil
 	axeCard.Visible = ((text5 == "Backpack" and not pinned) or (text5 == "On hotbar" and pinned))
@@ -681,12 +690,12 @@ fn2 = function(kind, ...)
 	flag = false
 	if not debounce then return end
 	if not success or type(result) ~= "table" then
-		NoticeBanner.Show("ANIMALS", "Couldn't reach the server. Try again.", "warn", 2)
+		NoticeBanner.Show("INVENTORY", "Couldn't reach the server. Try again.", "warn", 2)
 		return
 	end
 	if result.busy then
 		if kind == "Lock" then
-			NoticeBanner.Show("ANIMALS", "One moment, tap again.", "info", 1.2)
+			NoticeBanner.Show("INVENTORY", "One moment, tap again.", "info", 1.2)
 		end
 		return
 	end
@@ -698,7 +707,7 @@ fn2 = function(kind, ...)
 	end
 	hidePopup()
 	if not result.ok then
-		NoticeBanner.Show("ANIMALS", result.msg or "Try again in a moment.", "warn", 2)
+		NoticeBanner.Show("INVENTORY", result.msg or "Try again in a moment.", "warn", 2)
 	elseif kind == "Lock" then
 		local value = valuesByKey[v]
 		if value then
@@ -707,14 +716,14 @@ fn2 = function(kind, ...)
 		end
 	elseif kind == "Equip" then
 		onActivated()
-		NoticeBanner.Show("ANIMALS", "Place it on your plot!", "info", 2)
+		NoticeBanner.Show("INVENTORY", "Place it on your plot!", "info", 2)
 	elseif kind == "PickUp" then
-		NoticeBanner.Show("ANIMALS", "Back in your backpack.", "info", 2)
+		NoticeBanner.Show("INVENTORY", "Back in your backpack.", "info", 2)
 	elseif kind == "EquipBest" or kind == "UnequipAll" then
 		if kind == "EquipBest" and (tonumber(result.placed) or 0) > 0 then
 			UIFeedback.Play("PlaceBest")
 		end
-		if result.msg then NoticeBanner.Show("ANIMALS", result.msg, "info", 2) end
+		if result.msg then NoticeBanner.Show("INVENTORY", result.msg, "info", 2) end
 	end
 	onBarChanged()
 end

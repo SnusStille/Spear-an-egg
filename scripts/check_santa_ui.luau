@@ -14,6 +14,7 @@ luau.load(cut(productSource, "ProductCatalog.SantaPets = ", "-- Deterministic re
 local code = cut(source, "local function mountSanta()", "local ok, err = pcall(mountSanta)") .. "return mountSanta"
 local function exercise(studio, permitted, sale)
 	local labels, targets, frames, order = {}, {}, {}, {}
+	local motion
 	local function signal()
 		return {
 			Connect = function(self, callback)
@@ -123,9 +124,18 @@ local function exercise(studio, permitted, sale)
 		grad = noop,
 		sweep = noop,
 		glintRim = noop,
-		sparkle = noop,
+		sparkle = noop, animate=function(fn) motion=fn end,
 		tween = noop,
 		ShopFxAssets = { Robux = "icon" },
+        PetConfig={Get=function(id)
+				return {
+					Rarity = if id == "Abyss_6"
+						then "Divine"
+						elseif id == "Frostpeak_1" then "Epic"
+						elseif id == "Frostpeak_4" or id == "Frostpeak_5" then "Mythic"
+						else "Legendary",
+				}
+        end},
 		LocalPlayer = {
 			GetAttribute = function()
 				return 1
@@ -170,6 +180,8 @@ local function exercise(studio, permitted, sale)
 	end
 	refresh()
 	refresh()
+	motion(0)
+	assert(order[1].CurrentCamera.CFrame and order[1].Position.Y.Offset == 49)
 	assert(#targets == 6 and #order == 7, "one egg and six portraits, no duplicates")
 	assert(frames[1].Name == "SantaShop")
 	assert(frames[1].Size.X.Offset == 740 and frames[1].Size.Y.Offset == 361)
@@ -181,7 +193,7 @@ local function exercise(studio, permitted, sale)
 			"12%",
 			"6.5%",
 			"0.5%",
-			"DIVINE",
+			"EPIC","LEGENDARY","MYTHIC","DIVINE",
 			"Ocean Sovereign",
 			"Golden 2.8%",
 			"Titan 0.0224%",
