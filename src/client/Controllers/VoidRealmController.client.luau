@@ -535,6 +535,7 @@ do
 	local cards = {}
 	local function bossCards()
 		local nextWin = (progress.wins or 0) + 1
+		local progressShown = false
 		for i, spec in Pets.DragonRewards do
 			local c = cards[i]
 			if not c then
@@ -586,7 +587,8 @@ do
 				end
             end
 			local paid = (progress.milestones or {})[spec.Id] or (spec.Id == "VoidDragon" and progress.dragon)
-			local current = not paid and nextWin == spec.Goal
+			local current = not paid and not progressShown
+			if current then progressShown = true end
 			c.glint.Visible, c.flash.Visible = current, current
 			c.foot.BackgroundColor3 = if paid
 				then rgb(35, 154, 74)
@@ -594,7 +596,7 @@ do
 				else rgb(40, 34, 64)
 			c.status.Text = if paid
 				then "COLLECTED"
-				elseif current then "NEXT WIN"
+				elseif nextWin == spec.Goal then "NEXT WIN"
 				elseif nextWin > spec.Goal then "PENDING"
 				else math.max(0, spec.Goal - nextWin + 1) .. " WINS LEFT"
 		end
@@ -938,34 +940,72 @@ local function dragonTarget(center)
 	local core = king and king:FindFirstChild("Void_Core", true)
 	return if core then core.Position else center + Vector3.yAxis * 31
 end
+local function huntSound(id, rate, volume)
+	local audio = game:GetService("SoundService")
+	local s = new(
+		"Sound",
+		audio,
+		{
+			SoundId = "rbxassetid://" .. id,
+			SoundGroup = audio:FindFirstChild("SFX"),
+			PlaybackSpeed = rate,
+			Volume = volume,
+		}
+	)
+	s:Play()
+	Debris:AddItem(s, 8)
+end
+
+-- Only confirmed strikes from the server create a local impact.
+local lastStrike, streak, lastGrowl, recoil = -10, 0, -20, 0
 local function numberBurst(at, damage, critical)
+	local t = now()
+	streak = if t - lastStrike < 2.25 then streak + 1 else 1
+	lastStrike = t
+	recoil = if critical then 1 else 0.46
 	local pin = inert("Hit", at, fx, white)
 	pin.Transparency = 1
 	local tag = new("BillboardGui", pin, {
-		Size = pos(260, 80),
-		AlwaysOnTop = true,
-		Adornee = pin,
-		StudsOffsetWorldSpace = Vector3.new(0, 2, 0),
-		MaxDistance = 175,
+		Size = pos(270, 110), AlwaysOnTop = true, Adornee = pin,
+		StudsOffsetWorldSpace = Vector3.new(0, 3, 0), MaxDistance = 205,
 	})
-	label(
-		tag,
-		0,
-		0,
-		260,
-		76,
-		if critical then 44 else 37,
-		if critical then gold else white,
-		(if critical then "CRIT!  " else "") .. "−" .. damage
-	)
-	if not Gui.ReducedMotionEnabled then
-		Tween:Create(
-			tag,
-			TweenInfo.new(0.75, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ StudsOffsetWorldSpace = Vector3.new(1, 10, 0) }
-		):Play()
+	local tint = if critical then gold else mint
+	local line = label(tag, 0, 26, 270, 66, if critical then 55 else 43, white,
+		(if critical then "✦ " else "") .. "−" .. damage)
+	local badge = label(tag, 0, 1, 270, 27, 21, tint,
+		(if critical then "CRITICAL" else "HIT") .. (if streak > 1 then "  •  " .. streak .. " IN A ROW" else ""))
+	line:FindFirstChildOfClass("UIStroke").Thickness = 3
+	huntSound("9120629501", if critical then 1.72 else 1.04 + math.min(streak, 8)*0.054, if critical then 0.38 else 0.2)
+	if t - lastGrowl >= 8 and (critical or streak % 5 == 0) then
+		lastGrowl = t
+		huntSound("511715134", if critical then 0.88 else 1.28, 0.29)
 	end
-	Debris:AddItem(pin, 0.82)
+	if not Gui.ReducedMotionEnabled then
+		local side = if streak % 2 == 0 then -1 else 1
+		line.Rotation = side * 8
+		line.TextColor3 = tint
+		local pop = new("UIScale", tag, {Scale=0.46})
+		Tween:Create(pop,TweenInfo.new(0.18,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1}):Play()
+		Tween:Create(line,TweenInfo.new(0.24),{Rotation=0,TextColor3=white}):Play()
+		Tween:Create(tag,TweenInfo.new(0.86,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),
+			{StudsOffsetWorldSpace=Vector3.new(side*3.4,11,0)}):Play()
+		for i=1,if critical then 10 else 6 do
+			local angle=i*2.4
+			local shard = inert("ImpactSpark",at,fx,if i%2==0 then white else tint)
+			local dest=at+Vector3.new(math.cos(angle),math.sin(angle),math.cos(i*4))*(if critical then 11 else 7)
+			shard.Size=Vector3.new(0.24,0.24,2.4)
+			shard.Material=Enum.Material.Neon
+			shard.CFrame=CFrame.lookAt(at,dest)
+			Tween:Create(shard,TweenInfo.new(0.27),{Position=dest,Transparency=1}):Play()
+			Debris:AddItem(shard,0.3)
+		end
+		for _,text in {line,badge} do
+			local fade=TweenInfo.new(0.22,Enum.EasingStyle.Quad,Enum.EasingDirection.Out,0,false,0.56)
+			Tween:Create(text,fade,{TextTransparency=1}):Play()
+			Tween:Create(text:FindFirstChildOfClass("UIStroke"),fade,{Transparency=1}):Play()
+		end
+	end
+	Debris:AddItem(pin,0.85)
 end
 local function fly(shooter, origin, damage, critical)
 	local center = remote:GetAttribute("Arena")
@@ -1189,6 +1229,7 @@ local function meteor(at, deadline, radius)
 end
 local curves, tracks, glow
 local function playIdle(t, lift, windup, casting)
+	local flinch = recoil * math.max(0,1-(t-lastStrike)/0.28)^2
 	if not tracks or Gui.ReducedMotionEnabled then
 		return
 	end
@@ -1209,13 +1250,13 @@ local function playIdle(t, lift, windup, casting)
   elseif name=="WingHand_L" or name=="WingHand_R" then
 			pose *= CFrame.Angles(0, 0.15 * math.sin(t * 5.2 - 1.42) * lift, side * (0.29 * lift + 0.23 * windup))
   elseif name=="Head" then
-			pose *= CFrame.Angles(-0.26 * casting, 0.085 * math.sin(t * 1.25) * (1 - windup), 0)
+			pose *= CFrame.Angles(0.27 * flinch - 0.26 * casting, 0.085 * math.sin(t * 1.25) * (1 - windup), 0)
   elseif name=="Neck4" or name=="Neck5" then
 			pose *= CFrame.Angles(0.14 * windup - 0.22 * casting, 0, 0)
   elseif name == "Neck2" then
 			pose *= CFrame.Angles(0.32 * windup - 0.18 * lift, math.sin(t * 1.6) * 0.1, 0)
 		elseif name == "Jaw" then
-			pose *= CFrame.Angles(-0.48 * windup - .22*casting, 0, 0)
+			pose *= CFrame.Angles(-0.44 * flinch - 0.48 * windup - .22*casting, 0, 0)
 		elseif name:sub(1, 4) == "Tail" then
 			pose *= CFrame.Angles(-0.06 * lift, math.sin(t * 2.7 - (tonumber(name:sub(5)) or 8) * 0.49) * 0.063, 0)
 		end
@@ -1238,6 +1279,7 @@ local function showDragon(center)
 	local slot = remote:GetAttribute("Ends") or 0
 	if slot ~= lastRoar then
 		lastRoar = slot
+		lastGrowl = now()
 		-- Same roar used by the Realm I hunt cinematic, routed through SFX.
 		local soundService = game:GetService("SoundService")
 		local roar = new("Sound", soundService, {
@@ -1344,22 +1386,6 @@ end)
 local paintVein
 local lastVeinPaint = -1
 local lastShopPaint = -1
-local function huntSound(id, rate, volume)
-	local audio = game:GetService("SoundService")
-	local s = new(
-		"Sound",
-		audio,
-		{
-			SoundId = "rbxassetid://" .. id,
-			SoundGroup = audio:FindFirstChild("SFX"),
-			PlaybackSpeed = rate,
-			Volume = volume,
-		}
-	)
-	s:Play()
-	Debris:AddItem(s, 8)
-end
-
 -- Fall from the last rendered position, never teleport back to the spawn pivot.
 local function collapse(from, groundY, t)
 	local drop = math.clamp((t - 0.12) / 0.97, 0, 1)
@@ -1416,7 +1442,7 @@ end
 
 local fledgling
 local function guardian(mira, t)
-	if not mira or not fx or not progress or (progress.wins or 0) < Pets.DragonGoal then
+	if not mira or not fx or not progress or (not progress.dragon and (progress.wins or 0) < Pets.DragonGoal) then
 		return
 	end
 	if not fledgling then
@@ -1427,7 +1453,7 @@ local function guardian(mira, t)
 		fledgling = model:Clone()
 		decorate(fledgling)
 		fledgling.Name = "Afterglow"
-		fledgling:ScaleTo(0.42)
+		fledgling:ScaleTo(0.24)
 		fledgling.Parent = fx
 	end
 	local phase = if Gui.ReducedMotionEnabled then 0 else t * 1.45
@@ -1513,7 +1539,12 @@ local function update()
 		local sky = hp * 3 <= (remote:GetAttribute("MaxHP") or 0)
 		-- The authored root sits at the soles. Keep it on the clear side of
 		-- the central sword until take-off, then tuck the limbs and beat wings.
+		if warning and slam and t - lastGrowl > 11 and (root.Position-center).Magnitude < 160 then
+			lastGrowl = t
+			huntSound("511715134", if sky then 1.21 else 0.79, 0.32)
+		end
 		if sky and lift == 0 then
+			lastGrowl = t
 			huntSound("511715134", 1.14, 0.41)
 			burst(center + ground, "Shards")
 		end

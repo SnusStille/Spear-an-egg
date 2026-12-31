@@ -535,7 +535,7 @@ local saved = Data.AddPet
 Data.AddPet = function()
 	return nil
 end
-ra.Wins, ra.DragonMilestones, ra.DragonAwarded, ra.Starhearts = 5, { Afterglow = true }, false, 0
+ra.Wins, ra.DragonMilestones, ra.DragonAwarded, ra.Starhearts = 30, { Afterglow = true }, false, 0
 check("dragon failure retryable", service.DragonReward(a, ra) and not ra.DragonAwarded and ra.Starhearts == 2)
 check("hearts retry safe", not service.DragonReward(a, ra) and ra.Starhearts == 2)
 ra.Wins, ra.DragonMilestones, ra.Starhearts = 0, { Afterglow = true }, 0
@@ -547,25 +547,45 @@ Data.AddPet = function(player, id, size, visual, opts)
 	return { PetId = id }
 end
 for i, spec in C.DragonRewards do
-	assert(spec.Goal == i and not ra.DragonMilestones[spec.Id])
-	assert(service.Pay(ra, { start = 7200 + 1800 * i }, 1))
+	assert(spec.Goal == ({1,5,10,20,30})[i] and not ra.DragonMilestones[spec.Id])
+	while ra.Wins < spec.Goal do
+		assert(service.Pay(ra, { start = 7200 + 1800 * (ra.Wins + 1) }, 1))
+		if ra.Wins < spec.Goal then
+			send(a, "Sync")
+			assert(not ra.DragonMilestones[spec.Id])
+		end
+	end
 	send(a, "Sync")
 	send(a, "Sync")
 	check(
-		"one prize on win " .. i,
+		"one prize on win " .. spec.Goal,
 		ra.DragonMilestones[spec.Id] and grants == math.ceil(i / 2) and ra.Starhearts == math.floor(i / 2)
 	)
 end
-check("dragon on fifth win", a.Progress.dragon and a.Progress.wins == 5 and seen.VoidDragon)
+check("dragon on win 30", a.Progress.dragon and a.Progress.wins == 30 and seen.VoidDragon)
 ra.DragonAwarded, ra.DragonMilestones.VoidDragon = nil, nil
 profiles[a].DiscoveredPets = { VoidDragon = true }
 send(a, "Sync")
 check("prior discovery prevents extra grant", ra.DragonAwarded and grants == 3)
-for i = 6, 8 do
+for i = 31, 33 do
 	assert(service.Pay(ra, { start = 7200 + 1800 * i }, 1))
 end
-check("one extra mutation at eight", ra.Starhearts == 3 and not service.Pay(ra, { start = 21600 }, 1))
+check("one extra mutation at 33", ra.Starhearts == 3 and not service.Pay(ra, { start = 21600 }, 1))
 check("eight limited, five hatchable", #C.VoidCollection == 8 and #C.ForestPets == 5 and C.Get("VoidDragon").Limited)
+-- A TEST 20 save keeps all five awards, even after advancing to the new threshold.
+local legacy = {Wins=30, Starhearts=0, DragonAwarded=true, DragonMilestones={Heart2=true,Heart4=true,EmberFang=true,EclipseFox=true}}
+check("prior winners retain their rewards without duplicate grants",not service.DragonReward(a,legacy) and legacy.Starhearts==0 and grants==3)
+local roll, lastSize = random.NextNumber, nil
+random.NextNumber = function() return 0 end
+Data.AddPet=function(_, id, size)
+	assert(id=="VoidDragon")
+	lastSize=size
+	return {}
+end
+local profile={Wins=30,Starhearts=0,DragonMilestones={Heart2=true,Heart4=true,EmberFang=true,EclipseFox=true}}
+service.DragonReward(b,profile)
+check("dragon growth can reach Titan",lastSize=="Titan" and profile.DragonAwarded)
+random.NextNumber,Data.AddPet=roll,saved
 local totalPets = 0
 for _, zone in load("ZoneConfig").Zones do
 	local prev = 0

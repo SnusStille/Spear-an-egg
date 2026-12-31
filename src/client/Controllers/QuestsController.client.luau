@@ -691,6 +691,17 @@ end)
 
 local object9 = new("BindableFunction", { Name = "QuestsApi" }, script)
 function object9.OnInvoke(kind: string)
+	if kind == "Preview" then
+		if not v2 or not v2.on then return nil end
+		local first
+		for _, q in ipairs(v2.quests or {}) do
+			if not q.claimed then
+				first = first or q
+				if q.progress >= q.need and v2.rewardsOn then return q end
+			end
+		end
+		return first or {text = "Daily quests complete", progress = 1, need = 1}
+	end
 	if kind == "Open" then
 		open()
 	elseif kind == "Close" or debounce then

@@ -214,9 +214,19 @@ function Realm.DragonReward(player, research)
 				or (data.DiscoveredPets and data.DiscoveredPets[id])
 			then
 				paid[id] = true
-			elseif Data.AddPet(player, id, "Normal", "Normal", { Locked = true, Fresh = true }) then
-				paid[id] = true
-				last = spec.DisplayName
+			else
+				-- The reward always has the larger base rig. Only bonus size is random.
+				local size = "Normal"
+				if id == Pets.VoidDragon.Id then
+					for i, chance in Mutations.GrowthChain(1) do
+						if rng:NextNumber() >= chance then break end
+						size = Mutations.Sizes[i + 1].Id
+					end
+				end
+				if Data.AddPet(player, id, size, "Normal", { Locked = true, Fresh = true }) then
+					paid[id] = true
+					last = spec.DisplayName
+				end
 			end
 		end
 	end
@@ -237,7 +247,7 @@ local function setupPets()
 		-- Bake the companion size into a fresh model so a later ScaleTo(1)
 		-- in the inventory doesn't restore a full-size boss.
 		local copy = kit.Void_Dragon:Clone()
-		copy:ScaleTo(0.31)
+		copy:ScaleTo(0.56)
 		copy:PivotTo(CFrame.identity)
 		local companion = Instance.new("Model")
 		companion.Name = Pets.VoidDragon.Id

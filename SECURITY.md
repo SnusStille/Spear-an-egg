@@ -94,7 +94,9 @@ exposed keys. URLs in code are `roblox.com/asset` / asset-delivery only.
    once per pet. Offline Cash uses a one-use session token and the
    server's saved balance. The client cannot
    choose the damage, victory count or companion grant. Returning through
-   the portal requires server proximity validation.
+   the portal requires server proximity validation. PetInventory Base uses
+   only the server-assigned plot in Realm I, checks ownership and activity,
+   and allows at most one return every five seconds.
 5. **Verify asset ownership.** Animation/audio/model asset IDs in the
    place were uploaded under the previous account. Under a new owner they
    must be re-uploaded/transferred or they will fail to load. Test every

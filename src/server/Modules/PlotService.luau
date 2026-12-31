@@ -466,7 +466,24 @@ function PlotService.Init()
 			local data = DataService.Get(player)
 			if not data then return { ok = false, reason = "no_data" } end
 			if type(a) == "string" and #a > 4096 then return { ok = false, reason = "invalid" } end
-			if action == "Lock" then
+			if action == "Base" then
+				-- SECURITY: never accept a plot, position or destination from the client.
+				for _, state in { "RealmPreview", "RealmReturning", "GiantEggFight", "IsThrowing", "IsTraining", "InEncounter" } do
+					if player:GetAttribute(state) then return { ok = false, reason = "busy" } end
+				end
+				local plot = PlotService.GetPlot(player)
+				local char = player.Character
+				local root = char and char:FindFirstChild("HumanoidRootPart")
+				local hum = char and char:FindFirstChildOfClass("Humanoid")
+				if not plot or plot:GetAttribute("OwnerUserId") ~= player.UserId or not root or root.Anchored
+					or not hum or hum.Health <= 0 or hum.SeatPart then return { ok = false, reason = "unavailable" } end
+				local dest = PlotSpot.Return(plot)
+				if not dest or not DataService.Allow(player, "base", 0.2, 1) then return { ok = false, reason = "wait" } end
+				root.AssemblyLinearVelocity = Vector3.zero
+				root.AssemblyAngularVelocity = Vector3.zero
+				char:PivotTo(dest)
+				return { ok = true }
+			elseif action == "Lock" then
 				local uid = a
 				if type(uid) ~= "string" or not data.Pets[uid] then
 					return { ok = false, reason = "missing" }

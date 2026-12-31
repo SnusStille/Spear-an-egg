@@ -77,8 +77,9 @@ Mining checks the equipped tool. Each vein recharges in 60 seconds per player.
 The inventory and hotbar share the reserved tool key `@pickaxe`.
 The server owns attacks, dodges, damage and payouts.
 DragonRise announces each five-minute encounter in both realms. DragonUntil
-also serves late arrivals. Lifetime wins award companions at 1, 3 and 5,
-Starhearts at 2 and 4 and another heart every third win after 5.
+also serves late arrivals. Lifetime wins award companions at 1, 10 and 30,
+Starhearts at 5 and 20 and another heart every third win after 30.
+The stored keys Heart2 and Heart4 remain stable for previous winners.
 The server verifies the round, milestones, offer and ownership. One
 Starheart increases an eligible pet's income by 50% once.
 PetIndexController
@@ -89,7 +90,7 @@ Handlers by service:
 | --- | --- | --- |
 | AdminService | LiveEventAdmin, OwnerAdmin, RealmLaunchAdmin, FeedbackAdmin, Feedback | — |
 | DataService | — | SetSetting, UpdateLogSeen, friend-boost pings |
-| PlotService | PetInventory (lock/sell/hotbar/place/pickup) | CarryPet etc. |
+| PlotService | PetInventory (lock/sell/hotbar/place/pickup/Base) | CarryPet etc. |
 | ProgressionService | DailyReward, LuckySpin, OfflineIncome, Achievements, HunterGuild | — |
 | ShopService | SpearShop, RedeemCode, IndexClaim, Purchase | PurchaseResult |
 | ThrowService | VoidSpear, EggEncounterPick, TutorialEggPick | MeterStart, ThrowRequest, HatchSkip, ThrowReturn, ThrowStarted (server→client) |

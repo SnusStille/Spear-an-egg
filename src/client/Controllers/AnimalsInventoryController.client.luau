@@ -77,9 +77,11 @@ local object = new("Frame", {
 }, instance)
 HudStyle.corner(object, 14)
 
-local text2 = text(object, "Heading", "Inventory", 24, UDim2.fromOffset(14, 8), UDim2.fromOffset(145, 28), 4)
+local text2 = text(object, "Heading", "Inventory", 24, UDim2.fromOffset(78, 8), UDim2.fromOffset(135, 28), 4)
+new("UITextSizeConstraint", {MaxTextSize=24}, text2)
 text2.TextXAlignment = Enum.TextXAlignment.Left
-local text3 = text(object, "AnimalCount", "Pets: 0", 13, UDim2.fromOffset(15, 36), UDim2.fromOffset(120, 18), 4)
+local text3 = text(object, "AnimalCount", "Pets: 0", 13, UDim2.fromOffset(79, 36), UDim2.fromOffset(115, 18), 4)
+new("UITextSizeConstraint", {MaxTextSize=13}, text3)
 text3.TextXAlignment = Enum.TextXAlignment.Left
 text3.TextColor3 = color2
 local textBox = new("TextBox", {
@@ -104,7 +106,7 @@ guiObject3.TextSize = 25
 
 local scroller = new("ScrollingFrame", {
 	Name = "BagGrid",
-	Position = UDim2.fromOffset(12, 62), Size = UDim2.new(1, -24, 1, -72), BackgroundTransparency = 1, BorderSizePixel = 0,
+	Position = UDim2.fromOffset(78, 62), Size = UDim2.new(1, -90, 1, -72), BackgroundTransparency = 1, BorderSizePixel = 0,
 	CanvasSize = UDim2.new(),
 	AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, ScrollBarThickness = 4,
 	ScrollBarImageColor3 = color2,
@@ -114,7 +116,7 @@ local scroller = new("ScrollingFrame", {
 local object2 = new("UIGridLayout", {
 	CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder,
 }, scroller)
-local text4 = text(object, "Empty", "", 18, UDim2.fromScale(0.5, 0.56), UDim2.new(1, -36, 0, 72), 4)
+local text4 = text(object, "Empty", "", 18, UDim2.new(0.5, 33, 0.5, 26), UDim2.new(1, -100, 0, 72), 4)
 text4.AnchorPoint = Vector2.new(0.5, 0.5)
 text4.TextWrapped = true
 text4.TextColor3 = color2
@@ -142,6 +144,7 @@ new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new
 local debounce = false
 local flag = false
 local text5 = "Backpack"
+local category, tabs = "All", {}
 local v = 1
 local list = { "Income", "Rarity", "Newest" }
 local valuesByKey = {}
@@ -217,6 +220,7 @@ local function showConfirm(p, name)
 end
 
 local function openView(p)
+	category = "All"
 	text5 = p
 	hidePopup()
 	textBox.Text = ""
@@ -224,6 +228,21 @@ local function openView(p)
 	fn()
 end
 
+-- The first tab includes every bag item. Location filters remain in Options.
+for i, key in {"All","Pets","Tools","Items"} do
+	local tab = button(object, key, key, UDim2.new(0,8, (i-1)*0.25, 4), UDim2.new(0,61,0.25,-8), 5)
+	tab.TextScaled = true
+	new("UITextSizeConstraint", {MaxTextSize=15}, tab)
+	tabs[key] = tab
+	tab.Activated:Connect(function()
+		if flag or HotbarDrag.IsDragging() then return end
+		hidePopup()
+		text5, category = "Backpack", key
+		textBox.Text = ""
+		scroller.CanvasPosition = Vector2.zero
+		fn()
+	end)
+end
 guiObject2.Activated:Connect(function()
 	if not debounce or flag or HotbarDrag.IsDragging() then return end
 	if scrollingFrame.Visible then
@@ -266,10 +285,15 @@ local function fit()
 	local clamped = math.min(390, math.floor(absoluteSize.Y * 0.48), absoluteSize.Y - backpackClearance - 52)
 	instance.Position = UDim2.new(0.5, 0, 1, -backpackClearance)
 	instance.Size = UDim2.fromOffset(xOffset, math.max(150, clamped))
-	local clamped2 = math.max(3, math.floor((xOffset - 24) / 100))
-	local rounded = math.floor((xOffset - 29 - (clamped2 - 1) * 6) / clamped2)
+	local clamped2 = math.max(2, math.floor((xOffset - 90) / 94))
+	local rounded = math.floor((xOffset - 95 - (clamped2 - 1) * 6) / clamped2)
 	object2.CellSize = UDim2.fromOffset(rounded, rounded)
-	textBox.Size = UDim2.fromOffset(math.max(65, math.min(205, xOffset - 240, xOffset * 0.29)), 35)
+	local searchWidth = math.clamp(xOffset - 310, 52, 205)
+	textBox.Size = UDim2.fromOffset(searchWidth, 35)
+	for _, heading in {text2,text3} do
+		heading.TextScaled = true
+		heading.Size = UDim2.fromOffset(math.max(48, xOffset - 175 - searchWidth), heading.Size.Y.Offset)
+	end
 end
 
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
@@ -524,7 +548,7 @@ fn = function()
 				v4 = flag
 			end
 			local v5 = valuesByKey[name]
-			if v4 then
+			if v4 and (category == "All" or category == "Pets") then
 				count += 1
 				local searchable = table.concat({ v3.Name or stringValue.Value, v3.Rarity or "",
 					stringValue:GetAttribute("Visual") or "", stringValue:GetAttribute("Size") or "",
@@ -577,14 +601,22 @@ fn = function()
 		else ("Pets: %d"):format(if text5 == "Backpack" then count2 else count)
 	local hearts = LocalPlayer:GetAttribute("Starhearts") or 0
 	local pinned = table.find(HotbarDrag.BarList, "@pickaxe") ~= nil
-	axeCard.Visible = ((text5 == "Backpack" and not pinned) or (text5 == "On hotbar" and pinned))
+	axeCard.Visible = (category == "All" or category == "Tools") and ((text5 == "Backpack" and not pinned) or (text5 == "On hotbar" and pinned))
 		and LocalPlayer:GetAttribute("RiftPickaxe") == true
 		and ("rift pickaxe"):find(pattern, 1, true) ~= nil
-	heartCard.Visible = text5=="Backpack" and hearts>0 and ("starheart"):find(pattern,1,true)~=nil
+	heartCard.Visible = (category == "All" or category == "Items") and text5=="Backpack" and hearts>0 and ("starheart"):find(pattern,1,true)~=nil
 	heartCaption.Text = "Starheart ×"..hearts
 	if axeCard.Visible then axePreview() end
 	text4.Visible = #list == 0 and not axeCard.Visible and not heartCard.Visible
-	if pattern ~= "" and count > 0 then
+	for key, tab in tabs do
+		tab.BackgroundColor3 = if category == key then Color3.fromRGB(28,139,220) else Color3.fromRGB(8,14,30)
+	end
+	if category == "Tools" or category == "Items" then
+		text3.Text = category
+		text4.Text = if pattern ~= "" then "No matches." elseif category == "Tools"
+			then (if pinned then "Pickaxe on hotbar" else "Get a pickaxe at the Void Shop.")
+			else "Earn Starhearts in the Void."
+	elseif pattern ~= "" and count > 0 then
 		text4.Text = "No matching animals."
 	elseif text5 ~= "Backpack" then
 		text4.Text = "No animals " .. string.lower(text5) .. "."
@@ -627,6 +659,7 @@ local function openMenu()
 	if debounce or LocalPlayer:GetAttribute("IsThrowing") == true then return end
 	debounce = true
 	MenuMotion.Opened("Animals")
+	category = "All"
 	text5 = "Backpack"
 	textBox.Text = ""
 	scroller.CanvasPosition = Vector2.zero

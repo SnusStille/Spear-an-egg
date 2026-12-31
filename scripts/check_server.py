@@ -376,6 +376,7 @@ reset() d=D.Load(plr)
 mods.PetConfig={WorldHasRealPets=mods.PetConfig.WorldHasRealPets,List={{Id="Meadow_1",DisplayName="Mouse"}},Get=function() return {DisplayName="Mouse"} end,GetMoneyPerSecond=function() return 4 end}
 mods.MutationConfig={IsSize=nop,IsVisual=nop,Apply=function(income) return income end,ShouldAutoLock=nop}
 reset() d=D.Load(plr)
+mods.PlotSpot={Return=function(plot) return plot.Spawn end}
 mods.PlotService=factories.PlotService()
 mods.ThrowService=factories.ThrowService()
 mods.PlotService.Init() mods.ThrowService.Init()
@@ -438,6 +439,24 @@ check("invalid hatch input preserves pending token",not remote.EggEncounterPick.
 check("hatch + tutorial",remote.EggEncounterPick.OnServerInvoke(plr,"test",1).ok and d.Pets.h1 and d.TutorialStep==2)
 check("one hatch per pick",not remote.TutorialEggPick.OnServerInvoke(plr,"test",1).ok and d.TotalHatches==1)
 local inv=remote.PetInventory.OnServerInvoke
+do
+ local prior=plr.RealmPreview
+ plr.RealmPreview=true
+ check("base cannot bypass return gate",inv(plr,"Base",999).reason=="busy")
+ plr.RealmPreview=prior
+ local previous,original=plr.Character,mods.PlotService.Assigned[plr]
+ local landed
+ plr.Character={FindFirstChild=function() return {} end,FindFirstChildOfClass=function() return {Health=100} end,PivotTo=function(_,cf) landed=cf end}
+ local plot=table.clone(node)
+ plot.Spawn="home"
+ plot.OwnerUserId=plr.UserId+1
+ mods.PlotService.Assigned[plr]=plot
+ check("base rejects another plot",not inv(plr,"Base","elsewhere").ok and not landed)
+ plot.OwnerUserId=plr.UserId
+ check("base server-owned destination",inv(plr,"Base","elsewhere").ok and landed=="home")
+ check("base cooldown",not inv(plr,"Base").ok)
+ plr.Character,mods.PlotService.Assigned[plr]=previous,original
+end
 check("unowned hotbar tool",inv(plr,"SetHotbar",{"@pickaxe","h1","h1"}).ok and d.Hotbar=="h1")
 d.VoidResearch.Pickaxe=true
 check("hotbar tool between pets",inv(plr,"SetHotbar",{"h1","@pickaxe","@pickaxe"}).ok and d.Hotbar=="h1,@pickaxe" and plr.HotbarCustom)

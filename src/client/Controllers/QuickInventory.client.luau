@@ -409,14 +409,21 @@ local function fit()
 
 	local v = if absoluteSize.X < 1000 then 0.93 else 0.76
 	local scale = math.min(1.12, absoluteSize.X * v / 820, math.max(0.48, absoluteSize.Y / 700))
-	local sum = math.min(#slots, 9) + 1 + (guiObject.Visible and 1 or 0)
-	local xOffset = sum * 82 - 4 + 4
+	local sum = math.min(#slots, 9) + 1 + (if spearShown() then 1 else 0) + (guiObject.Visible and 1 or 0)
+	local xOffset = sum * 82
+	scale = math.min(scale, absoluteSize.X * v / xOffset)
 	local isTouch = TouchLayout.IsTouch()
 	local v3 = if isTouch then 20 else 8
 
 	if isTouch then
 		local maxX, v4 = touchSpan(absoluteSize)
-		scale = math.max(scale, math.min(scale * 1.18, (v4 - maxX) / 820))
+		local span = v4 - maxX
+		if span < sum * 34 then
+			-- Lift a crowded bar above the jump button on narrow touch displays.
+			v3 = math.min(125, math.floor(absoluteSize.Y * 0.28))
+			maxX, v4 = 6, absoluteSize.X - 6
+		end
+		scale = math.min(scale * 1.18, (v4 - maxX) / xOffset)
 		local product = xOffset * scale
 		local halfX = math.clamp(absoluteSize.X / 2, maxX + product / 2, math.max(maxX + product / 2, v4 - product / 2))
 		if not away then object.Position = UDim2.new(0, math.floor(halfX + 0.5), 1, -v3) end
@@ -425,7 +432,7 @@ local function fit()
 	end
 	object2.Scale = scale
 	object.Size = UDim2.fromOffset(xOffset, 82)
-	instance2.Position = UDim2.fromOffset(if guiObject.Visible then 41 else 0, 0)
+	instance2.Position = UDim2.fromOffset(0, 0)
 	instance:SetAttribute("BackpackWidth", math.floor(scale * 820 + 0.5))
 	instance:SetAttribute("BackpackClearance", math.ceil(scale * 82 + v3 + 8))
 end
@@ -591,7 +598,7 @@ local function relayout()
 		if layoutOrder > 9 then slot.frame.Visible = false end
 	end
 	guiObject.Visible = v and #slots < 9
-	instance.Enabled = (#slots > 0 or spearShown() or v) and not hidden()
+	instance.Enabled = not hidden()
 	fit()
 	mountVisible()
 	local barList = {}
@@ -717,7 +724,7 @@ local function bindInventory(instance)
 end
 
 local function refreshVisible()
-	instance.Enabled = (#slots > 0 or spearShown() or v) and not hidden()
+	instance.Enabled = not hidden()
 	if instance.Enabled then
 		fit()
 		task.defer(function()
@@ -785,6 +792,22 @@ local function animalsApi(p: string)
 	local animalsApi2 = animalsInventoryController and animalsInventoryController:FindFirstChild("AnimalsApi")
 	if animalsApi2 then task.spawn(function() pcall(function() animalsApi2:Invoke(p) end) end) end
 end
+-- Always the last tile. It is not a numbered slot or a drop target.
+local bag = new("ImageButton", {
+	Name = "Inventory", LayoutOrder = 999, Size = UDim2.fromOffset(78,78),
+	BackgroundColor3 = Color3.fromRGB(17,21,39), BackgroundTransparency = 0.21,
+	BorderSizePixel = 0, Image = "",
+}, instance2)
+HudStyle.corner(bag,12)
+HudStyle.stroke(bag,2,Color3.fromRGB(192,225,255),false,0.28)
+new("ImageLabel", {
+	Name="Bag", Image="rbxasset://textures/ui/TopBar/inventoryOn.png",
+	Position=UDim2.fromScale(0.19,0.19), Size=UDim2.fromScale(0.62,0.62),
+	BackgroundTransparency=1, ScaleType=Enum.ScaleType.Fit,
+}, bag)
+bag.Activated:Connect(function()
+	if not hidden() and not HotbarDrag.IsDragging() then animalsApi("Toggle") end
+end)
 local function bagOpen()
 	local animalsGui = LocalPlayer.PlayerGui:FindFirstChild("AnimalsGui")
 	return animalsGui ~= nil and animalsGui.Enabled

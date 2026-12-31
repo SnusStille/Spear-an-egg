@@ -779,7 +779,7 @@ PetConfig.ForestPets = {}
 PetConfig.VoidCollection = {}
 PetConfig.BossPets = {}
 PetConfig.VoidOdds = { 45, 28, 16, 8, 3 }
-PetConfig.DragonGoal = 5
+PetConfig.DragonGoal = 30
 PetConfig.PickaxePrice = 3e36
 
 -- Stable IDs preserve ownership and old index entries when a pet moves to the egg.
@@ -807,11 +807,12 @@ forestPet("JadeRex", "Jade Oracle", "Rift_6", "Divine", 150 * base, Color3.fromR
 local cap = dict.ShatteredReality_6.Income
 local ember = forestPet("EmberFang", "Ember Reaper", "Rift_3", "Divine", cap * 1.05, Color3.fromRGB(255, 115, 49), 1)
 local warden =
-	forestPet("EclipseFox", "Twilight Warden", "Rift_5", "Divine", cap * 1.125, Color3.fromRGB(213, 148, 255), 3)
-PetConfig.VoidDragon = forestPet("VoidDragon", "Void Dragon", nil, "Cosmic", cap * 1.2, Color3.fromRGB(252, 98, 222), 5)
-local function heartPrize(goal)
+	forestPet("EclipseFox", "Twilight Warden", "Rift_5", "Divine", cap * 1.125, Color3.fromRGB(213, 148, 255), 10)
+PetConfig.VoidDragon = forestPet("VoidDragon", "Void Dragon", nil, "Cosmic", cap * 1.2, Color3.fromRGB(252, 98, 222), PetConfig.DragonGoal)
+-- Keep TEST 20 reward keys, independent of the displayed threshold.
+local function heartPrize(goal, key)
 	return {
-		Id = "Heart" .. goal,
+		Id = key,
 		Goal = goal,
 		Hearts = 1,
 		DisplayName = "Starheart",
@@ -819,7 +820,7 @@ local function heartPrize(goal)
 		Tint = Color3.fromRGB(255, 105, 159),
 	}
 end
-PetConfig.DragonRewards = {ember, heartPrize(2), warden, heartPrize(4), PetConfig.VoidDragon}
+PetConfig.DragonRewards = {ember, heartPrize(5, "Heart2"), warden, heartPrize(20, "Heart4"), PetConfig.VoidDragon}
 
 function PetConfig.Get(key: string)
 	return dict[key]

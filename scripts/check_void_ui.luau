@@ -102,7 +102,7 @@ end},HudAssets={Icons={Trophy="icon"}}, FxKit={T={crystal="crystal"}},
 	NoticeBanner = { Show = nop },
 	ShopFxAssets = { Glow = "glow" },
 	PetConfig = {
-		DragonGoal=5,Get=function() return {Rarity="Mythic"} end,
+		DragonGoal=30,Get=function() return {Rarity="Mythic"} end,
   PickaxePrice=3e36,GetMoneyPerSecond=function() 			return 1e33
 end,
 		VoidOdds = {45,28,16,8,3},
@@ -227,7 +227,7 @@ ui.prev.Activated.fire()
 assert(ui.page.Text == "log 6")
 ui.back.Activated.fire()
 assert(ui.shop.Visible)
-assert(ui.milestone.Text:find("4 / 5"))
+assert(ui.milestone.Text:find("4 / 30"))
 for i, w in { 45, 28, 16, 8, 3 } do
 	assert(ui.opts[i].chance.Text == w .. "%")
 end
@@ -336,7 +336,7 @@ table.insert(carried, item)
 p.dragon = true
 p.wins=5
 msg("Shop", 3, {})
-assert(ui.milestone.Text:find("5 / 5"))
+assert(ui.milestone.Text:find("5 / 30"))
 assert(not source:find("forgeTab", 1, true))
 ui.close()
 clock += 6
@@ -349,7 +349,7 @@ end
 for i = 1, 5 do
 	table.insert(
 		modules.PetConfig.DragonRewards,
-		{ Id = "Duskmaw", DisplayName = "Boss " .. i, Goal=i,Hearts=if i%2==0 then 1 else nil,Rarity="Divine", Tint = r.Color3.new(0.3, 0.4, 0.7), Income = i * 10 }
+		{ Id = "Duskmaw", DisplayName = "Boss " .. i, Goal=({1,5,10,20,30})[i],Hearts=if i%2==0 then 1 else nil,Rarity="Divine", Tint = r.Color3.new(0.3, 0.4, 0.7), Income = i * 10 }
 	)
 end
 modules.PetConfig.Get = function()

@@ -4663,7 +4663,7 @@ do
 		local pos = UDim2.fromOffset
 		local gold, mint = fromRGB(255, 221, 100), fromRGB(162, 255, 218)
 		local mutations = require(Shared:WaitForChild("MutationConfig"))
-		local panel = card(list3, pos(740,361), fromRGB(15,209,188), fromRGB(15,102,105), fromRGB(12,21,45))
+		local panel = card(list3, pos(740,361), fromRGB(114,240,255), fromRGB(35,128,233), fromRGB(34,24,106))
 		panel.Name = "SantaShop"
 		local showcase =
 			new("Frame", { Position = pos(0, 0), Size = pos(740, 230), BackgroundTransparency = 1, ZIndex = 5 }, panel)
@@ -4710,12 +4710,12 @@ do
 			slash.Rotation = 24
 			slash.BackgroundTransparency = 0.89
 		end
-		vgrad(ribbon, fromRGB(205, 46, 74), fromRGB(112, 19, 57))
+		grad(ribbon, {{0,fromRGB(24,113,214)}, {0.52,fromRGB(41,63,174)}, {1,fromRGB(70,23,134)}}, 10)
 		stroke(ribbon, 1.5, gold, true)
 		local shelf = tile(panel, "Frame", 7, 222, 726, 132, fromRGB(10, 26, 47), 12)
 		shelf.ZIndex = 3
 		shelf.BackgroundTransparency = 0.22
-		stroke(shelf, 1.5, fromRGB(44, 128, 127), true)
+		stroke(shelf, 1.5, fromRGB(107, 196, 255), true)
 		for i = 1, 3 do
 			tile(shelf, "Frame", 180 * i + 2, 9, 2, 58, fromRGB(51, 99, 108), 1)
 		end
@@ -4738,7 +4738,7 @@ do
 			},
 			panel
 		)
-		local heading = caption(panel, "SANTA SHOP", 56, 8, 194, 38, 28, white)
+		local heading = caption(panel, "SANTA SHOP", 56, 7, 195, 38, 29, white)
 		-- Falling ice follows the two edges of the pedestal, never the prices.
 		local flakes = {}
 		for i = 1, 12 do
@@ -4771,12 +4771,12 @@ do
   grad(heading,{{0,fromRGB(255,250,150)},{1,fromRGB(255,196,40)}})
 		caption(
 			panel,
-			if studio then "SANTA EGG   •   STUDIO TEST" else "SANTA EGG   •   1 PET PER EGG",
+			if studio then "SANTA EGG   •   STUDIO TEST" else "CHRISTMAS EGG",
 			235,
 			13,
 			332,
 			29,
-			18,
+			25,
 			white
 		)
 		local details = glossyButton(
@@ -4798,7 +4798,8 @@ do
 		local function buildEgg()
 			local frame = scene(showcase, 0, 51, 152, 167)
 			eggView = frame
-			local red, dark = fromRGB(247, 26, 50), fromRGB(29, 15, 44)
+			local red, dark = fromRGB(252,29,71), fromRGB(178,13,44)
+			local ice = fromRGB(26,144,255)
 			local amber = fromRGB(255, 166, 25)
 			local function piece(cf, size, tint, ball)
 				new("Part", {
@@ -4814,11 +4815,11 @@ do
 			for i, w in { 2.45, 3.32, 3.88, 4.12, 4.12, 3.95, 3.62, 3.24, 2.85, 2.24, 1.55, 0.94 } do
 				local y = (i - 6)*0.43
 				local belt = i == 4 or i == 5
-				local tint = if belt then dark elseif i == 9 then white else red
+				local tint = if belt then red elseif i == 9 then white elseif i > 9 then dark else ice:Lerp(mint,i/15)
 				for j = 0, 3 do
 					piece(CFrame.new(0,y,0)*CFrame.Angles(0,j*math.pi/4,0), Vector3.new(w*0.42,0.44,w), tint)
 				end
-				if i < 9 and not belt then block(0,y,w/2,0.47,0.445,0.055,white) end
+				if i < 9 and not belt then block(0,y,w/2,0.54,0.445,0.065,red) end
 			end
 			for j=0,13 do
 				local a = j * math.pi/7
@@ -4833,6 +4834,13 @@ do
 				piece(ring*CFrame.new(0,2.06,1.16),Vector3.one*.19,red,true)
 				piece(ring*CFrame.new(0,-1.25,1.96), Vector3.new(1.34,.095,.13),gold)
 			end
+			for _, side in {-1,1} do
+				local bow=CFrame.new(0,2.14,1.04)*CFrame.Angles(0,0,side*0.34)
+				piece(bow*CFrame.new(side*0.78,0,0),Vector3.new(1.7,0.89,0.64),red,true)
+				piece(bow*CFrame.new(side*0.91,0,0.22),Vector3.new(0.91,0.35,0.29),dark,true)
+				piece(bow*CFrame.new(side*0.32,-0.43,0),Vector3.new(0.44,1.18,0.17),red)
+			end
+			piece(CFrame.new(0,2.21,1.45)*CFrame.Angles(0,0,math.pi/4),Vector3.new(.73,.73,.32),gold)
 			piece(CFrame.new(.14,2.69,0),Vector3.one*.85,white,true)
 			for i=0,3 do
 				piece(CFrame.new(.14,2.86,.45)*CFrame.Angles(0,0,i*math.pi/4), Vector3.new(.115,if i%2==0 then .86 else .58,.1),gold)
@@ -4857,11 +4865,13 @@ do
 		for i, pet in ProductCatalog.SantaPets do
 			local rarity = PetConfig.Get(pet.Id).Rarity
 			local divine = rarity == "Divine"
-			local card = tile(showcase, "Frame", 150 + (i-1)*97, 57, 90, 158, white, 10)
+			-- Rising plinths share one baseline. Odds use the live catalog weights.
+			local rise = (i-1)*4
+			local card = tile(showcase, "Frame", 150 + (i-1)*97, 78-rise, 90, 137+rise, white, 10)
 			card.Name = pet.Id
 			vgrad(
 				card,
-				if divine then fromRGB(173, 98, 52) else tones[i]:Lerp(fromRGB(48, 29, 75), 0.49),
+				if divine then fromRGB(255, 139, 43) else tones[i]:Lerp(fromRGB(44, 30, 103), 0.33),
 				fromRGB(32, 16, 56)
 			)
 			stroke(card, if divine then 3 else 1.5, tones[i], true)
@@ -4879,7 +4889,7 @@ do
 				card
 			)
 			-- Stage each pet above its own pool of light.
-			local shadow = tile(card, "Frame", 16, 98, 58, 7, tones[i], 4)
+			local shadow = tile(card, "Frame", 16, 88+rise, 58, 7, tones[i], 4)
 			shadow.BackgroundTransparency = 0.42
 			new(
 				"ImageLabel",
@@ -4902,8 +4912,8 @@ do
 				sparkle(card, pos(5, 24), 15, gold, 1.32)
 				sparkle(card, pos(71, 86), 17, white, 2.1)
 			end
-			local stripe = tile(card, "Frame", 4, 111, 82, 42, fromRGB(35, 19, 51), 8)
-			caption(stripe, pet.Name, 3, 1, 76, 40, 14, if divine then gold else white)
+			local stripe = tile(card, "Frame", 4, 95+rise, 82, 38, fromRGB(15, 15, 52), 8)
+			caption(stripe, pet.Name, 3, 0, 76, 38, 14, if divine then gold else white)
 			cards[i] = card
         end
 		local lastPick = {}
@@ -4929,7 +4939,7 @@ do
 			local clone = cache.Clone(source)
 			local bounds, size = clone:GetBoundingBox()
 			clone:PivotTo(clone:GetPivot() - bounds.Position)
-			local frame = scene(cards[i], 1, 24, 88, 87)
+			local frame = scene(cards[i], 1, 24, 88, 71+(i-1)*4)
 			clone.Parent = frame
 			frame.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(-0.45, 0.2, -1).Unit * size.Magnitude * 1.55, Vector3.zero)
 			art.Fit(frame, clone, pet, true)
@@ -5010,6 +5020,7 @@ do
 			caption(panel, item.Count .. (if item.Count == 1 then " EGG" else " EGGS"), x, 225,166,22,18,if i==4 then gold else white)
 			local buy, row = glossyButton(panel, top, result, result2, pos(166, 44), pos(x, 252), nil, 10, true)
 			buy.Name = item.Key
+			if i == 4 then glintRim(buy,10,colorSequence2,56,3,0.25,7) end
 			local icon = new("ImageLabel", {
 				Name = "RobuxIcon", Image = ShopFxAssets.Robux, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit,
 				Size = pos(26,26), LayoutOrder = 1, ZIndex = 8, Visible = false,

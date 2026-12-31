@@ -1188,13 +1188,6 @@ local function topbarSettings()
 	staffVisible()
 	extras.staff = staff
 
-	local backpack = circle("Backpack", 2)
-	new("ImageLabel", {
-		Name = "Icon", BackgroundTransparency = 1, Image = "rbxasset://textures/ui/TopBar/inventoryOn.png", ScaleType = Enum.ScaleType.Fit, AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(26, 26), ZIndex = 6,
-	}, backpack.button)
-	extras.backpack = backpack
-
 	local daily = circle("Daily", 1)
 	local gift = require(Shared:WaitForChild("ShopFxAssets")).Gift
 	local object2 = new("ImageLabel", {
@@ -1329,10 +1322,10 @@ local function topbarSettings()
 	end)
 	local function place()
 		local height = GuiService.TopbarInset.Height
-		local below, y, staffHeight = HudAssets.AdminLayout(gui.AbsoluteSize.X, height)
-		staff.frame.Parent = if below then safeHUD else gui
+		staff.frame.Parent = safeHUD
+		local y = if safeHUD.AbsoluteSize.X < 590 then math.max(56,height)+59 else 61
 		staff.frame.Position = UDim2.new(1, -12, 0, y)
-		staff.frame.Size = UDim2.fromOffset(72, staffHeight)
+		staff.frame.Size = UDim2.fromOffset(68, 34)
 		staff.button.BackgroundTransparency = fn()
 		if height < 30 then
 			gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
@@ -1340,7 +1333,6 @@ local function topbarSettings()
 			guiObject.Position = UDim2.fromOffset(12, 12)
 			guiObject.Size = UDim2.fromOffset(0, 44)
 			holder.Size = UDim2.fromOffset(44, 44)
-			backpack.frame.Size = UDim2.fromOffset(44, 44)
 			log.frame.Size = UDim2.fromOffset(44, 44)
 			dailyState(44)
 			return
@@ -1351,11 +1343,9 @@ local function topbarSettings()
 		guiObject.Size = UDim2.fromOffset(0, yOffset)
 		guiObject.Position = UDim2.new(0, 8, 1, -2)
 		holder.Size = UDim2.fromOffset(yOffset, yOffset)
-		backpack.frame.Size = UDim2.fromOffset(yOffset, yOffset)
 		log.frame.Size = UDim2.fromOffset(yOffset, yOffset)
 		dailyState(yOffset)
 		instance.BackgroundTransparency = fn()
-		backpack.button.BackgroundTransparency = fn()
 		daily.button.BackgroundTransparency = fn()
 		log.button.BackgroundTransparency = fn()
 	end
@@ -1648,56 +1638,134 @@ local function refTile(
 end
 
 local hasShopCart = HudAssets.Icons.ShopCart ~= nil
-local v
 local result2, result3, result4, result5
 local titlesTile
 
 if hasShopCart then
 	local function tile(rail, row, name, icon, caption, style, delayTime)
-		return refTile(rail, HudAssets.Rail.Width / 2, HudAssets.RailRow(row, if rail == instance3 then 2 else 3), HudAssets.Rail.Tile, name, icon, caption, style, delayTime)
+		return refTile(rail, HudAssets.Rail.Width / 2, HudAssets.RailRow(row, 2), HudAssets.Rail.Tile, name, icon, caption, style, delayTime)
 	end
 	result3 = tile(instance2, 1, "Shop", "ShopBasket", "Shop", options4, 3)
 	result2 = tile(instance2, 2, "Index", "IndexBook", "Index", options4, 8)
-	local refTile2 = tile(instance2, 3, "Quests", "Quests", "Quests", options4, 9)
-	v = refTile2
-	if refTile2.icon then iconFx(refTile2.button, refTile2.icon, options2) end
-	local guiObject = new("Frame", {
-		Name = "RewardBadge",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, -4, 0, 4),
-		Size = UDim2.fromOffset(26, 26),
-		BackgroundColor3 = Color3.fromRGB(236, 28, 40),
-		Visible = false,
-		ZIndex = 9,
-	}, refTile2.holder)
-	HudStyle.corner(guiObject)
-	new("UIStroke", { Thickness = 2.6, Color = color, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, guiObject)
-	local guiObject2 = new("TextLabel", {
-		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
-		Font = HudStyle.FONT,
-		TextSize = 18,
-		TextColor3 = HudStyle.WHITE,
-		Text = "1",
-		ZIndex = 10,
-	}, guiObject)
-	new("UIStroke", { Thickness = 2, Color = color, LineJoinMode = Enum.LineJoinMode.Bevel }, guiObject2)
-	local function sync()
-		refTile2.holder.Visible = LocalPlayer:GetAttribute("QuestsOn") == true
-		local questsClaimable = math.max(0, math.floor(tonumber(LocalPlayer:GetAttribute("QuestsClaimable")) or 0))
-		setBadge(guiObject, guiObject2, questsClaimable, 26)
-		refTile2.holder:SetAttribute("Attention", questsClaimable)
-	end
-	LocalPlayer:GetAttributeChangedSignal("QuestsOn"):Connect(sync)
-	LocalPlayer:GetAttributeChangedSignal("QuestsClaimable"):Connect(sync)
-	sync()
-	refTile2.button.Activated:Connect(function()
-		local questsController = script.Parent:FindFirstChild("QuestsController")
-		local questsApi = questsController and questsController:FindFirstChild("QuestsApi")
-		if questsApi and questsApi:IsA("BindableFunction") then
-			task.spawn(function() questsApi:Invoke("Toggle") end)
+	-- One live quest teaser. The full quest menu remains the only claim UI.
+	local function shortcuts()
+		local service = game:GetService("GuiService")
+		local function chip(name, caption, w, top, bottom)
+			local b = new("TextButton", {Name=name, Text=caption, TextSize=26, Font=HudStyle.FONT,
+				TextColor3=Color3.new(1,1,1), BackgroundColor3=Color3.new(1,1,1), BorderSizePixel=0,
+				Size=UDim2.fromOffset(w,44), ZIndex=6},instance)
+			HudStyle.corner(b,11)
+			new("UIStroke",{Thickness=3,Color=HudStyle.INK,ApplyStrokeMode=Enum.ApplyStrokeMode.Border},b)
+			new("UIStroke",{Thickness=2,Color=HudStyle.INK},b)
+			new("UIGradient",{Rotation=90,Color=ColorSequence.new(top,bottom)},b)
+			UIFeedback.Bind(b)
+			return b
 		end
-	end)
+		local blue = Color3.fromRGB(68,195,255)
+		local arrow = chip("Quests","<",48,blue,Color3.fromRGB(0,102,209))
+		arrow.AnchorPoint = Vector2.new(1,0)
+		local home = chip("Base","   Base",121,Color3.fromRGB(255,215,85),Color3.fromRGB(255,117,12))
+		home.AnchorPoint = Vector2.new(0.5,0)
+		new("ImageLabel",{Image=HudAssets.Icons.Paw,Position=UDim2.fromOffset(7,7),Size=UDim2.fromOffset(29,29),
+			BackgroundTransparency=1,ZIndex=7},home)
+		local done = new("TextLabel",{Name="Ready",Text="",TextSize=15,Font=HudStyle.FONT,TextColor3=HudStyle.WHITE,
+			BackgroundColor3=Color3.fromRGB(245,55,77), Size=UDim2.fromOffset(22,22),Position=UDim2.fromOffset(-8,-5),ZIndex=9},arrow)
+		HudStyle.corner(done)
+		local card = new("TextButton",{Name="QuestPreview",AnchorPoint=Vector2.new(1,0),Text="",Visible=false,
+			BorderSizePixel=0, BackgroundColor3=Color3.fromRGB(22,21,42),BackgroundTransparency=0.08,ZIndex=6},instance)
+		HudStyle.corner(card,12)
+		HudStyle.stroke(card,2,HudStyle.INK,false,0)
+		local title = new("TextLabel",{Font=HudStyle.FONT,TextColor3=HudStyle.WHITE,TextScaled=true,Text="View quests",
+			Size=UDim2.new(1,-16,0,25),Position=UDim2.fromOffset(8,3),BackgroundTransparency=1,ZIndex=7},card)
+		new("UITextSizeConstraint",{MaxTextSize=17},title)
+		local track = new("Frame",{BackgroundColor3=Color3.fromRGB(6,10,26),BorderSizePixel=0,Position=UDim2.fromOffset(8,30),
+			Size=UDim2.new(1,-16,0,18),ZIndex=7},card)
+		HudStyle.corner(track,8)
+		local fill = new("Frame",{BackgroundColor3=Color3.fromRGB(54,199,112),BorderSizePixel=0,Size=UDim2.fromScale(0,1),ZIndex=8},track)
+		HudStyle.corner(fill,8)
+		local progress = new("TextLabel",{Font=HudStyle.FONT,TextSize=14,TextColor3=HudStyle.WHITE,Text="Open",
+			Size=UDim2.fromScale(1,1),BackgroundTransparency=1,ZIndex=9},track)
+		HudStyle.stroke(progress,1,HudStyle.INK,false,0)
+		local function api()
+			local ctrl=script.Parent:FindFirstChild("QuestsController")
+			return ctrl and ctrl:FindFirstChild("QuestsApi")
+		end
+		local generation = 0
+		local function layout()
+			local w=instance.AbsoluteSize.X
+			local inset=math.max(56, service.TopbarInset.Height)
+			local y=if w < 590 then inset+5 else 7
+			local enabled=LocalPlayer:GetAttribute("QuestsOn") == true
+			local n=LocalPlayer:GetAttribute("QuestsClaimable") or 0
+			done.Text,done.Visible=tostring(n),n>0
+			arrow.Visible=enabled
+			if not enabled then card.Visible=false end
+			card.Size=UDim2.fromOffset(math.clamp(w-102,160,282),55)
+			card.Position=UDim2.new(1,-90,0,if w < 920 then inset+5 else y)
+			arrow.Position=UDim2.new(1,-12,0,y)
+			arrow.Text=if card.Visible then ">" else "<"
+			home.Visible=not LocalPlayer:GetAttribute("RealmPreview") and not LocalPlayer:GetAttribute("RealmReturning")
+				and not LocalPlayer:GetAttribute("GiantEggFight") and not (card.Visible and w<920)
+			home.Position=UDim2.new(0.5,0,0,if w<1180 then inset+5 else 8)
+			if result5 and result5.extras then
+				result5.extras.staff.frame.Position=UDim2.new(1,-12,0,y+54)
+			end
+		end
+		arrow.Activated:Connect(function()
+			generation+=1
+			local current=generation
+			card.Visible=not card.Visible
+			layout()
+			if card.Visible then
+				if not service.ReducedMotionEnabled then
+					card.Position=UDim2.new(1,-50,0,card.Position.Y.Offset)
+					HudStyle.tween(card,0.15,{Position=UDim2.new(1,-90,0,card.Position.Y.Offset)})
+				end
+				task.spawn(function()
+					while card.Visible and current==generation do
+						local handler=api()
+						local q=handler and handler:Invoke("Preview")
+						if q then
+							local need=math.max(1,q.need)
+							title.Text=q.text
+							fill.Size=UDim2.fromScale(math.clamp(q.progress/need,0,1),1)
+							progress.Text=if q.progress>=need then "View rewards" else math.min(q.progress,need).." / "..need
+						end
+						task.wait(0.5)
+					end
+				end)
+			end
+		end)
+		card.Activated:Connect(function()
+			card.Visible=false
+			layout()
+			local handler=api()
+			if handler then handler:Invoke("Open") end
+		end)
+		local busy=false
+		home.Activated:Connect(function()
+			if busy then return end
+			busy=true
+			local ok,reply=pcall(function() return ReplicatedStorage.Remotes.PetInventory:InvokeServer("Base") end)
+			if ok and reply and reply.ok then
+				for seconds=5,1,-1 do home.Text="   "..seconds.."s" task.wait(1) end
+			else
+				home.Text="   Busy"
+				task.wait(1)
+			end
+			home.Text="   Base"
+			busy=false
+		end)
+		for _,key in {"QuestsOn","QuestsClaimable","RealmPreview","RealmReturning","GiantEggFight"} do
+			LocalPlayer:GetAttributeChangedSignal(key):Connect(layout)
+		end
+		instance:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+		service:GetPropertyChangedSignal("TopbarInset"):Connect(layout)
+		instance:GetAttributeChangedSignal("NavHidden"):Connect(function()
+			if instance:GetAttribute("NavHidden") then card.Visible=false arrow.Text="<" else task.defer(layout) end
+		end)
+		layout()
+	end
 
 	result4 = tile(instance3, 1, "Animals", "Paw", "Pets", options4, 6)
 	local refTile4 = tile(instance3, 2, "Trophy", "Trophy", "Titles", options4, 11)
@@ -1741,6 +1809,7 @@ if hasShopCart then
 	end)
 
 	result5 = topbarSettings()
+	shortcuts()
 	if result3.icon then iconFx(result3.button, result3.icon, options) end
 	if result2.icon then iconFx(result2.button, result2.icon, options2) end
 	if result4.icon then iconFx(result4.button, result4.icon, options3) end
@@ -1768,8 +1837,7 @@ task.spawn(function()
 	for _, childNames in ipairs({
 		{ result2, "PetIndexGui" }, { result3, "RobuxShopGui" }, { result5, "SettingsPanel" },
 		{ result4, "CreaturePanelGui" }, { titlesTile, "TitlesGui" },
-		{ extras.backpack, "AnimalsGui" }, { extras.daily, "DailyRewardsGui" }, { extras.log, "UpdateLogGui" },
-		{ v, "QuestsGui" },
+		{ extras.daily, "DailyRewardsGui" }, { extras.log, "UpdateLogGui" },
 	}) do
 		local childName, childName2 = childNames[1], childNames[2]
 		if childName and childName.setSelected then
@@ -1953,11 +2021,6 @@ if result5 and result5.extras then
 		else
 			require(Shared:WaitForChild("NoticeBanner")).Show("ADMIN", "Panel unavailable. Check Studio Output.", "warn", 3)
 		end
-	end)
-	result5.extras.backpack.button.Activated:Connect(function()
-		closeSettings()
-		local animalsApi = api("AnimalsInventoryController", "AnimalsApi")
-		if animalsApi then task.spawn(function() animalsApi:Invoke("Toggle") end) end
 	end)
 	result5.extras.log.button.Activated:Connect(function()
 		closeSettings()
