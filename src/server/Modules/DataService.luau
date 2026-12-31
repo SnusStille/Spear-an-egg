@@ -362,6 +362,7 @@ function DataService.SyncAttributes(player)
 	player:SetAttribute("PlacedPets", table.concat(placedList, ","))
 	player:SetAttribute("VoidDragonWins", data.VoidResearch and data.VoidResearch.Wins or 0)
 	player:SetAttribute("Hotbar", data.Hotbar or "")
+	player:SetAttribute("HotbarCustom", (data.Hotbar or "") ~= "")
 	player:SetAttribute("TutorialStep", data.TutorialStep)
 	player:SetAttribute("LuckCharges", data.LuckCharges)
 	player:SetAttribute("VoidPaid", data.VoidPaid)
@@ -521,7 +522,7 @@ function DataService.RemovePets(player, uids)
 	if removed > 0 then
 		local kept = {}
 		for uid in string.gmatch(data.Hotbar or "", "[^,]+") do
-			if data.Pets[uid] then table.insert(kept, uid) end
+			if data.Pets[uid] or (uid == "@pickaxe" and data.VoidResearch.Pickaxe) then table.insert(kept, uid) end
 		end
 		data.Hotbar = table.concat(kept, ",")
 		refreshExclusiveIncome(player, data)

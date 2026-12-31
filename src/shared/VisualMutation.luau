@@ -428,7 +428,38 @@ function VisualMutation.Apply(instance, childName: string?, value: string?, flag
 	instance:SetAttribute("VisualFallback", nil)
 	if v == "Normal" then return true end
 	local instance2 = skinsFor(childName, v)
-	if not instance2 then return false end
+	if not instance2 and instance:GetAttribute("ForestRelic") then
+		-- Rift rigs have no biome UV skins. Tint their native surfaces, without
+		-- replacing the model with a mismatched world skin. restore() reverses it.
+		local tones = {
+			Golden = Color3.fromRGB(255, 188, 42),
+			Chrome = Color3.fromRGB(200, 233, 255),
+			Void = Color3.fromRGB(155, 62, 254),
+			Astral = Color3.fromRGB(70, 245, 255),
+		}
+		if not tones[v] and v ~= "Rainbow" then
+			return false
+		end
+		local n = 0
+		for _, part in instance:GetDescendants() do
+			if part:IsA("BasePart") and part.Transparency < 1 then
+				n += 1
+				local tone = tones[v] or Color3.fromHSV((n * 0.163) % 1, 0.76, 1)
+				part:SetAttribute("VM_Color", part.Color)
+				part.Color = tone
+				local layer = part:FindFirstChildOfClass("SurfaceAppearance")
+				if layer then
+					layer:SetAttribute("VM_Color", layer.Color)
+					layer.Color = tone
+				end
+			end
+		end
+		instance:SetAttribute("VisualApplied", v)
+		return true
+	end
+	if not instance2 then
+		return false
+	end
 	local part = instance:FindFirstChild(instance2:GetAttribute("Part"), true)
 	local static = instance2:GetAttribute("Static")
 	local surfaceAppearance = instance2:FindFirstChildOfClass("SurfaceAppearance")

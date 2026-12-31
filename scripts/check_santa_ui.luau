@@ -170,9 +170,9 @@ local function exercise(studio, permitted, sale)
 	end
 	refresh()
 	refresh()
-	assert(#targets == 5 and #order == 7, "one egg and six portraits, no duplicates")
+	assert(#targets == 6 and #order == 7, "one egg and six portraits, no duplicates")
 	assert(frames[1].Name == "SantaShop")
-	assert(frames[1].Size.X.Offset == 740 and frames[1].Size.Y.Offset == 407)
+	assert(frames[1].Size.X.Offset == 740 and frames[1].Size.Y.Offset == 361)
 	for _, value in
 		{
 			"39%",
@@ -190,6 +190,14 @@ local function exercise(studio, permitted, sale)
 	do
 		assert(labels[value], value)
 	end
+	local toggle = table.remove(targets, 1)
+	assert(toggle.Name == "SantaOdds")
+	local odds = labels["Golden 2.8%"].parent
+	assert(not odds.Visible and labels["0.5%"].parent == odds)
+	toggle.Activated.callback()
+	assert(odds.Visible)
+	toggle.Activated.callback()
+	assert(not odds.Visible)
 	local last = 0
 	for i, t in targets do
 		if i == 1 then

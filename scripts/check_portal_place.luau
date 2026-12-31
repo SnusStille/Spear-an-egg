@@ -92,17 +92,28 @@ assert(
 assert(not sp.Controllers.VoidRealmController.Disabled)
 assert(rs.Shared.PetConfig.Source == fs.readFile("src/shared/PetConfig.luau"))
 assert(server.Modules.ThrowService.Source == fs.readFile("src/server/Modules/ThrowService.luau"))
-for _, i in { 1, 2, 4 } do
-	local originalPet = rs.Assets.Pets["ShatteredReality_" .. i]
-	assert(originalPet.Archivable and originalPet:IsA("Model") and originalPet.PrimaryPart)
-	for _, node in originalPet:GetDescendants() do
-		assert(not node:IsA("LuaSourceContainer"))
+local usedMeshes = {}
+for _, pet in rs.Assets.Pets:GetChildren() do
+	if not pet.Name:match("^Rift_") then
+		for _, node in pet:GetDescendants() do
+			if node:IsA("MeshPart") and node.MeshId ~= "" then
+				usedMeshes[node.MeshId] = true
+			end
+		end
 	end
 end
-for _,id in {"Volcano_3","Frostpeak_5","JadeRuins_4","Primeval_4"} do
- local asset=assert(rs.Assets.Pets:FindFirstChild(id))
- assert(asset:IsA("Model") and asset.PrimaryPart and asset.Archivable)
- assert(not asset:FindFirstChildWhichIsA("LuaSourceContainer",true))
+for i = 1, 7 do
+	local originalPet = rs.Assets.Pets["Rift_" .. i]
+	assert(originalPet.Archivable and originalPet:IsA("Model") and originalPet.PrimaryPart)
+	local distinct = false
+	for _, node in originalPet:GetDescendants() do
+		assert(not node:IsA("LuaSourceContainer"))
+		if node:IsA("MeshPart") and node.MeshId ~= "" and not usedMeshes[node.MeshId] then
+			distinct = true
+			usedMeshes[node.MeshId] = true
+		end
+	end
+	assert(distinct, originalPet.Name)
 end
 for _,name in {"OfflineIncome","LuckySpin","DailyReward"} do assert(rs.Remotes[name]:IsA("RemoteFunction")) end
 assert(rs.Remotes.OfflineIncomeEvent:IsA("RemoteEvent"))
@@ -151,11 +162,7 @@ local lookup = visual.Source:sub(
 	assert(visual.Source:find("local function skinsFor", 1, true)),
 	assert(visual.Source:find("VisualMutation.SkinsFor =", 1, true)) - 1
 )
-local specs = {}
-local config = rs.Shared.PetConfig.Source
-for id, slot in config:gmatch('{ "([%w]+)", "[^"]+", (%d+), Color3%.fromRGB') do
-	specs[id] = { SourceId = "ShatteredReality_" .. slot }
-end
+local specs = {Duskmaw={SourceId="Rift_1"},PrismNautilus={SourceId="Rift_2"},CrownedRift={SourceId="Rift_7"}}
 local skin = lua.load(lookup .. "\nreturn skinsFor", {
 	environment = {
 		ReplicatedStorage = rs,
@@ -170,11 +177,23 @@ local skin = lua.load(lookup .. "\nreturn skinsFor", {
 		end,
 	},
 })()
-for _, id in { "Duskmaw", "PrismNautilus", "CrownedRift" } do
-	local source = rs.Assets.Pets[specs[id].SourceId]
+local start = assert(visual.Source:find("function VisualMutation.Apply(", 1, true))
+local stop = assert(
+	visual.Source:find('local part = instance:FindFirstChild(instance2:GetAttribute("Part"), true)', start, true)
+)
+local apply = lua.load(
+	"local VisualMutation={}\n" .. visual.Source:sub(start, stop - 1) .. "return false end\nreturn VisualMutation.Apply",
+	{
+		environment = { Color3 = r.Color3, skinsFor = skin, restore = function() end },
+	}
+)()
+for id, spec in specs do
 	for _, finish in { "Golden", "Chrome", "Void", "Rainbow", "Astral" } do
-		local layer = assert(skin(id, finish))
-		assert(source:FindFirstChild(layer:GetAttribute("Part"), true))
+		local test = rs.Assets.Pets[spec.SourceId]:Clone()
+		test:SetAttribute("ForestRelic", true)
+		assert(apply(test, id, finish))
+		assert(test:GetAttribute("VisualApplied") == finish)
+		test:Destroy()
 	end
 end
 assert(skin("Frostpeak_1", "Golden") == rs.MutationSkins.Frostpeak_1.Golden)

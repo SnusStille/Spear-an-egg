@@ -444,8 +444,7 @@ end
 scroller:GetPropertyChangedSignal("CanvasPosition"):Connect(queueThumbnails)
 scroller:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(queueThumbnails)
 
--- Tools and consumables belong to the backpack but never occupy a pet
--- slot or enter HotbarDrag, Equip Best, sell or gift operations.
+-- The tool uses a reserved hotbar key, never a pet UID.
 local function itemCard(name, tint)
 	local item = button(scroller, name, "", UDim2.new(), UDim2.fromOffset(94,94), 6)
 	item.Visible, item.LayoutOrder = false, -1
@@ -457,12 +456,27 @@ local function itemCard(name, tint)
 end
 local axeCard = itemCard("Rift Pickaxe",Color3.fromRGB(129,86,217))
 local heartCard, heartCaption = itemCard("Starheart",Color3.fromRGB(40,189,206))
-local star = text(heartCard,"Star","✦",42,UDim2.fromScale(.1,.04),UDim2.fromScale(.8,.64),8)
-star.TextScaled, star.TextColor3 = true, Color3.fromRGB(255,230,127)
+require(Shared:WaitForChild("UIKit")).Starheart(heartCard, UDim2.fromScale(0.14, 0.01), UDim2.fromScale(0.72, 0.68), 8)
+HotbarDrag.Track(axeCard, {
+	uid = "@pickaxe",
+	kind = "bag",
+	origin = axeCard,
+	scroller = scroller,
+	canStart = function()
+		return debounce and axeCard.Visible and LocalPlayer:GetAttribute("RiftPickaxe") == true
+	end,
+	thumb = function()
+		return axeCard:FindFirstChild("ToolView")
+	end,
+	dim = function(active)
+		axeCard.BackgroundTransparency = if active then 0.68 else 0.1
+	end,
+})
 local function axePreview()
-	if axeCard:FindFirstChild("ToolView") then return end
-	local kit = ReplicatedStorage:FindFirstChild("VoidRelics")
-	local source = kit and kit:FindFirstChild("Pickaxe")
+	if axeCard:FindFirstChild("ToolView") then
+		return
+	end
+	local source = Assets:FindFirstChild("RiftPickaxePreview")
 	if not source then return end
 	local view = new("ViewportFrame",{Name="ToolView",Position=UDim2.fromScale(.05,.01),Size=UDim2.fromScale(.9,.68),
 		Ambient=Color3.fromRGB(220,210,255),BackgroundTransparency=1,ZIndex=8},axeCard)
@@ -553,7 +567,10 @@ fn = function()
 	text2.Text = text5 == "Backpack" and "Animals" or text5
 	text3.Text = if pattern ~= "" then ("%d of %d"):format(#list, count) else ("Animals: %d"):format(if text5 == "Backpack" then count2 else count)
 	local hearts = LocalPlayer:GetAttribute("Starhearts") or 0
-	axeCard.Visible = text5=="Backpack" and LocalPlayer:GetAttribute("RiftPickaxe")==true and ("rift pickaxe"):find(pattern,1,true)~=nil
+	local pinned = table.find(HotbarDrag.BarList, "@pickaxe") ~= nil
+	axeCard.Visible = ((text5 == "Backpack" and not pinned) or (text5 == "On hotbar" and pinned))
+		and LocalPlayer:GetAttribute("RiftPickaxe") == true
+		and ("rift pickaxe"):find(pattern, 1, true) ~= nil
 	heartCard.Visible = text5=="Backpack" and hearts>0 and ("starheart"):find(pattern,1,true)~=nil
 	heartCaption.Text = "Starheart ×"..hearts
 	if axeCard.Visible then axePreview() end
@@ -727,6 +744,9 @@ heartCard.Activated:Connect(function()
 	NoticeBanner.Show("STARHEART", "Visit Stille in Realm II. Select Starheart and choose your pet.", "info", 4)
 end)
 axeCard.Activated:Connect(function()
+	if HotbarDrag.IsDragging() or HotbarDrag.Suppressed("@pickaxe") then
+		return
+	end
 	if not LocalPlayer:GetAttribute("RealmPreview") then
 		NoticeBanner.Show("RIFT PICKAXE", "Use this tool at the crystals in Realm II.", "info")
 		return
@@ -734,6 +754,9 @@ axeCard.Activated:Connect(function()
 	local remote = ReplicatedStorage.Remotes:FindFirstChild("VoidRealm")
 	if not remote then return end
 	onActivated()
+	if (LocalPlayer:GetAttribute("CarriedPetUid") or "") ~= "" then
+		ReplicatedStorage.Remotes.CarryPet:FireServer(nil)
+	end
 	require(Shared.SpearHandlingBridge).BeforeCarry(function() remote:FireServer("EquipPickaxe") end)
 end)
 local connections = {}

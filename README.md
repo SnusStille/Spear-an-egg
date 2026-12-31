@@ -9,9 +9,9 @@ is synced into Roblox Studio with [Rojo](https://rojo.space). The original
 binary place file (`Spear and Hatch.rbxl`) is kept in git history as the
 restorable source of truth — see [docs/RECOVERY.md](docs/RECOVERY.md).
 
-> **TEST 18** · [Full Roblox Studio place](releases/TEST-18/Spear-an-Egg-Stilledev-TEST-18.rbxl) · [Swedish test guide](releases/TEST-18/README.md) · [Previous release](releases/TEST-17/README.md)
+> **TEST 19** · [Full Roblox Studio place](releases/TEST-19/Spear-an-Egg-Stilledev-TEST-19.rbxl) · [Swedish test guide](releases/TEST-19/README.md) · [20 Roblox listings](releases/TEST-19/Roblox-katalog.csv) · [Previous release](releases/TEST-18/README.md)
 >
-> Visit Stille in Realm II, mine 20 crystals and earn five companions from the Void Dragon. Starhearts increase pet income by 50%. The release includes the Santa shop, Free Spin and Offline Cash. Back up profiles before upgrading to schema 7. The root place is a historical backup.
+> Visit Stille in Realm II to buy a Rift Pickaxe, equip it and mine 20 crystals per egg. Each vein rests for 60 seconds per player. Starhearts grant 50% more income to one pet. The root place is a historical backup. The full place includes the production catalog attributes.
 
 ## Quickstart
 

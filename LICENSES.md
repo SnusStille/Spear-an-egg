@@ -67,3 +67,7 @@ UI by UIverse. RoleBadge.luau adapts the text badge from the supplied Tag pack f
 Stille supplied the original `Void Map2.rbxl` (SHA-256 `cd22159eeba8b2eb4363aeabe3068a0723c38ae668334d9151d4f05d13212dd6`). The derived Voided Forest model contains the map geometry, signs and visual assets without its embedded scripts. Credit and ownership of third-party material remain with its original authors. No distribution rights are implied. The separately supplied Aquatic Aura package by SemiiDev was excluded.
 
 The TikTok edit uses the supplied gameplay recording and an original instrumental rendering of Edvard Grieg's public-domain *Peer Gynt Suite No. 1*, Op. 46, IV (C. F. Peters, Leipzig, 1888).
+
+## TEST 19
+
+Starheart uses [Kenney's Platformer Kit heart](https://github.com/shorepine/kenney/blob/3694c6879e487c108f55677be7dd2ca75b07cc3b/3d/platformer/heart.glb), distributed under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The mesh was converted into indexed Roblox wedge geometry in `UIKit.Starheart`, recolored and decorated with a gold star. Both the shop and bag render it locally.

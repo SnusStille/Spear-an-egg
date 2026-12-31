@@ -154,76 +154,38 @@ end
 -- Ornament the cloned templates only. Keep the original mesh names for
 -- the shared mutation renderer, and base dimensions on the actual source rig.
 function Realm.Adorn(pet, spec)
-	local eyes = nil
-	for _, part in pet:GetDescendants() do
-		if part:IsA("BasePart") and part.Name:match("_Eyes$") then
-			eyes = part
-			part.Material = Enum.Material.Neon
-			part.Color = spec.Tint:Lerp(Color3.new(1, 1, 1), 0.56)
+	-- Rift models use separate glow meshes. Tint only their emission layer,
+	-- preserving the original armour, rig and texture on every other mesh.
+	pet:SetAttribute("ForestRelic", true)
+	local bounds, size = pet:GetBoundingBox()
+	local scale = math.max(size.X, size.Y, size.Z)
+	local hot = spec.Tint:Lerp(Color3.new(1, 1, 1), 0.43)
+	for _, m in pet:GetDescendants() do
+		if m:IsA("MeshPart") and m.Name:match("_G%u$") then
+			m.Material = Enum.Material.Neon
+			m.Color = hot
+			local layer = m:FindFirstChildOfClass("SurfaceAppearance")
+			if layer then
+				layer.Color = spec.Tint
+			end
 		end
 	end
-	if not eyes then
-		return
-	end
-	local colors = {
-		Duskmaw = Color3.fromRGB(228, 105, 255),
-		PrismNautilus = Color3.fromRGB(124, 126, 255),
-		CrownedRift = Color3.fromRGB(255, 235, 118),
-	}
-	local hot = colors[spec.Id] or spec.Tint:Lerp(Color3.new(1, 1, 1), 0.7)
-	local root = pet.PrimaryPart
-	local scale = eyes.Size.X
-	local face = root.CFrame.Rotation + eyes.CFrame.Position
-	local function gem(x, y, z, w, h, angle, tint)
+	-- Three-dimensional crests distinguish the earned editions from shop pets.
+	local count = if spec.Goal then 5 else 3
+	for i = 1, count do
+		local t = i - (count + 1) / 2
 		local shard = Instance.new("Part")
 		shard.Name = "RiftGem"
 		shard.Anchored, shard.CanCollide, shard.CanTouch, shard.CanQuery, shard.CastShadow, shard.Massless =
 			true, false, false, false, false, true
-		shard.Size = Vector3.new(w, h, w) * scale
-		shard.CFrame = face
-			* CFrame.new(x * scale, y * scale, z * scale)
-			* CFrame.Angles(0, 0, angle)
-			* CFrame.Angles(0, 0.72, 0)
+		shard.Size = Vector3.new(0.035, if t == 0 then 0.138 else 0.085, 0.035) * scale
+		shard.CFrame = bounds
+			* CFrame.new(t * 0.084 * scale, size.Y * 0.48 + (0.061 - 0.016 * math.abs(t)) * scale, 0)
+			* CFrame.Angles(0, 0, -t * 0.32)
+			* CFrame.Angles(0, 0.78, 0)
+		shard.Color = if t == 0 then hot else spec.Tint
 		shard.Material = Enum.Material.Neon
-		shard.Color = tint
 		shard.Parent = pet
-	end
-	if spec.Id == "Duskmaw" or spec.Id == "EmberFang" or spec.Id == "GlacierWing" then
-		-- Paired swept blades over the brow.
-		for _, side in { -1, 1 } do
-			for i = 0, 2 do
-				gem(
-					side * (0.62 + i * 0.23),
-					0.6 + i * 0.12,
-					0.12 + i * 0.18,
-					0.105,
-					0.49 + i * 0.12,
-					-side * 0.48,
-					if i == 1 then hot else spec.Tint
-				)
-			end
-		end
-	elseif spec.Id == "PrismNautilus" or spec.Id == "EclipseFox" then
-		-- An open constellation around the shell.
-		for i = -4, 4 do
-			local a = i * 0.48
-			gem(
-				math.sin(a) * 1.48,
-				0.24 + math.cos(a) * 1.49,
-				0.22,
-				0.15,
-				0.15,
-				0.785 - a,
-				if i % 2 == 0 then hot else spec.Tint
-			)
-		end
-	else
-		-- Five floating crown points, with the largest gem in the middle.
-		for i = -2, 2 do
-			local height = if i == 0 then 1.18 else 0.81
-			gem(i * 0.66, 3.54, 0.89, 0.33, height, -i * 0.22, spec.Tint)
-			gem(i * 0.77, 3.78 + height * 0.5, 0.89, 0.27, 0.27, 0.785, hot)
-		end
 	end
 end
 function Realm.DragonReward(player, research)
@@ -253,7 +215,12 @@ end
 local function setupPets()
 	local folder = Storage:WaitForChild("Assets"):WaitForChild("Pets")
 	local kit = game:GetService("ServerStorage"):FindFirstChild("VoidRelics")
-	if kit and not folder:FindFirstChild(Pets.VoidDragon.Id) then
+	if kit and kit:FindFirstChild("Pickaxe") then
+		local display = kit.Pickaxe:Clone()
+		display.Name = "RiftPickaxePreview"
+		display.Parent = folder.Parent
+	end
+ if kit and not folder:FindFirstChild(Pets.VoidDragon.Id) then
 		-- Bake the companion size into a fresh model so a later ScaleTo(1)
 		-- in the inventory doesn't restore a full-size boss.
 		local copy = kit.Void_Dragon:Clone()
@@ -294,14 +261,8 @@ local function setupPets()
 	end
 end
 
--- SECURITY: an inventory egg or a full pouch, plus a server-priced
--- optional infusion. No remote accepts a price, pet ID or mutation odds.
-local cost = { Hatch = 0, Golden = 5, Void = 10, Astral = 25 }
-function Realm.Hatch(player, research, random, choice)
-	local price = cost[choice]
-	if not price or research.Pearls < price then
-		return
-	end
+-- SECURITY: a stored egg or a full pouch. No client-selected finish.
+function Realm.Hatch(player, research, random)
 	local stored = research.Eggs > 0
 	if not stored and count(research.Crystals) < crystalCost then
 		return
@@ -310,9 +271,6 @@ function Realm.Hatch(player, research, random, choice)
 	local odds = Pets.VoidOdds
 	local spec = Pets.ForestPets[if n <= odds[1] then 1 elseif n <= odds[1] + odds[2] then 2 else 3]
 	local size, visual = Mutations.Roll(random, 1)
-	if choice ~= "Hatch" then
-		visual = choice
-	end
 	local prior = research.Crystals
 	if stored then
 		research.Eggs -= 1
@@ -320,7 +278,6 @@ function Realm.Hatch(player, research, random, choice)
 		research.Crystals = {}
 		research.Hunts += 1
 	end
-	research.Pearls -= price
 	local pet = Data.AddPet(player, spec.Id, size, visual, { Locked = true, Fresh = true })
 	if not pet then
 		if stored then
@@ -329,45 +286,12 @@ function Realm.Hatch(player, research, random, choice)
 			research.Crystals = prior
 			research.Hunts -= 1
 		end
-		research.Pearls += price
 		return
 	end
 	return Mutations.FullName(spec.Name, size, visual),
 		spec.Id,
 		visual,
-		{ size = size, income = pet.Income, price = price, stored = stored }
-end
--- Only a normal, unplaced Forest pet in this player's own bag can be
--- infused. An existing mutation can never be overwritten by this action.
-function Realm.Mutate(player, research, choice, uid)
-	local data = Data.Get(player)
-	local price = cost[choice]
-	if type(uid) ~= "string" or #uid > 80 or not price or price <= 0 or research.Pearls < price then
-		return
-	end
-	local pet = data.Pets[uid]
-	if
-		not pet
-		or data.PlacedPets[uid]
-		or player:GetAttribute("CarriedPetUid") == uid
-		or (pet.Visual or "Normal") ~= "Normal"
-	then
-		return
-	end
-	for _, spec in Pets.ForestPets do
-		if spec.Id == pet.PetId then
-			local income = Mutations.Apply(Pets.GetMoneyPerSecond(spec), pet.Size, choice)
-				* (if pet.Starheart then 1.5 else 1)
-			research.Pearls -= price
-			pet.Visual, pet.Income, pet.Locked = choice, income, true
-			Data.CreatePetInstance(player, uid, pet)
-			Data.RecordMutation(player, pet)
-			return Mutations.FullName(spec.Name, pet.Size, choice),
-				spec.Id,
-				choice,
-				{ price = price, income = income, size = pet.Size, existing = true }
-		end
-	end
+		{ size = size, income = pet.Income, price = 0, stored = stored }
 end
 -- A Starheart is a consumable, independent of both size and finish.
 -- Only idle inventory entries can change. One heart per creature.
@@ -415,6 +339,7 @@ function Realm.RestoreTool(player, research)
 	local copy = kit.Pickaxe:Clone()
 	local tool = Instance.new("Tool")
 	tool.Name = "Rift Pickaxe"
+	tool:SetAttribute("StilleMiningTool", true)
 	tool.ToolTip = "Mine Void crystals • Hold E"
 	tool.CanBeDropped = false
 	tool.Grip = CFrame.new(0, -0.83, 0) * CFrame.Angles(0, math.pi / 2, 0)
@@ -607,8 +532,15 @@ function Realm.Init(crossing)
 				return
 			end
 			if kind == "Crystal" then
-				if not research.Pickaxe then
-					remote:FireClient(player, "Notice", "Meet Stille by the portal for a free pickaxe.")
+				local held = player.Character:FindFirstChild("Rift Pickaxe")
+    if not research.Pickaxe or not held or not held:IsA("Tool") or not held:GetAttribute("StilleMiningTool") then
+					remote:FireClient(
+						player,
+						"Notice",
+						if research.Pickaxe
+							then "Equip your Rift Pickaxe from your bag or hotbar."
+							else "Buy a Rift Pickaxe from Stille at the portal."
+					)
 					return
 				end
 				if count(research.Crystals) >= crystalCost then
@@ -623,7 +555,7 @@ function Realm.Init(crossing)
 					return
 				end
 				veinTimers[player] = timers
-				timers[key] = now + rng:NextInteger(6, 10)
+				timers[key] = now + 60
 			end
 			local changed = Realm.Collect(research, kind, i)
 			send(player, research)
@@ -839,7 +771,7 @@ function Realm.Init(crossing)
 			end
 		elseif action == "Close" and shopping[player] and shopping[player].id == ticket then
 			shopping[player] = nil
-		elseif action == "Pickaxe" or action == "BuyHeart" or action == "UseHeart" or cost[action] then
+		elseif action == "Pickaxe" or action == "BuyHeart" or action == "UseHeart" or action == "Hatch" then
 			-- A second tap or a delayed packet from an earlier visit must not
 			-- consume another egg. A fresh server prompt issues a new ticket.
 			local offer = shopping[player]
@@ -855,13 +787,29 @@ function Realm.Init(crossing)
 			end
 			if action == "Pickaxe" then
 				shopping[player] = nil
+				if record.Pickaxe then
+					Realm.RestoreTool(player, record)
+					send(player, record)
+					remote:FireClient(player, "Notice", "You already own the Rift Pickaxe.")
+					return
+				end
+				if not Data.SpendMoney(player, Pets.PickaxePrice) then
+					shopping[player] = offer
+					remote:FireClient(player, "Notice", "You need more cash for this pickaxe.")
+					return
+				end
 				record.Pickaxe = true
-				Realm.RestoreTool(player, record)
+				if not Realm.RestoreTool(player, record) then
+					record.Pickaxe = false
+					Data.AddMoney(player, Pets.PickaxePrice)
+					remote:FireClient(player, "Notice", "Tool unavailable. Cash returned.")
+					return
+				end
 				send(player, record)
 				remote:FireClient(
 					player,
 					"Notice",
-					"Pickaxe acquired! Hold E at any crystal. Collect 20 and return to Stille."
+					"Pickaxe acquired! Equip it from your bag. Hold E to mine."
 				)
 				return
 			end
@@ -884,10 +832,8 @@ function Realm.Init(crossing)
 			local name, id, visual, reward
 			if action == "UseHeart" then
 				name, id, visual, reward = Realm.UseStarheart(player, record, uid)
-			elseif uid ~= nil then
-				name, id, visual, reward = Realm.Mutate(player, record, action, uid)
-			else
-				name, id, visual, reward = Realm.Hatch(player, record, rng, action)
+			elseif action == "Hatch" and uid == nil then
+				name, id, visual, reward = Realm.Hatch(player, record, rng)
 			end
 			send(player, record)
 			if name then

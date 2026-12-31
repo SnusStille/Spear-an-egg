@@ -1022,4 +1022,242 @@ function UIKit.P(a, b)
 	if UIKit.OnPhone() then return b end
 	return a
 end
+-- Kenney, Platformer Kit, heart.glb (CC0). Indexed facets converted to
+-- Roblox wedges so inventory portraits need no externally hosted mesh.
+local heartPoints = {
+	Vector3.new(-0.0000, 1.1510, 0.0000),
+	Vector3.new(-1.0310, 1.9190, 0.0000),
+	Vector3.new(-0.0000, 0.8520, -0.5950),
+	Vector3.new(-0.7630, 1.4200, -0.5950),
+	Vector3.new(2.0610, -0.3850, -0.0000),
+	Vector3.new(-0.0000, -1.9200, 0.0000),
+	Vector3.new(1.5250, -0.2850, 0.5950),
+	Vector3.new(0.0000, -1.4210, 0.5950),
+	Vector3.new(1.5250, -0.2850, -0.5950),
+	Vector3.new(-0.0000, -1.4210, -0.5950),
+	Vector3.new(-1.5250, -0.2850, 0.5950),
+	Vector3.new(-2.0610, -0.3850, 0.0000),
+	Vector3.new(-2.0610, 1.1510, 0.0000),
+	Vector3.new(-1.5250, 0.8520, 0.5950),
+	Vector3.new(1.0310, 1.9190, -0.0000),
+	Vector3.new(0.7630, 1.4200, 0.5950),
+	Vector3.new(0.0000, 0.8520, 0.5950),
+	Vector3.new(0.7630, 1.4200, -0.5950),
+	Vector3.new(2.0610, 1.1510, -0.0000),
+	Vector3.new(1.5250, 0.8520, 0.5950),
+	Vector3.new(-1.5250, -0.2850, -0.5950),
+	Vector3.new(-1.5250, 0.8520, -0.5950),
+	Vector3.new(-0.7630, 1.4200, 0.5950),
+	Vector3.new(1.5250, 0.8520, -0.5950),
+}
+local heartIndices = {
+	3,
+	2,
+	1,
+	2,
+	3,
+	4,
+	7,
+	6,
+	5,
+	6,
+	7,
+	8,
+	6,
+	9,
+	5,
+	9,
+	6,
+	10,
+	11,
+	6,
+	8,
+	6,
+	11,
+	12,
+	11,
+	13,
+	12,
+	13,
+	11,
+	14,
+	1,
+	16,
+	15,
+	16,
+	1,
+	17,
+	18,
+	1,
+	15,
+	1,
+	18,
+	3,
+	20,
+	5,
+	19,
+	5,
+	20,
+	7,
+	12,
+	22,
+	21,
+	22,
+	12,
+	13,
+	1,
+	23,
+	17,
+	23,
+	1,
+	2,
+	16,
+	17,
+	20,
+	14,
+	20,
+	17,
+	14,
+	17,
+	23,
+	11,
+	20,
+	14,
+	11,
+	7,
+	20,
+	7,
+	11,
+	8,
+	12,
+	10,
+	6,
+	10,
+	12,
+	21,
+	19,
+	16,
+	20,
+	16,
+	19,
+	15,
+	13,
+	4,
+	22,
+	4,
+	13,
+	2,
+	4,
+	3,
+	22,
+	24,
+	22,
+	3,
+	24,
+	3,
+	18,
+	9,
+	22,
+	24,
+	9,
+	21,
+	22,
+	21,
+	9,
+	10,
+	18,
+	19,
+	24,
+	19,
+	18,
+	15,
+	19,
+	9,
+	24,
+	9,
+	19,
+	5,
+	23,
+	13,
+	14,
+	13,
+	23,
+	2,
+}
+function UIKit.Starheart(parent, position, size, z)
+	local view = Instance.new("ViewportFrame")
+	view.Name = "Starheart"
+	view.Position, view.Size, view.ZIndex = position, size, z or 2
+	view.BackgroundTransparency = 1
+	view.Ambient = Color3.fromRGB(182, 168, 219)
+	view.LightDirection = Vector3.new(-0.5, -1, -0.4)
+	view.LightColor = Color3.fromRGB(255, 244, 236)
+	local function facet(a, b, c, tint)
+		local ab, ac, bc = b - a, c - a, c - b
+		if ab.Magnitude > bc.Magnitude and ab.Magnitude > ac.Magnitude then
+			c, a = a, c
+		elseif ac.Magnitude > bc.Magnitude then
+			a, b = b, a
+		end
+		ab, ac, bc = b - a, c - a, c - b
+		-- Two export faces lie on a straight edge. Skip them before normalizing.
+		local normal = ac:Cross(ab)
+		if normal.Magnitude < 1e-6 then
+			return
+		end
+		local right = normal.Unit
+		local back = bc.Unit
+		local up = back:Cross(right).Unit
+		local h = math.abs(ab:Dot(up))
+		local function half(edge, dir)
+			local len = math.abs((edge - a):Dot(back))
+			if len < 0.002 then
+				return
+			end
+			local wedge = Instance.new("WedgePart")
+			wedge.Anchored = true
+			wedge.CanCollide = false
+			wedge.Size = Vector3.new(0.018, h, len)
+			wedge.Color = tint
+			wedge.Material = Enum.Material.SmoothPlastic
+			wedge.CFrame = CFrame.fromMatrix((a + edge) / 2, right * dir, up, back * dir)
+			wedge.Parent = view
+		end
+		half(b, 1)
+		half(c, -1)
+	end
+	for i = 1, #heartIndices, 3 do
+		local a, b, c = heartPoints[heartIndices[i]], heartPoints[heartIndices[i + 1]], heartPoints[heartIndices[i + 2]]
+		local center = (a + b + c) / 3
+		local flat = math.abs(center.Z) > 0.57
+		local tint = if flat
+			then Color3.fromRGB(255, 41, 116)
+			elseif center.Y > 1 then Color3.fromRGB(255, 168, 210)
+			elseif center.Y < -0.5 then Color3.fromRGB(142, 25, 118)
+			elseif center.X < 0 then Color3.fromRGB(255, 100, 172)
+			else Color3.fromRGB(220, 35, 140)
+		facet(a, b, c, tint)
+	end
+	local function ray(i)
+		local a = i * math.pi / 4
+		local length = if i % 2 == 1 then 0.34 elseif i % 4 == 0 then 1.16 else 0.96
+		return Vector3.new(math.sin(a) * length, math.cos(a) * length + 0.02, 0.64)
+	end
+	for i = 0, 7 do
+		facet(
+			Vector3.new(0, 0.02, 1.1),
+			ray(i),
+			ray(i + 1),
+			if i % 2 == 0 then Color3.fromRGB(255, 248, 172) else Color3.fromRGB(255, 175, 48)
+		)
+	end
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 31
+	cam.CFrame = CFrame.lookAt(Vector3.new(2.7, 1.45, 8.35), Vector3.zero)
+	cam.Parent = view
+	view.CurrentCamera = cam
+	view.Parent = parent
+	return view
+end
+
 return UIKit

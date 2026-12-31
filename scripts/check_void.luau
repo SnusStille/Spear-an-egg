@@ -81,7 +81,7 @@ local function user()
 	end
 	p.Character.FindFirstChild = function(self, key)
 		if key == "Rift Pickaxe" then
-			return nil
+			return self.held
 		end
 		return self.root
 	end
@@ -105,6 +105,17 @@ local function user()
 	Data.Meta[p] = { loadedOK = true }
 	table.insert(people, p)
 	return p, profiles[p].VoidResearch
+end
+function Data.SpendMoney(p, price)
+	assert(price == C.PickaxePrice and price > 0)
+	if (profiles[p].Money or 0) < price then
+		return false
+	end
+	profiles[p].Money -= price
+	return true
+end
+function Data.AddMoney(p, value)
+	profiles[p].Money += value
 end
 local a, ra = user()
 local b, rb = user()
@@ -283,6 +294,29 @@ send(a, "Pickaxe")
 check("no remote pickup", not ra.Pickaxe)
 visitShop(a)
 send(a, "Pickaxe")
+check("insufficient funds reject pickaxe", not ra.Pickaxe)
+profiles[a].Money = C.PickaxePrice * 2
+send(a, "Pickaxe")
+check("tool failure refunded", not ra.Pickaxe and profiles[a].Money == C.PickaxePrice * 2)
+local axe = {
+	IsA = function(_, c)
+		return c == "Tool"
+	end,
+	GetAttribute = function(_, k)
+		return k == "StilleMiningTool"
+	end,
+}
+service.RestoreTool = function()
+	return axe
+end
+visitShop(a)
+send(a, "Pickaxe")
+visitShop(a)
+send(a, "Pickaxe")
+check("charge only once across offers", profiles[a].Money == C.PickaxePrice)
+touch(a, "Crystal1", true)
+check("ownership without equipped tool cannot mine", not next(ra.Crystals))
+a.Character.held = axe
 check("archive hides missing logs", #a.pages == 0)
 check("talk to Stille", ra.Pickaxe and a.Progress.pickaxe)
 a.active = false
@@ -297,8 +331,9 @@ touch(a, "Crystal1", true)
 touch(a, "Crystal1", true)
 touch(a, "Crystal2", false)
 check("far and duplicate ignored", ra.Crystals["1"] and not ra.Crystals["2"])
-check("cooldown personal", a.Progress.readyAt["1"] == clock + 6 and a.Progress.crystals == 1)
+check("cooldown personal", a.Progress.readyAt["1"] == clock + 60 and a.Progress.crystals == 1)
 rb.Pickaxe = true
+b.Character.held=axe
 touch(b, "Crystal1", true)
 check("another player can mine", b.Progress.crystals == 1)
 rb.Crystals = { ["12"] = true, ["1"] = true }
@@ -307,7 +342,10 @@ check("legacy progress retained", b.Progress.crystals == 3 and rb.Crystals["12"]
 for i = 2, 12 do
 	touch(a, "Crystal" .. i, true)
 end
-clock += 10
+clock += 59
+touch(a, "Crystal1", true)
+check("recharge at 59s", a.Progress.crystals == 12)
+clock += 1
 for i = 1, 7 do
 	touch(a, "Crystal" .. i, true)
 end
@@ -349,6 +387,7 @@ for i = 1, 6 do
 	touch(a, "Note" .. i, true)
 end
 check("archive bonus once", ra.Eggs == 3 and ra.Rewarded)
+a.Character.held,b.Character.held=nil,nil
 send(a, "Strike")
 check("distance gates spear", remote.HP == 13000)
 local function near(p)
@@ -385,7 +424,8 @@ send(a, "Void")
 check("cost checked on server", ra.Eggs == 3 and ra.Pearls == 5)
 send(a, "Golden")
 send(a, "Golden")
-check("guaranteed infusion", last == "Golden" and ra.Pearls == 0 and ra.Eggs == 2)
+check("retired infusions cannot be purchased", ra.Pearls == 5 and ra.Eggs == 3)
+send(a, "Hatch")
 send(a, "Hatch")
 check("no second debit from open offer", ra.Eggs == 2)
 for i = 1, 10 do
@@ -415,16 +455,8 @@ check("deny unknown, ordinary and placed pet", ra.Pearls == 15 and owned.Visual 
 profiles[a].PlacedPets.owned = nil
 infuse("owned")
 infuse("owned")
-check(
-	"mutate existing pet once, no egg debit",
-	ra.Eggs == 2
-		and ra.Pearls == 5
-		and a.reward.existing
-		and owned.Visual == "Void"
-		and owned.Locked
-		and owned.Size == "Huge"
-		and owned.Income == M.Apply(C.GetMoneyPerSecond(C.Get("PrismNautilus")), "Huge", "Void")
-)
+check("legacy item upgrade rejected", ra.Eggs == 2 and ra.Pearls == 15 and owned.Visual == "Normal")
+owned.Visual = "Void"
 visitShop(a)
 ra.Pearls = 30
 infuse("owned")
@@ -524,4 +556,22 @@ profiles[a].DiscoveredPets = { VoidDragon = true }
 send(a, "Sync")
 check("prior discovery prevents extra grant", ra.DragonAwarded and grants == 5)
 check("eight limited, three hatchable", #C.VoidCollection == 8 and #C.ForestPets == 3 and C.Get("VoidDragon").Limited)
+local seenRigs = {}
+for _, spec in C.VoidCollection do
+	assert(not seenRigs[spec.SourceId or spec.Id])
+	seenRigs[spec.SourceId or spec.Id] = true
+	check("distinct limited rig " .. spec.Id, spec.Id == "VoidDragon" or spec.SourceId:match("^Rift_[1-7]$") ~= nil)
+end
+local income = 0
+for i, pet in C.ForestPets do
+	local amount = C.GetMoneyPerSecond(pet)
+	check("ascending egg income " .. i, amount > income and amount < C.BossPets[1].Income)
+	income = amount
+end
+local amounts = { "$2Dc", "$5Dc", "$16Dc", "$40Dc", "$70Dc", "$104Dc", "$150Dc", "$200Dc" }
+local formatMoney = load("NumberFormat").Money
+check("pickaxe price", formatMoney(C.PickaxePrice) == "$3UDc")
+for i, spec in C.VoidCollection do
+	check("base income " .. spec.DisplayName, formatMoney(C.GetMoneyPerSecond(spec)) == amounts[i])
+end
 print("TOTAL", passed)

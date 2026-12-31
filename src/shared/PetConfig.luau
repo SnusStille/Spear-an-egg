@@ -778,15 +778,20 @@ end
 PetConfig.ForestPets = {}
 PetConfig.VoidOdds = {65, 30, 5}
 PetConfig.DragonGoal = 30
+PetConfig.PickaxePrice = 3e36
 for i, spec in {
-	{ "Duskmaw", "Duskmaw", 1, Color3.fromRGB(142, 96, 250) },
-	{ "PrismNautilus", "Prism Nautilus", 2, Color3.fromRGB(72, 235, 246) },
-	{ "CrownedRift", "The Crowned Rift", 4, Color3.fromRGB(255, 164, 64) },
+	{ "Duskmaw", "Dusk Watcher", 1, Color3.fromRGB(142, 96, 250) },
+	{ "PrismNautilus", "Prism Seraph", 2, Color3.fromRGB(72, 235, 246) },
+	{ "CrownedRift", "The Crowned Rift", 7, Color3.fromRGB(255, 164, 64) },
 } do
-	local base = dict["ShatteredReality_" .. spec[3]]
+	local base = dict["ShatteredReality_" .. ({1, 2, 4})[i]]
 	local pet = table.clone(base)
 	pet.Id, pet.Name, pet.DisplayName = spec[1], spec[2], spec[2]
-	pet.SourceId, pet.Model, pet.Tint, pet.Limited = base.Id, pet.Id, spec[4], true
+	pet.SourceId, pet.Model, pet.Tint, pet.Limited = "Rift_" .. spec[3], pet.Id, spec[4], true
+	pet.WorldId = "VoidedForest"
+	-- A 20-crystal egg yields 2, 5 or 16 times the starting income of biome 16.
+	pet.Income = dict.ShatteredReality_1.Income * ({ 2, 5, 16 })[i]
+	pet.MoneyPerSecond = pet.Income
 	dict[pet.Id], PetConfig.ForestPets[i] = pet, pet
 end
 
@@ -803,12 +808,14 @@ do
  PetConfig.BossPets = {}
  -- Derive rewards from the existing end-game economy, not player inventory.
  for i, spec in {
-  {"EmberFang", "Ember Fang", "Volcano_3", 3, 0.20, Color3.fromRGB(255, 115, 49)},
-  {"GlacierWing", "Glacier Wing", "Frostpeak_5", 7, 0.35, Color3.fromRGB(86, 215, 255)},
-  {"EclipseFox", "Eclipse Fox", "JadeRuins_4", 12, 0.52, Color3.fromRGB(184, 112, 255)},
-  {"JadeRex", "Jade Rex", "Primeval_4", 20, 0.75, Color3.fromRGB(92, 248, 179)},
+  {"EmberFang", "Ember Reaper", "Rift_3", 3, 0.20, Color3.fromRGB(255, 115, 49)},
+  {"GlacierWing", "Frost Eclipse", "Rift_4", 7, 0.35, Color3.fromRGB(86, 215, 255)},
+  {"EclipseFox", "Twilight Warden", "Rift_5", 12, 0.52, Color3.fromRGB(184, 112, 255)},
+  {"JadeRex", "Jade Oracle", "Rift_6", 20, 0.75, Color3.fromRGB(92, 248, 179)},
  } do
-  local gift = table.clone(dict[spec[3]])
+		local gift = table.clone(pet)
+		gift.Rarity = if i < 3 then "Secret" else "Divine"
+		gift.Tier = gift.Rarity
   gift.Id, gift.Model, gift.SourceId = spec[1],spec[1],spec[3]
   gift.Name,gift.DisplayName,gift.Goal,gift.Tint = spec[2],spec[2],spec[4],spec[6]
   gift.Limited,gift.WorldId = true,"VoidedForest"

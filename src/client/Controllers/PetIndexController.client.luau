@@ -85,19 +85,34 @@ local backdrop = new("TextButton", gui, {
 local panel = box(gui, "Index", UDim2.fromScale(0.5, 0.5), UDim2.new(1, -16, 1, -16), ink, 18)
 panel.AnchorPoint = Vector2.new(0.5, 0.5)
 panel.Active = true
+panel.BackgroundColor3 = white
+gradient(panel, rgb(36, 30, 51), rgb(14, 13, 22))
 new("UISizeConstraint", panel, { MaxSize = Vector2.new(920, 660) })
-new("UIStroke", panel, { Color = rgb(82, 89, 134), Thickness = 2 })
+new("UIStroke", panel, { Color = rgb(199, 157, 88), Thickness = 2 })
 local closeBtn = box(panel, "Close", UDim2.new(1, -50, 0, 10), UDim2.fromOffset(40, 40), rgb(231, 71, 91), 12, true)
-label(closeBtn, "X", UDim2.new(), UDim2.fromScale(1, 1), white, 23)
+closeBtn.BackgroundColor3 = white
+gradient(closeBtn, rgb(255, 132, 137), rgb(197, 34, 52))
+new("UIStroke", closeBtn, { Color = rgb(66, 11, 26), Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+local closeMark = label(closeBtn, "×", UDim2.fromOffset(0, -2), UDim2.fromScale(1, 1), white, 34)
+new("UIStroke", closeMark, { Color = ink, Thickness = 1.6 })
 local title = label(panel, "ANIMAL INDEX", UDim2.fromOffset(16, 8), UDim2.new(1, -210, 0, 28), white, 25, true)
+gradient(title, rgb(255, 247, 216), gold)
+new("UIStroke", title, { Color = rgb(12, 10, 20), Thickness = 2 })
 local total = label(panel, "", UDim2.fromOffset(16, 36), UDim2.new(1, -210, 0, 17), muted, 14, true)
 local jump = box(panel, "Rewards", UDim2.new(1, -195, 0, 10), UDim2.fromOffset(135, 40), gold, 12, true)
 local jumpLabel = label(jump, "", UDim2.fromOffset(6, 0), UDim2.new(1, -12, 1, 0), ink, 16)
-local track = box(panel, "Progress", UDim2.fromOffset(14, 60), UDim2.new(1, -28, 0, 5), rgb(52, 56, 86), 4)
+local track = box(panel, "Progress", UDim2.fromOffset(14, 60), UDim2.new(1, -28, 0, 5), rgb(61, 58, 81), 4)
 local fill = box(track, "Found", UDim2.new(), UDim2.fromScale(0, 1), mint, 4)
 local function tab(name, caption, x)
 	local b = box(panel, name, UDim2.new(x, 14, 0, 73), UDim2.new(0.5, -20, 0, 32), ink, 10, true)
-	label(b, caption, UDim2.new(), UDim2.fromScale(1, 1), white, 16)
+	gradient(b, white, rgb(160, 166, 205))
+	local t = label(b, caption, UDim2.fromScale(0.02, 0.07), UDim2.fromScale(0.96, 0.86), white, 18)
+	new("UIStroke", t, { Color = ink, Thickness = 1.45 })
+	new(
+		"UIStroke",
+		b,
+		{ Color = rgb(161, 140, 231), Thickness = 1, Transparency = 0.45, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }
+	)
 	return b
 end
 local allTab = tab("AllPets", "PERMANENT", 0)
@@ -160,19 +175,6 @@ local function portrait(parent, pet, found)
 	return ok
 end
 
-local function egg(parent)
-	new("ImageLabel", parent, {
-		Name = "Egg",
-		Image = ShopFxAssets.Egg,
-		ScaleType = Enum.ScaleType.Fit,
-		ImageColor3 = rgb(117, 126, 171),
-		BackgroundTransparency = 1,
-		Position = UDim2.fromScale(0.1, 0.05),
-		Size = UDim2.fromScale(0.8, 0.9),
-	})
-	label(parent, "?", UDim2.new(), UDim2.fromScale(1, 1), white, 32)
-end
-
 local function claimSet(key)
 	local result = {}
 	for id in string.gmatch(player:GetAttribute(key) or "", "[^,]+") do
@@ -209,12 +211,12 @@ local function petCard(parent, pet, x, y, w, h, found, ready)
 	local rarity = PetConfig.GetRarity(pet.Rarity)
 	local accent = rarity.Color:Lerp(white, 0.2)
 	local card = box(parent, pet.Id, UDim2.fromOffset(x, y), UDim2.fromOffset(w, h), white, 11, ready)
-	gradient(card, if found then ink:Lerp(rarity.Color, 0.33) else rgb(40, 44, 71), ink)
+	gradient(card, if found then ink:Lerp(rarity.Color,0.64) else ink:Lerp(accent,.31), rgb(23,21,39))
 	if found then
 		new(
 			"UIStroke",
 			card,
-			{ Color = accent, Thickness = 1, Transparency = 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }
+			{ Color = if ready then gold else accent, Thickness = 1.6, Transparency = 0.1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }
 		)
 	end
 	label(
@@ -222,8 +224,8 @@ local function petCard(parent, pet, x, y, w, h, found, ready)
 		if found then string.upper(rarity.Id) else "???",
 		UDim2.fromOffset(4, 4),
 		UDim2.new(1, -8, 0, 15),
-		if found then accent else muted,
-		12
+		if found then white else muted,
+		13
 	)
 	local art = new("Frame", card, {
 		Name = "Art",
@@ -231,18 +233,32 @@ local function petCard(parent, pet, x, y, w, h, found, ready)
 		Position = UDim2.fromOffset(2, 20),
 		Size = UDim2.new(1, -4, 1, -72),
 	})
-	if not portrait(art, pet, found) then
-		egg(art)
-	elseif not found then
+ if found then
+		new(
+			"ImageLabel",
+			art,
+			{
+				Name = "Rays",
+				Image = ShopFxAssets.Rays,
+				ImageColor3 = accent,
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
+				ImageTransparency = 0.68,
+			}
+		)
+ else
 		art.BackgroundTransparency = 0
 		art.BackgroundColor3 = white
 		art.BorderSizePixel = 0
 		round(art, 9)
-		gradient(art, rgb(142, 155, 188), rgb(84, 94, 126))
+		gradient(art, accent:Lerp(white,.51), accent:Lerp(ink,.55))
 	end
-	local name = label(
+	if not portrait(art, pet, found) then
+		label(art, "?", UDim2.new(), UDim2.fromScale(1, 1), white, 33)
+	end
+ local name = label(
 		card,
-		if found then pet.DisplayName else "Unknown",
+		if found then pet.DisplayName else "Undiscovered",
 		UDim2.new(0, 3, 1, -52),
 		UDim2.new(1, -6, 0, 24),
 		if found then white else muted,
@@ -263,10 +279,10 @@ local function petCard(parent, pet, x, y, w, h, found, ready)
 	else
 		label(
 			card,
-			if found then "COLLECTED" else "LOCKED",
+			if found then "✓  COLLECTED" else string.upper(rarity.Id),
 			UDim2.new(0, 4, 1, -25),
 			UDim2.new(1, -8, 0, 20),
-			if found then mint else rgb(136, 148, 185),
+			if found then mint else accent,
 			12
 		)
 	end
@@ -334,42 +350,6 @@ local function unmount(world)
 end
 -- Event milestones have their own row. Never count them toward a biome,
 -- discovery cash, or luck. Discovery persists even after selling the pet.
-local rescue = { top = 0, height = 98 }
-local function mountRescues()
-	local row = box(scroll, "GiantEggRescues", UDim2.fromOffset(2, 0), UDim2.new(1, -10, 0, rescue.height), white, 15)
-	rescue.row = row
-	gradient(row, rgb(55, 45, 93), rgb(29, 33, 59))
-	local wins = math.max(0, math.floor(tonumber(player:GetAttribute("GiantEggsBroken")) or 0))
-	local disc = player:FindFirstChild("DiscoveredPets")
-	label(row, "GIANT EGG RESCUES", UDim2.fromOffset(11, 4), UDim2.new(0.58, -13, 0, 20), white, 16, true)
-	label(row, "AUTO REWARDS", UDim2.new(0.58, 0, 0, 4), UDim2.new(0.42, -8, 0, 20), mint, 13)
-	local count = #PetConfig.Rescues
-	for i, pet in ipairs(PetConfig.Rescues) do
-		local discovered = disc ~= nil and disc:FindFirstChild(pet.Id) ~= nil
-		local accent = if discovered then mint elseif i == 1 then gold else rgb(126, 212, 255)
-		local card = box(row, pet.Id, UDim2.new((i - 1) / count, 6, 0, 28), UDim2.new(1 / count, -12, 0, 62), ink, 10)
-		local artSize = if scroll.AbsoluteSize.X < 410 then 39 else 56
-		local art = new("Frame", card, {
-			Name = "Art",
-			BackgroundTransparency = 1,
-			Position = UDim2.new(0, 2, 0.5, -artSize / 2),
-			Size = UDim2.fromOffset(artSize, artSize),
-		})
-		-- The reward is guaranteed, so show the actual model before unlocking.
-		if not portrait(art, pet, true) then
-			egg(art)
-		end
-		local left = artSize + 4
-		local size = UDim2.new(1, -left - 7, 0, 19)
-		label(card, pet.DisplayName, UDim2.fromOffset(left, 6), size, white, 16, true)
-		local progress = if discovered then pet.Goal else math.min(wins, pet.Goal)
-		local text = if discovered then "UNLOCKED" else ("%d / %d wins"):format(progress, pet.Goal)
-		label(card, text, UDim2.fromOffset(left, 25), size, accent, 14, true)
-		local bar = box(card, "Track", UDim2.fromOffset(left, 48), UDim2.new(1, -left - 9, 0, 5), rgb(56, 61, 93), 3)
-		box(bar, "Progress", UDim2.new(), UDim2.fromScale(progress / pet.Goal, 1), accent, 3)
-	end
-end
-
 local function clearLimited()
 	if limitedRow then
 		limitedRow:Destroy()
@@ -413,13 +393,6 @@ local function updateVisible()
 	end
 	local top = scroll.CanvasPosition.Y
 	local bottom = top + scroll.AbsoluteSize.Y
-	if top < rescue.height and bottom > 0 then
-		if not rescue.row then
-			mountRescues()
-		end
-	else
-		unmount(rescue)
-	end
 	for _, world in ipairs(worlds) do
 		if world.top + world.height > top and world.top < bottom then
 			if not world.row then
@@ -454,8 +427,7 @@ local function fit()
 	columns = if width >= 596 then 6 else 3
 	cardWidth = math.floor((width - 28 - gap * (columns - 1)) / columns)
 	cardHeight = 72 + math.clamp(math.floor(cardWidth * 0.83), 60, 114)
-	unmount(rescue)
-	local y = rescue.height + 12
+	local y = 0
 	for _, world in ipairs(worlds) do
 		unmount(world)
 		world.top = y
@@ -467,8 +439,8 @@ local function fit()
 end
 
 local function paintTabs()
-	allTab.BackgroundColor3 = if limited then rgb(52, 56, 86) else rgb(69, 91, 173)
-	limitedTab.BackgroundColor3 = if limited then rgb(69, 91, 173) else rgb(52, 56, 86)
+	allTab.BackgroundColor3 = if limited then rgb(61, 58, 81) else rgb(138, 91, 242)
+	limitedTab.BackgroundColor3 = if limited then rgb(138, 91, 242) else rgb(61, 58, 81)
 end
 local targets = {}
 local function refresh()
@@ -536,7 +508,6 @@ local function selectTab(value)
 	end
 	limited = value
 	clearLimited()
-	unmount(rescue)
 	for _, world in worlds do
 		unmount(world)
 	end
@@ -580,7 +551,6 @@ local function close()
 		limited = false
 		scroll.CanvasPosition = worldScroll
 	end
-	unmount(rescue)
 	for _, world in ipairs(worlds) do
 		unmount(world)
 	end
@@ -604,24 +574,10 @@ scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 for _, key in ipairs({ "IndexClaims", "IndexPetClaims" }) do
 	player:GetAttributeChangedSignal(key):Connect(refresh)
 end
-local function refreshRescues()
-	unmount(rescue)
-	updateVisible()
-end
-player:GetAttributeChangedSignal("GiantEggsBroken"):Connect(refreshRescues)
 task.spawn(function()
 	local discovered = player:WaitForChild("DiscoveredPets")
-	local function changed(child)
-		local pet = PetConfig.Get(child.Name)
-		if pet and pet.Goal then
-			refreshRescues()
-		else
-			refresh()
-		end
-	end
-	discovered.ChildAdded:Connect(changed)
-	discovered.ChildRemoved:Connect(changed)
-	refreshRescues()
+	discovered.ChildAdded:Connect(refresh)
+	discovered.ChildRemoved:Connect(refresh)
 	refresh()
 end)
 -- The screen can open before all of ReplicatedStorage has reached the client.
@@ -643,10 +599,7 @@ task.spawn(function()
 		if not pet then
 			return
 		end
-		if pet.Goal then
-			refreshRescues()
-			return
-		end
+		if pet.Limited then return end
 		for _, world in ipairs(worlds) do
 			if world.row and world.zone.Id == pet.WorldId then
 				unmount(world)

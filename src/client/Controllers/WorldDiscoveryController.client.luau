@@ -129,7 +129,7 @@ local function reveal(id: string, flag: boolean)
 		tween(
 			undiscoveredVeil,
 			0.3,
-			{ FillColor = lerped, FillTransparency = 0.55, OutlineTransparency = 0.15 },
+			{ FillColor = lerped, FillTransparency = 0.83, OutlineTransparency = 0.15 },
 			Enum.EasingStyle.Quad
 		)
 		task.delay(0.32, function()
@@ -159,7 +159,7 @@ local function sync()
 			local undiscoveredVeil = Instance.new("Highlight")
 			undiscoveredVeil.Name = "UndiscoveredVeil"
 			undiscoveredVeil.FillColor = color
-			undiscoveredVeil.FillTransparency = 0.3
+			undiscoveredVeil.FillTransparency = 0.71
 			undiscoveredVeil.OutlineTransparency = 1
 			undiscoveredVeil.DepthMode = Enum.HighlightDepthMode.Occluded
 			undiscoveredVeil.Adornee = zone2

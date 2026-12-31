@@ -432,7 +432,10 @@ check("invalid hatch input preserves pending token",not remote.EggEncounterPick.
 check("hatch + tutorial",remote.EggEncounterPick.OnServerInvoke(plr,"test",1).ok and d.Pets.h1 and d.TutorialStep==2)
 check("one hatch per pick",not remote.TutorialEggPick.OnServerInvoke(plr,"test",1).ok and d.TotalHatches==1)
 local inv=remote.PetInventory.OnServerInvoke
-check("hotbar",inv(plr,"SetHotbar",{"h1","h1"}).ok and d.Hotbar=="h1")
+check("unowned hotbar tool",inv(plr,"SetHotbar",{"@pickaxe","h1","h1"}).ok and d.Hotbar=="h1")
+d.VoidResearch.Pickaxe=true
+check("hotbar tool between pets",inv(plr,"SetHotbar",{"h1","@pickaxe","@pickaxe"}).ok and d.Hotbar=="h1,@pickaxe" and plr.HotbarCustom)
+check("drag tool back to bag",inv(plr,"SetHotbar",{"h1","h1"}).ok and d.Hotbar=="h1")
 check("locked pet retained",inv(plr,"Lock","h1",true).ok and not inv(plr,"Sell","h1").ok and d.Money==0)
 inv(plr,"Lock","h1",false)
 local sold=inv(plr,"SellMany",{"h1","h1"},true)

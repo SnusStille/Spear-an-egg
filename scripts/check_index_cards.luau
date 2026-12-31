@@ -25,7 +25,7 @@ local function noop() end
 local code = cut("local function portrait(", "local function claimSet(")
 	.. cut("local function petCard(", "local columns,")
 	.. "return petCard"
-local env = {
+local env = { ShopFxAssets={Rays="rays"},
 	warn = print,
 	ReplicatedStorage = model,
 	new = new,
@@ -70,22 +70,19 @@ for _, found in { false, true } do
 	table.clear(seen)
 	table.clear(texts)
 	card({}, { Id = "Test", DisplayName = "Squirrel" }, 0, 0, 120, 145, found, false)
-	assert(seen.ViewportFrame and not seen.ImageLabel)
+	assert(seen.ViewportFrame and (not seen.ImageLabel or seen.ImageLabel.Name=="Rays"))
 	assert(seen.ViewportFrame.ImageColor3 == (if found then env.white else env.ink))
-	assert(texts.Squirrel == found or (not found and texts.Unknown and not texts.Squirrel))
+	assert(texts.Squirrel == found or (not found and texts.Undiscovered and not texts.Squirrel))
 	assert(
 		if found
-			then texts.RARE and texts.COLLECTED
-			else texts["???"] and texts.LOCKED and art.BackgroundTransparency == 0
+			then texts.RARE and texts["✓  COLLECTED"]
+			else texts["???"] and texts.RARE and art.BackgroundTransparency == 0
 	)
 	print("PASS", if found then "discovered portrait" else "black silhouette and hidden name")
 end
 
 local wins, discovered, portraits = 0, {}, {}
-env.PetConfig.Rescues = {
-	{ Id = "CinderKite", DisplayName = "Cinder Kite", Goal = 3 },
-	{ Id = "AuroraFawn", DisplayName = "Aurora Fawn", Goal = 8 },
-}
+assert(not source:find("GiantEggRescues") and not source:find("GiantEggsBroken"))
 env.scroll = { AbsoluteSize = r.Vector2.new(294, 440) }
 env.mint, env.gold = env.white, env.white
 env.player = {
@@ -104,28 +101,6 @@ env.portrait = function(_, pet, visible)
 	portraits[pet.Id] = visible
 	return true
 end
-local mount = require("@lune/luau").load(
-	cut("local rescue = {", "local function updateVisible()") .. "return mountRescues",
-	{ environment = env }
-)()
-for _, width in { 288, 400, 900 } do
-	env.scroll.AbsoluteSize = r.Vector2.new(width, 440)
-	for _, n in { 0, 2, 3, 7, 8, 24 } do
-		table.clear(texts)
-		table.clear(portraits)
-		wins = n
-		discovered.CinderKite = if n >= 3 then true else nil
-		discovered.AuroraFawn = if n >= 8 then true else nil
-		mount()
-		assert(portraits.CinderKite and portraits.AuroraFawn)
-		assert(texts["Cinder Kite"] and texts["Aurora Fawn"])
-		assert(texts["UNLOCKED"] == discovered.CinderKite)
-		assert((texts[n .. " / 3 wins"] == true) == (n < 3))
-		assert((texts[n .. " / 8 wins"] == true) == (n < 8))
-	end
-end
-print("PASS milestone cards at three widths and six win counts")
-
 -- The Limited tab reuses the same cards but has no ordinary reward buttons.
 env.gap = 7
 env.total, env.fill = {}, {}

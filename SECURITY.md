@@ -87,8 +87,9 @@ exposed keys. URLs in code are `roblox.com/asset` / asset-delivery only.
    offer exists. Only the server selects costs, calculates damage and records
    the last rewarded half-hour in the saved profile. For an existing pet
    the server resolves its UID inside the requesting player's own bag and
-   rejects placed or carried pets. The original infusions also require
-   an unmutated forest pet. Starhearts allow existing finishes and apply
+   rejects placed or carried pets. The server rejects legacy infusion requests.
+   Mining requires ownership and an equipped, server-issued pickaxe. The
+   server accepts the reserved hotbar key only for owners of this tool. Starhearts allow existing finishes and apply
    once per pet. Offline Cash uses a one-use session token and the
    server's saved balance. The client cannot
    choose the damage, pearl roll, victory count or companion grant.

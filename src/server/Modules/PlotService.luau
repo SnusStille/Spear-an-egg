@@ -487,7 +487,9 @@ function PlotService.Init()
 				-- may enter the hotbar (the string form was stored raw).
 				local list, seen = {}, {}
 				local function pushUid(uid)
-					if type(uid) == "string" and data.Pets[uid] and not seen[uid] then
+					-- SECURITY: the reserved tool slot requires server-side ownership.
+					local axe = uid == "@pickaxe" and data.VoidResearch.Pickaxe
+     if type(uid) == "string" and (axe or data.Pets[uid]) and not seen[uid] and #list < 9 then
 						seen[uid] = true
 						table.insert(list, uid)
 					end
@@ -503,6 +505,7 @@ function PlotService.Init()
 				end
 				data.Hotbar = table.concat(list, ",")
 				player:SetAttribute("Hotbar", data.Hotbar)
+				player:SetAttribute("HotbarCustom", data.Hotbar ~= "")
 				return { ok = true }
 			elseif action == "EquipBest" or action == "UnequipAll" then
 				if not DataService.Allow(player, "arrange", 1, 3) then return { ok = false, msg = "Try again in a moment." } end

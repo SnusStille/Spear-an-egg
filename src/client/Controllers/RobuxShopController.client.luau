@@ -4662,16 +4662,18 @@ do
 		local pos = UDim2.fromOffset
 		local gold, mint = fromRGB(255, 221, 100), fromRGB(162, 255, 218)
 		local mutations = require(Shared:WaitForChild("MutationConfig"))
-		local panel = card(list3, pos(740, 407), fromRGB(96, 240, 216), fromRGB(40, 190, 176), fromRGB(14, 116, 112))
+		local panel = card(list3, pos(740, 361), fromRGB(211, 100, 145), fromRGB(132, 45, 93), fromRGB(48, 16, 62))
 		panel.Name = "SantaShop"
+		local showcase =
+			new("Frame", { Position = pos(0, 0), Size = pos(740, 230), BackgroundTransparency = 1, ZIndex = 5 }, panel)
   sweep(panel,16,4.5,0.3,0.45,colorSequence2,0.1,4)
   glintRim(panel,16,colorSequence2,60,3.5,0.3,6)
-  sparkle(panel,pos(131,63),18,fromRGB(255,246,200),1.4)
+		sparkle(showcase, pos(131, 63), 18, fromRGB(255, 246, 200), 1.4)
 		new("ImageLabel", {Name="EggRays", Image=ShopFxAssets.Rays, Position=pos(0,53), Size=pos(144,154),
-			BackgroundTransparency=1, ImageColor3=gold, ImageTransparency=.42, ZIndex=5}, panel)
-		sparkle(panel,pos(18,108),24,white,2.7)
-		sparkle(panel,pos(121,175),21,gold,.3)
-		sparkle(panel,pos(26,184),15,gold,2.1)
+			BackgroundTransparency=1, ImageColor3=gold, ImageTransparency=.42, ZIndex=5}, showcase)
+		sparkle(showcase, pos(18, 108), 24, white, 2.7)
+		sparkle(showcase, pos(121, 175), 21, gold, 0.3)
+		sparkle(showcase, pos(26, 184), 15, gold, 2.1)
 		guiObject = nil
 		local function tile(parent, class, x, y, w, h, bg, radius)
 			local part = new(class, {
@@ -4701,14 +4703,35 @@ do
 		local heading=caption(panel, "SANTA SHOP", 18, 8, 226, 38, 32, white)
   heading.TextXAlignment=Enum.TextXAlignment.Left
   grad(heading,{{0,fromRGB(255,250,150)},{1,fromRGB(255,196,40)}})
-		caption(panel, "Santa Egg   •   1 pet per egg", 255, 12, 258, 31, 19, mint)
-		caption(panel, if studio then "STUDIO  •  TEST" else "0.5% DIVINE", 529, 9, 195, 38, 22, gold)
+		caption(
+			panel,
+			if studio then "SANTA EGG   •   STUDIO TEST" else "SANTA EGG   •   1 PET PER EGG",
+			235,
+			13,
+			332,
+			29,
+			18,
+			white
+		)
+		local details = glossyButton(
+			panel,
+			fromRGB(182, 140, 246),
+			fromRGB(141, 90, 222),
+			fromRGB(88, 47, 158),
+			pos(144, 33),
+			pos(579, 11),
+			nil,
+			10,
+			true
+		)
+		details.Name = "SantaOdds"
+		local oddsTitle = caption(details, "VIEW ODDS", 2, 0, 140, 32, 18, white)
 
 		-- Faceted red enamel, a scalloped fur collar, raised gold buckle and a
 		-- little offset pom-pom. All pieces are local to the shop viewport.
 		local eggView
 		local function buildEgg()
-			local frame = scene(panel, 0, 49, 146, 161)
+			local frame = scene(showcase, 0, 51, 152, 167)
 			eggView = frame
 			local red, dark = fromRGB(247, 26, 50), fromRGB(29, 15, 44)
 			local amber = fromRGB(255, 166, 25)
@@ -4768,15 +4791,32 @@ do
 		local tones = { mint, fromRGB(122, 224, 255), fromRGB(204, 169, 255), fromRGB(255, 168, 102), fromRGB(255, 135, 174), gold }
 		for i, pet in ProductCatalog.SantaPets do
 			local divine = pet.Id == "Abyss_6"
-			local card = tile(panel, "Frame", 145 + (i-1)*98, 57, 91, 147, white, 10)
+			local card = tile(showcase, "Frame", 150 + (i-1)*97, 57, 90, 158, white, 10)
 			card.Name = pet.Id
-			vgrad(card, if divine then fromRGB(155, 87, 26) else fromRGB(25, 121, 127), fromRGB(11, 55, 67))
+			vgrad(
+				card,
+				if divine then fromRGB(173, 98, 52) else tones[i]:Lerp(fromRGB(48, 29, 75), 0.49),
+				fromRGB(32, 16, 56)
+			)
 			stroke(card, if divine then 3 else 1.5, tones[i], true)
-			caption(card, if divine then "DIVINE" else pet.Name:gsub(" ", "\n"), 2, 3, 87, 33, if divine then 19 else 15, tones[i])
-			if divine then caption(card, pet.Name, 1, 94, 89, 19, 12, gold) end
-			local stripe = tile(card, "Frame", 6, 115, 79, 27, white, 9)
-			vgrad(stripe, tones[i], tones[i]:Lerp(color, 0.34))
-			caption(stripe, tostring(pet.Weight / 10) .. "%", 0, 0, 79, 27, 21, white)
+			new(
+				"ImageLabel",
+				{
+					Image = ShopFxAssets.Rays,
+					ImageColor3 = tones[i],
+					ImageTransparency = 0.62,
+					Position = pos(1, 9),
+					Size = pos(88, 98),
+					ZIndex = 5,
+					BackgroundTransparency = 1,
+				},
+				card
+			)
+			if divine then
+				caption(card, "DIVINE", 1, 2, 88, 21, 15, gold)
+			end
+			local stripe = tile(card, "Frame", 4, 111, 82, 42, fromRGB(35, 19, 51), 8)
+			caption(stripe, pet.Name, 3, 1, 76, 40, 14, if divine then gold else white)
 			cards[i] = card
 		end
 
@@ -4786,14 +4826,26 @@ do
 			local clone = cache.Clone(source)
 			local bounds, size = clone:GetBoundingBox()
 			clone:PivotTo(clone:GetPivot() - bounds.Position)
-			local frame = scene(cards[i], 1, if i == 6 then 20 else 29, 89, 84)
+			local frame = scene(cards[i], 1, if i == 6 then 20 else 4, 88, if i == 6 then 90 else 106)
 			clone.Parent = frame
 			frame.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(-0.45, 0.2, -1).Unit * size.Magnitude * 1.55, Vector3.zero)
 			art.Fit(frame, clone, pet, true)
 		end
 		-- Disclose both independent rolls before any purchase. Derive the
 		-- numbers directly from the same tables used for receipt fulfillment.
-		local odds = tile(panel, "Frame", 14, 215, 712, 62, fromRGB(9, 60, 67), 10)
+		local odds = tile(panel, "Frame", 14, 54, 712, 162, fromRGB(35, 17, 53), 12)
+		odds.Visible = false
+		stroke(odds, 1.5, gold, true)
+		caption(odds, "PET", 4, 8, 80, 40, 16, gold)
+		for i, pet in ProductCatalog.SantaPets do
+			caption(odds, pet.Name, 84 + 104 * (i - 1), 3, 101, 36, 14, white)
+			caption(odds, tostring(pet.Weight / 10) .. "%", 84 + 104 * (i - 1), 39, 102, 22, 18, tones[i])
+		end
+		details.Activated:Connect(function()
+			odds.Visible = not odds.Visible
+			oddsTitle.Text = if odds.Visible then "SHOW PETS" else "VIEW ODDS"
+			showcase.Visible = not odds.Visible
+		end)
 		local function oddsRow(title, options, rates, y, tint)
 			caption(odds, title, 4, y, 80, 28, 16, tint)
 			for i, option in options do
@@ -4801,11 +4853,12 @@ do
 				caption(odds, (option.Name or option.Id) .. " " .. pct .. "%", 84 + 104*(i-1), y, 102, 28, 16, white)
 			end
 		end
-		oddsRow("SIZE", mutations.Sizes, mutations.SizeChances(1), 2, mint)
-		oddsRow("FINISH", mutations.Visuals, mutations.VisualChances(1), 31, gold)
-		local status = caption(panel, "Checking availability…", 14, 351, 459, 44, 17, mint)
+		oddsRow("SIZE", mutations.Sizes, mutations.SizeChances(1), 65, mint)
+		oddsRow("FINISH", mutations.Visuals, mutations.VisualChances(1), 95, gold)
+		caption(odds, "Each egg rolls a pet, size and finish independently.", 7, 129, 698, 25, 15, white)
+		local status = caption(panel, "Checking availability…", 14, 305, 459, 44, 17, mint)
 		local open = glossyButton(panel, fromRGB(255,236,96), fromRGB(255,193,51), fromRGB(230,126,24),
-			pos(241,40), pos(483,352), nil, 11, true)
+			pos(241,40), pos(483,306), nil, 11, true)
 		open.Name = "OpenSanta"
 		local openText = caption(open, "NO EGGS", 6, 0, 229, 40, 20, white)
 		local allowed, busy = false, false
@@ -4847,8 +4900,8 @@ do
 		end)
 		for i, item in ProductCatalog.SantaPacks do
 			local x = 16 + (i-1)*180
-			caption(panel, item.Count .. (if item.Count == 1 then " EGG" else " EGGS"), x, 279, 166, 22, 18, white)
-			local buy, row = glossyButton(panel, top, result, result2, pos(166,40), pos(x,302), nil, 10, true)
+			caption(panel, item.Count .. (if item.Count == 1 then " EGG" else " EGGS"), x, 225, 166, 22, 18, white)
+			local buy, row = glossyButton(panel, top, result, result2, pos(166, 44), pos(x, 252), nil, 10, true)
 			buy.Name = item.Key
 			local icon = new("ImageLabel", {
 				Name = "RobuxIcon", Image = ShopFxAssets.Robux, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit,
@@ -4881,6 +4934,7 @@ do
 		local mounted, generation = false, 0
 		local function refresh()
 			generation += 1
+			odds.Visible, showcase.Visible, oddsTitle.Text = false, true, "VIEW ODDS"
 			local token = generation
 			if not gui.Enabled then return end
 			allowed = false
@@ -4914,7 +4968,7 @@ do
 				local ready = false
 				for _, offer in offers do if offer() then ready = true end end
 				if initial or status.Text == "Sales are currently closed." then
-					status.Text = if ready then "Independent rolls  •  Duplicates possible  •  Base luck" else "Sales are currently closed."
+					status.Text = if ready then "One pet per egg   •   Duplicates possible" else "Sales are currently closed."
 					initial = false
 				end
 				task.wait(2)

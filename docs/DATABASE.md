@@ -35,6 +35,12 @@ One table per player. Highlights: `Money`, `Power`, `Level`, `XP`,
 `ProcessedPurchases` (PurchaseId → true), `TrainBubbleCredit`,
 `TotalRobuxSpent`.
 
+TEST 19 keeps schema 7 and existing Limited IDs. A nonempty `Hotbar` can
+contain `@pickaxe` once if `VoidResearch.Pickaxe` is true. Existing owners
+keep the tool. A new purchase debits cash once and restores the balance
+if tool creation fails. Fixed pearl infusions retired in TEST 19. Existing
+finishes and saved companion income are preserved.
+
 Version 7 adds `OfflineBank`, `VoidResearch.Starhearts`,
 `VoidResearch.DragonMilestones` (pet ID keys) and an optional `Starheart`
 flag on individual pets. A heart scales saved income once. Dynamic Rift
@@ -54,7 +60,7 @@ The last paid UTC half-hour timestamp prevents duplicate pearl awards.
 Old charged crystal sets already paid an egg and are cleared once. Partial
 sets, saved eggs, notes, wins and the archive reward survive migration.
 New exchanges spend a stored egg first, otherwise 20 crystal slots.
-An optional infusion spends pearls with the egg. Failed grants restore both.
+In version 6 an optional infusion could spend pearls with the egg.
 
 Version 5 seals each new Santa outcome as `{Id, S, V}` (species, size and
 visual). Older string outcomes keep their original species with normal

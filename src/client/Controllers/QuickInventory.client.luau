@@ -79,7 +79,7 @@ new("UIPadding", {
 
 local function mountThumbnail(parent, childName: string, childName2: string?): boolean
 	local pets = Assets:FindFirstChild("Pets")
-	local model = pets and pets:FindFirstChild(childName)
+	local model = if childName=="@pickaxe" then Assets:FindFirstChild("RiftPickaxePreview") else pets and pets:FindFirstChild(childName)
 	if not model or not model:IsA("Model") then return false end
 	parent:ClearAllChildren()
 
@@ -92,6 +92,12 @@ local function mountThumbnail(parent, childName: string, childName2: string?): b
 	local cframe, size2 = clone:GetBoundingBox()
 	clone:PivotTo(clone:GetPivot() - cframe.Position)
 	clone.Parent = parent
+	if childName == "@pickaxe" then
+		clone:PivotTo(CFrame.Angles(0, 0, -0.55))
+		parent.CurrentCamera =
+			new("Camera", { FieldOfView = 35, CFrame = CFrame.lookAt(Vector3.new(2, 0.5, 8), Vector3.zero) }, parent)
+		return true
+	end
 
 	local petInventory = childName2 and Players.LocalPlayer:FindFirstChild("PetInventory")
 	local child = petInventory and petInventory:FindFirstChild(childName2)
@@ -196,7 +202,7 @@ local function makeSlot(uid: string, petId: string, t: number)
 		LightDirection = Vector3.new(-0.5, -1, -0.7),
 		ZIndex = 2,
 	}, body)
-	local instanceDisplayMoneyPerSecond = PetConfig.GetInstanceDisplayMoneyPerSecond(
+	local instanceDisplayMoneyPerSecond = if uid=="@pickaxe" then 0 else PetConfig.GetInstanceDisplayMoneyPerSecond(
 		PetConfig.Get(petId),
 		size,
 		visual,
@@ -214,6 +220,7 @@ local function makeSlot(uid: string, petId: string, t: number)
 		UDim2.new(1, -24, 0, 17),
 		Enum.TextXAlignment.Right
 	)
+	if uid=="@pickaxe" then income.Text="TOOL" end
 	income.TextScaled = true
 	income.TextTruncate = Enum.TextTruncate.None
 	new("UITextSizeConstraint", { MinTextSize = 7, MaxTextSize = 15 }, income)
@@ -444,7 +451,7 @@ local function refreshSelection()
 	local carried2 = carried()
 	for k, slot in pairs(slotsByName) do
 		if slot.frame.Visible then
-			local flag = k == carried2
+			local flag = if k=="@pickaxe" then LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Rift Pickaxe")~=nil else k == carried2
 			slot.stroke.Color = if flag then color2 else black
 			slot.stroke.Thickness = if flag then 2 else 1.4
 			slot.stroke.Transparency = if flag then 0 else 0.45
@@ -537,7 +544,7 @@ local function relayout()
 		end
 	end
 	for k, slot in pairs(slotsByName) do
-		local visible = not set[k]
+		local visible = not set[k] and (k~="@pickaxe" or v2~=nil or LocalPlayer:GetAttribute("HotbarCustom")==true)
 		slot.frame.Visible = visible
 		if visible then
 			table.insert(slots, slot)
@@ -617,7 +624,24 @@ local function select(p)
 	if hidden() or HotbarDrag.IsDragging() or HotbarDrag.Suppressed(p.uid) then
 		return
 	end
-	if carried() == p.uid then
+	if p.uid == "@pickaxe" then
+		if not LocalPlayer:GetAttribute("RealmPreview") then
+			require(Shared.NoticeBanner).Show("RIFT PICKAXE", "Use the pickaxe in Realm II.", "info")
+			return
+		end
+		local remote = ReplicatedStorage.Remotes:FindFirstChild("VoidRealm")
+		if not remote then
+			return
+		end
+		if carried() ~= "" then
+			CarryPet:FireServer(nil)
+		end
+		SpearHandlingBridge.BeforeCarry(function()
+			remote:FireServer("EquipPickaxe")
+		end)
+		return
+	end
+ if carried() == p.uid then
 		CarryPet:FireServer(nil)
 	else
 		local uid = p.uid
@@ -656,6 +680,18 @@ local function removeValue(child)
 	queueRefresh()
 end
 
+-- Local proxy only. It never enters PetInventory or any sell/plot paths.
+local toolSlot = Instance.new("StringValue")
+toolSlot.Name, toolSlot.Value = "@pickaxe", "@pickaxe"
+toolSlot:SetAttribute("T", 0)
+local function syncTool()
+	if LocalPlayer:GetAttribute("RiftPickaxe") == true then
+		addValue(toolSlot, false)
+	elseif slotsByName["@pickaxe"] then
+		removeValue(toolSlot)
+	end
+end
+LocalPlayer:GetAttributeChangedSignal("RiftPickaxe"):Connect(syncTool)
 local connections = {}
 local function bindInventory(instance)
 	for _, connection in ipairs(connections) do
@@ -666,6 +702,7 @@ local function bindInventory(instance)
 		dropSlotFrame(slot)
 	end
 	table.clear(slotsByName)
+	syncTool()
 	table.clear(nameSet)
 	lastTime = os.clock()
 	for _, child in ipairs(instance:GetChildren()) do
@@ -951,6 +988,7 @@ local function bindChar(character)
 		refreshVisible()
 	end))
 	table.insert(connections2, character.ChildAdded:Connect(function(child)
+		if child.Name=="Rift Pickaxe" then task.defer(refreshSelection) end
 		if child.Name == "EquippedSpear" then
 			refreshSpearSlot()
 			refreshVisible()
@@ -958,6 +996,7 @@ local function bindChar(character)
 		end
 	end))
 	table.insert(connections2, character.ChildRemoved:Connect(function(child)
+		if child.Name=="Rift Pickaxe" then task.defer(refreshSelection) end
 		if child.Name == "EquippedSpear" then
 			task.defer(function()
 				refreshSpearSlot()

@@ -69,7 +69,7 @@ services.ReplicatedStorage = {
 local input = { InputBegan = signal(), TouchTapInWorld = signal(), GetFocusedTextBox = nop }
 services.UserInputService = input
 services.GuiService = { ReducedMotionEnabled = true }
-services.ProximityPromptService = { PromptShown = signal(), PromptHidden = signal() }
+services.ProximityPromptService = { PromptButtonHoldBegan=signal(),PromptButtonHoldEnded=signal(),PromptShown = signal(), PromptHidden = signal() }
 local applied
 services.ReplicatedStorage.Assets = {
 	Pets = {
@@ -100,6 +100,8 @@ local modules = {
 	ShopFxAssets = { Glow = "glow" },
 	PetConfig = {
 		DragonGoal = 30,
+  PickaxePrice=3e36,GetMoneyPerSecond=function() 			return 1e33
+end,
 		VoidOdds = { 65, 30, 5 },
 		ForestPets = {
 			{ Id = "Duskmaw", DisplayName = "Duskmaw", Rarity = "Mythic", Tint = r.Color3.new() },
@@ -108,7 +110,7 @@ local modules = {
 		},
 	},
 	UIKit = {
-		Close = nop,
+		Close = nop,Starheart=nop,
 		C = {},
 		Button = function(_, opts)
 			local l = node()
@@ -154,11 +156,18 @@ for _, k in { "CFrame", "Color3", "Vector3", "Vector2", "UDim", "UDim2", "ColorS
 	env[k] = r[k]
 end
 local ui = luau.load(source .. [[
-return {enter=sync,mirror=mirrorMerchant,rig=function(model,zone,animation) king,ring,tracks=model,zone,animation end,boss=bossTab,extra=extra,heart=heartTab,health=health,gui=gui,shop=shop,primary=primary,opts=petCards,scale=shopScale,bar=bar,hint=hint,
+return {path=orbPath,main=main,enter=sync,mirror=mirrorMerchant,rig=function(model,zone,animation) king,ring,tracks=model,zone,animation end,boss=bossTab,extra=extra,heart=heartTab,health=health,gui=gui,shop=shop,primary=primary,opts=petCards,scale=shopScale,bar=bar,hint=hint,
   barScale=barScale,fit=fit,update=update,close=dismiss,balances=balances,story=story,
 	logs=logs,prev=prev,nextLog=nextLog,back=close,page=body,recap=recap,reward=resultReward,detail=hatchValue,
-	panel=reveal,revealScale=revealScale,forge=forgeTab,milestone=milestone,hpText=hpText,eggsTab=eggsTab,impact=impact,throw=function() fx={} fly(me,Vector3.zero,400,true) fx=nil end}
+	panel=reveal,revealScale=revealScale,milestone=milestone,hpText=hpText,eggsTab=eggsTab,impact=impact,throw=function() fx={} fly(me,Vector3.zero,400,true) fx=nil end}
 ]], { environment = env })()
+local launch = r.Vector3.new(10, 6, 0)
+local impact = r.Vector3.new(80, 0, 20)
+assert(
+	ui.path(launch, impact, 0) == launch
+		and (ui.path(launch, impact, 1) - impact).Magnitude < 0.001
+		and ui.path(launch, impact, 0.5).Y > 10
+)
 assert(motionGui ~= ui.gui and motionGui.Name == "VoidShop")
 ui.gui.Enabled = true
 clock += 12
@@ -206,12 +215,8 @@ p.readyAt = { ["2"] = clock + 9 }
 msg("Progress", p)
 assert(vein.ActionText:find("9s"))
 p.crystals = 20
-ui.forge.Activated.fire()
-assert(ui.opts[1].name.Text == "Golden" and ui.opts[3].name.Text == "Universe")
-ui.opts[2][2].Activated.fire()
-assert(actions[#actions] == "Close")
-ui.opts[1][2].Activated.fire()
-assert(actions[#actions] == "Golden")
+ui.primary.Activated.fire()
+assert(actions[#actions] == "Hatch")
 local clicks = #actions
 clock += 1
 ui.primary.Activated.fire()
@@ -221,7 +226,7 @@ p.crystals = 0
 p.pearls = 0
 msg("Progress", p)
 assert(vein.ActionText == "Mine crystal")
-msg("Hatched", "Golden Duskmaw", "Duskmaw", "Golden", { size = "Normal", price = 5, income = 20, stored = false })
+msg("Hatched", "Golden Duskmaw", "Duskmaw", "Golden", { size = "Normal", price = 0, income = 20, stored = false })
 assert(ui.panel.Visible and not ui.shop.Visible and applied == "DuskmawGolden" and ui.detail.Text:find("20"))
 ui.close()
 ui.update()
@@ -304,14 +309,8 @@ p.pearls = 30
 p.dragon = true
 p.wins = 30
 msg("Shop", 3, {})
-ui.forge.Activated.fire()
-assert(ui.milestone.Text:find("COLLECTED"))
-local request
-remote.FireServer = function(_, key, offer, uid)
-	request = { key, offer, uid }
-end
-ui.opts[2][2].Activated.fire()
-assert(request[1] == "Void" and request[2] == 3 and request[3] == "uuid")
+assert(ui.milestone.Text:find("30 / 30"))
+assert(not source:find("forgeTab", 1, true))
 ui.close()
 clock += 6
 ui.update()
@@ -331,11 +330,11 @@ modules.PetConfig.Get = function()
 end
 msg("Shop", 4, {})
 ui.boss.Activated.fire()
-assert(ui.extra.content.Visible and ui.extra.mode == "Rewards")
+assert(not ui.main.Visible and ui.extra.content.Visible and ui.extra.mode == "Rewards")
 ui.heart.Activated.fire()
 assert(ui.extra.content.Visible and ui.extra.mode == "Hearts")
 ui.eggsTab.Activated.fire()
-assert(not ui.extra.content.Visible)
+assert(ui.main.Visible and not ui.extra.content.Visible)
 ui.close()
 assert(ui.gui.Enabled and not motionGui.Enabled)
 print("PASS 5 boss cards, Starheart page and restored egg page")
@@ -380,7 +379,7 @@ end
 assert(loc.Position.Y > 25 and wing.Transform ~= nil and wing.Transform ~= r.CFrame.identity)
 print("PASS grounded above 1/3 HP, takeoff and wing motion in Skyfall")
 print(
-	"PASS merchant UI, pickaxe, forge, reveal, log archive, 5 layouts, local mining prompts, boss HUD and results, mouse, touch, F disabled, cooldown and 83 tracks"
+	"PASS merchant UI, pickaxe, fireball arc, reveal, log archive, 5 layouts, local mining prompts, boss HUD and results, mouse, touch, F disabled, cooldown and 83 tracks"
 )
 
 -- Entry queues the avatar exactly once, even before a dragon is present.
@@ -405,3 +404,38 @@ for visit = 1, 2 do
 	assert(not ui.gui.Enabled and not motionGui.Enabled)
 end
 print("PASS avatar queued once per visit before first attack")
+
+-- Exercise the indexed heart mesh with the same Roblox vector and matrix math.
+do
+	local kitSource = fs.readFile("src/shared/UIKit.luau")
+	local mesh = kitSource:sub((assert(kitSource:find("local heartPoints =", 1, true))))
+	local wedges = {}
+	local function create(class)
+		local part = {}
+		if class == "WedgePart" then
+			table.insert(wedges, part)
+		end
+		return part
+	end
+	local uiKit = luau.load("local UIKit = {}\n" .. mesh, {
+		environment = {
+			Instance = { new = create },
+			CFrame = r.CFrame,
+			Vector3 = r.Vector3,
+			Color3 = r.Color3,
+			Enum = r.Enum,
+		},
+	})()
+	local view = uiKit.Starheart({}, r.UDim2.new(), r.UDim2.fromOffset(148, 123), 2)
+	assert(view.CurrentCamera and #wedges == 100)
+	for _, part in wedges do
+		assert(part.Parent == view and part.Size.X > 0 and part.Size.Y > 0 and part.Size.Z > 0)
+		assert(part.CFrame.Position.Magnitude < 4 and part.CFrame.RightVector.Magnitude > 0.99)
+	end
+	assert(source:find("UIKit.Starheart(", 1, true))
+	assert(
+		fs.readFile("src/client/Controllers/AnimalsInventoryController.client.luau")
+			:find(".Starheart(heartCard", 1, true)
+	)
+	print("PASS Starheart geometry in inventory and shop", #wedges)
+end

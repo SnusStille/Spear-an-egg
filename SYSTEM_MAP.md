@@ -64,18 +64,18 @@ In Studio only, `ServerMain` also clones animation clips from
 
 Remotes live under `ReplicatedStorage/Remotes` and the
 `DimensionCrossing` remote folder. The server creates the `VoidRealm`
-RemoteEvent on startup. Clients request Sync, Strike, Pickaxe, EquipPickaxe, Close, Hatch, BuyHeart, UseHeart or one of the
-three fixed infusions. The server schedules the dragon and checks range,
+RemoteEvent on startup. Clients request Sync, Strike, Pickaxe, EquipPickaxe, Close, Hatch, BuyHeart or UseHeart. The server schedules the dragon and checks range,
 profile health, equipped weapons, cooldowns and balances.
 ProximityPrompts on the original landmarks handle collection. Stille sends
 a short-lived offer ID and the pages the player has found. Pickaxe, Close
 and hatch requests must return that ID. A successful hatch sends the awarded
 pet and cost to the client for a 3D reveal. VisualMutation resolves skins
-through the configured source rig when a forest pet lacks its own folder.
+through the configured source rig and tints Rift surfaces if there is no dedicated finish.
 Void eggs cost 20 crystals or one stored egg. The string keys in the saved
 crystal set are now pouch slots. Per-player vein timers run in memory.
-With a pet UID, paid infusions target an eligible inventory pet instead of
-hatching a new one. The server owns attacks, dodges, damage and payouts.
+Mining checks the equipped tool. Each vein recharges in 60 seconds per player.
+The inventory and hotbar share the reserved tool key `@pickaxe`.
+The server owns attacks, dodges, damage and payouts.
 DragonRise notifies both realms, while the encounter HUD is independent
 of the menu window. The saved win count grants companions at 3, 7, 12,
 20 and 30 wins. Milestones and discovery history guard against repeats.

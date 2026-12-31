@@ -281,10 +281,31 @@ end)
 -- Restore the exact lobby sky instances, including event settings.
 local forestSky = Util.Maid.new()
 local visitNumber = 0
+-- Departure already plays a portal cue. Complete both crossings on the
+-- replicated realm change so a declined or failed trip never plays arrival.
+local previousRealm = LocalPlayer:GetAttribute("RealmPreview") == true
+local function arrivalCue(inside)
+	local sound = Instance.new("Sound")
+	sound.Name = "PortalArrival"
+	sound.SoundId = Config.Sounds.Arrival
+	local group = game:GetService("SoundService"):FindFirstChild("SFX", true)
+	if group and group:IsA("SoundGroup") then
+		sound.SoundGroup = group
+	end
+	sound.PlaybackSpeed = if inside then 0.88 else 1.14
+	sound.Volume = 0.48
+	sound.Parent = game:GetService("SoundService")
+	sound:Play()
+	game:GetService("Debris"):AddItem(sound, 4)
+end
 local function syncVisit()
 	visitNumber += 1
 	local visit = visitNumber
 	local inside = LocalPlayer:GetAttribute("RealmPreview") == true
+	if inside ~= previousRealm then
+		previousRealm = inside
+		arrivalCue(inside)
+	end
 	forestSky:Clean()
 	if not inside then return end
 	flag = false
