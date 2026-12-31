@@ -4662,8 +4662,16 @@ do
 		local pos = UDim2.fromOffset
 		local gold, mint = fromRGB(255, 221, 100), fromRGB(162, 255, 218)
 		local mutations = require(Shared:WaitForChild("MutationConfig"))
-		local panel = card(list3, pos(740, 407), fromRGB(99, 55, 181), fromRGB(47, 21, 95), fromRGB(25, 10, 52))
+		local panel = card(list3, pos(740, 407), fromRGB(96, 240, 216), fromRGB(40, 190, 176), fromRGB(14, 116, 112))
 		panel.Name = "SantaShop"
+  sweep(panel,16,4.5,0.3,0.45,colorSequence2,0.1,4)
+  glintRim(panel,16,colorSequence2,60,3.5,0.3,6)
+  sparkle(panel,pos(131,63),18,fromRGB(255,246,200),1.4)
+		new("ImageLabel", {Name="EggRays", Image=ShopFxAssets.Rays, Position=pos(0,53), Size=pos(144,154),
+			BackgroundTransparency=1, ImageColor3=gold, ImageTransparency=.42, ZIndex=5}, panel)
+		sparkle(panel,pos(18,108),24,white,2.7)
+		sparkle(panel,pos(121,175),21,gold,.3)
+		sparkle(panel,pos(26,184),15,gold,2.1)
 		guiObject = nil
 		local function tile(parent, class, x, y, w, h, bg, radius)
 			local part = new(class, {
@@ -4690,7 +4698,9 @@ do
 			return frame
 		end
 
-		caption(panel, "SANTA SHOP", 10, 6, 246, 43, 35, white)
+		local heading=caption(panel, "SANTA SHOP", 18, 8, 226, 38, 32, white)
+  heading.TextXAlignment=Enum.TextXAlignment.Left
+  grad(heading,{{0,fromRGB(255,250,150)},{1,fromRGB(255,196,40)}})
 		caption(panel, "Santa Egg   •   1 pet per egg", 255, 12, 258, 31, 19, mint)
 		caption(panel, if studio then "STUDIO  •  TEST" else "0.5% DIVINE", 529, 9, 195, 38, 22, gold)
 
@@ -4700,12 +4710,14 @@ do
 		local function buildEgg()
 			local frame = scene(panel, 0, 49, 146, 161)
 			eggView = frame
-			local red, dark = fromRGB(233, 27, 55), fromRGB(26, 19, 39)
+			local red, dark = fromRGB(247, 26, 50), fromRGB(29, 15, 44)
+			local amber = fromRGB(255, 166, 25)
 			local function piece(cf, size, tint, ball)
 				new("Part", {
 					CFrame = cf, Size = size, Anchored = true, CanCollide = false, CastShadow = false,
 					Shape = if ball then Enum.PartType.Ball else Enum.PartType.Block,
-					Material = Enum.Material.SmoothPlastic, Color = tint,
+					Material = if tint==gold or tint==amber then Enum.Material.Metal else Enum.Material.SmoothPlastic,
+					Color = tint,
 				}, frame)
 			end
 			local function block(x,y,z,w,h,d,tint)
@@ -4724,14 +4736,27 @@ do
 				local a = j * math.pi/7
 				piece(CFrame.new(1.38*math.sin(a),1.25,1.38*math.cos(a)), Vector3.one*0.72, white, true)
 			end
-			piece(CFrame.new(0.33,2.77,0),Vector3.one*0.93,white,true)
+			-- Gold circlet with ruby points and an icy star above the pom-pom.
+			for i=0,9 do
+				local ring = CFrame.Angles(0, i*math.pi/5, 0)
+				piece(ring*CFrame.new(0,1.87,1.03), Vector3.new(.73,.18,.18), amber)
+				local h = if i%2==0 then .51 else .35
+				piece(ring*CFrame.new(0,2.04,1.04)*CFrame.Angles(0,0,math.pi/4),Vector3.new(h,h,.16),gold)
+				piece(ring*CFrame.new(0,2.06,1.16),Vector3.one*.19,red,true)
+				piece(ring*CFrame.new(0,-1.25,1.96), Vector3.new(1.34,.095,.13),gold)
+			end
+			piece(CFrame.new(.14,2.69,0),Vector3.one*.85,white,true)
+			for i=0,3 do
+				piece(CFrame.new(.14,2.86,.45)*CFrame.Angles(0,0,i*math.pi/4), Vector3.new(.115,if i%2==0 then .86 else .58,.1),gold)
+			end
 			block(0,-0.65,2.1,1.53,1.29,0.29,fromRGB(239,135,19))
 			block(0,-0.59,2.21,1.45,1.21,0.21,gold)
 			block(0,-0.59,2.33,0.98,0.72,0.07,dark)
-			block(0.35,-0.59,2.41,0.76,0.22,0.1,gold)
+			piece(CFrame.new(0,-.59,2.42)*CFrame.Angles(0,0,math.pi/4),Vector3.new(.56,.56,.14),gold)
+			piece(CFrame.new(0,-.59,2.51)*CFrame.Angles(0,0,math.pi/4),Vector3.new(.35,.35,.17),mint)
 			for _,side in {-1,1} do
 				block(side*1.04,-0.64,1.91,0.17,0.17,0.19,gold)
-				for _,tilt in {0, math.pi/2} do
+				for _,tilt in {0, math.pi/3, -math.pi/3} do
 					piece(CFrame.new(side*0.96,0.48,1.62)*CFrame.Angles(0,side*0.6,tilt),
 						Vector3.new(0.11,0.55,0.18),white)
 				end
@@ -4745,7 +4770,7 @@ do
 			local divine = pet.Id == "Abyss_6"
 			local card = tile(panel, "Frame", 145 + (i-1)*98, 57, 91, 147, white, 10)
 			card.Name = pet.Id
-			vgrad(card, if divine then fromRGB(155, 87, 26) else fromRGB(74, 46, 134), fromRGB(23, 12, 48))
+			vgrad(card, if divine then fromRGB(155, 87, 26) else fromRGB(25, 121, 127), fromRGB(11, 55, 67))
 			stroke(card, if divine then 3 else 1.5, tones[i], true)
 			caption(card, if divine then "DIVINE" else pet.Name:gsub(" ", "\n"), 2, 3, 87, 33, if divine then 19 else 15, tones[i])
 			if divine then caption(card, pet.Name, 1, 94, 89, 19, 12, gold) end
@@ -4768,7 +4793,7 @@ do
 		end
 		-- Disclose both independent rolls before any purchase. Derive the
 		-- numbers directly from the same tables used for receipt fulfillment.
-		local odds = tile(panel, "Frame", 14, 215, 712, 62, fromRGB(25, 13, 56), 10)
+		local odds = tile(panel, "Frame", 14, 215, 712, 62, fromRGB(9, 60, 67), 10)
 		local function oddsRow(title, options, rates, y, tint)
 			caption(odds, title, 4, y, 80, 28, 16, tint)
 			for i, option in options do
@@ -4779,7 +4804,7 @@ do
 		oddsRow("SIZE", mutations.Sizes, mutations.SizeChances(1), 2, mint)
 		oddsRow("FINISH", mutations.Visuals, mutations.VisualChances(1), 31, gold)
 		local status = caption(panel, "Checking availability…", 14, 351, 459, 44, 17, mint)
-		local open = glossyButton(panel, fromRGB(115,207,255), fromRGB(76,132,255), fromRGB(72,66,201),
+		local open = glossyButton(panel, fromRGB(255,236,96), fromRGB(255,193,51), fromRGB(230,126,24),
 			pos(241,40), pos(483,352), nil, 11, true)
 		open.Name = "OpenSanta"
 		local openText = caption(open, "NO EGGS", 6, 0, 229, 40, 20, white)

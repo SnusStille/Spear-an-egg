@@ -67,6 +67,8 @@ local function setupPlayer(player)
 	if not data or not meta or not meta.loadedOK or meta.poisoned or player.Parent ~= Players then return end
 	-- A TEST 16 veteran may already have the required wins.
 	VoidRealmService.DragonReward(player, data.VoidResearch)
+	player:SetAttribute("Starhearts", data.VoidResearch.Starhearts or 0)
+	player:SetAttribute("RiftPickaxe", data.VoidResearch.Pickaxe == true)
 	AdminService.OnLoaded(player)
 	local plot = PlotService.Assign(player)
 	if plot then TrainingService.ApplyMachineModel(plot, data.MachineLevel) end
@@ -85,6 +87,7 @@ local function setupPlayer(player)
 				end
 			end
 			ThrowService.EquipSpear(player)
+			VoidRealmService.RestoreTool(player, data.VoidResearch)
 		end)
 	end
 	player:GetAttributeChangedSignal("EquippedSpearId"):Connect(function()

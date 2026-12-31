@@ -589,6 +589,12 @@ end
 
 local count = 0
 local function openMenu()
+	-- A social link is not a Roblox membership provider. Never advertise
+	-- an unconfigured requirement as a claimable reward.
+	if CommunityChestConfig.GroupId == 0 then
+		NoticeBanner.Show("STILLEDEV", "Community rewards are currently closed.", "info")
+		return
+	end
 	if debounce or LocalPlayer:GetAttribute("IsThrowing") == true then return end
 	debounce = true
 	MenuMotion.Opened("CommunityChest")

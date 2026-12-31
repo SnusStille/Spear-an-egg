@@ -65,7 +65,7 @@ exposed keys. URLs in code are `roblox.com/asset` / asset-delivery only.
    See [TEST 05](docs/TEST-05.md).
 2. Keep unsupported sales disabled, including gifts, random rewards, rift eggs,
    machine-level, potions, offline-income double and starter pack. Unknown receipts stay pending.
-   The community chest checks membership server-side. Cosmetic badges and avatar
+   The community chest stays closed with group ID zero. Cosmetic badges and avatar
    lookups never grant permissions. Admin gifts target loaded players on the same
    server only. Only server-filtered messages can be broadcast from the panel.
 3. ~~**Set `OWNER_USER_ID`**~~ — **done** (2026-12-28): set to Stille's
@@ -81,13 +81,16 @@ exposed keys. URLs in code are `roblox.com/asset` / asset-delivery only.
    Santa checkout and opening require server policy approval. Only
    ProcessReceipt fulfills a live purchase. Santa listings were activated after the owner
    confirmed publication of TEST 14. The Void shop requires a recent server
-   prompt and proximity to Mira. Each offer is tied to one player and character
+   prompt and proximity to Stille. Each offer is tied to one player and character
    and expires after 90 seconds. The server consumes the offer before charging
    for a hatch. A failed grant restores the cost and allows a retry if no newer
    offer exists. Only the server selects costs, calculates damage and records
    the last rewarded half-hour in the saved profile. For an existing pet
    the server resolves its UID inside the requesting player's own bag and
-   rejects placed, carried, mutated or non-forest pets. The client cannot
+   rejects placed or carried pets. The original infusions also require
+   an unmutated forest pet. Starhearts allow existing finishes and apply
+   once per pet. Offline Cash uses a one-use session token and the
+   server's saved balance. The client cannot
    choose the damage, pearl roll, victory count or companion grant.
 5. **Verify asset ownership.** Animation/audio/model asset IDs in the
    place were uploaded under the previous account. Under a new owner they

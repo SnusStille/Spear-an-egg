@@ -22,12 +22,12 @@ supported way to reset/wedge-fix production data.
 In Studio, DataService runs fully in-memory (no DataStore access) —
 Studio can never touch production data.
 
-## Profile schema (`_schema = 6`)
+## Profile schema (`_schema = 7`)
 
 One table per player. Highlights: `Money`, `Power`, `Level`, `XP`,
 `PlotLevel`, `MachineLevel`, `BackpackCap`, `EquippedSpearId`,
 `OwnedSpears`, `UnlockedWorlds`, `Pets` (keyed by uid; each pet:
-`Uid/PetId/Size/Visual/Income/Locked/T/Fresh/Bonus`), `PlacedPets`,
+`Uid/PetId/Size/Visual/Income/Locked/T/Fresh/Bonus/Starheart`), `PlacedPets`,
 `DiscoveredPets`, `MutationIndex`, `IndexClaims`, `IndexPetClaims`, `Hotbar`
 (comma-joined uids), `TutorialStep`, `LuckCharges`, `SpinTickets`,
 `Daily*`, `HunterTokens`, `GiantEggsBroken`, `TotalThrows`, `TotalPerfectThrows`, `TotalHatches`,
@@ -35,13 +35,26 @@ One table per player. Highlights: `Money`, `Power`, `Level`, `XP`,
 `ProcessedPurchases` (PurchaseId → true), `TrainBubbleCredit`,
 `TotalRobuxSpent`.
 
+Version 7 adds `OfflineBank`, `VoidResearch.Starhearts`,
+`VoidResearch.DragonMilestones` (pet ID keys) and an optional `Starheart`
+flag on individual pets. A heart scales saved income once. Dynamic Rift
+income reapplies the multiplier to the recomputed base. Older profiles
+retain wins and discoveries including the previous 30-win dragon.
+Missing threshold rewards are granted on load or the next realm sync.
+
+At load, add 4% of permanent plot income for 60 to 172800 seconds away
+using the previous `LastLeaveAt`. Shorter absences earn nothing. An
+unclaimed amount carries forward. A session GUID authorizes a single
+claim. Saving the profile persists both the bank and wallet together.
+Schema 6 servers reject a schema 7 profile. Keep the new reader in any
+rollback build once players start saving.
+
 Version 6 extends `VoidResearch` with `Pickaxe`, `Pearls` and `LastDragon`.
 The last paid UTC half-hour timestamp prevents duplicate pearl awards.
 Old charged crystal sets already paid an egg and are cleared once. Partial
 sets, saved eggs, notes, wins and the archive reward survive migration.
-New exchanges spend a stored egg first, otherwise six unique crystal keys.
+New exchanges spend a stored egg first, otherwise 20 crystal slots.
 An optional infusion spends pearls with the egg. Failed grants restore both.
-Use a schema 6 reader for rollback after the first upgraded save.
 
 Version 5 seals each new Santa outcome as `{Id, S, V}` (species, size and
 visual). Older string outcomes keep their original species with normal

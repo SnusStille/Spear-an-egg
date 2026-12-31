@@ -567,6 +567,10 @@ local function build()
 		tag
 	)
 
+	-- No sale until a dedicated product and receipt handler are configured.
+	dbl.holder.Visible, tag.Visible = false, false
+	claim.holder.AnchorPoint = Vector2.new(0.5, 1)
+	claim.holder.Position = UDim2.new(0.5, 0, 0, 418)
 	local frame13 = new("Frame", {
 		Name = "Outline",
 		Position = UDim2.fromOffset(2.5, 2.5),
@@ -852,7 +856,8 @@ local function show(pending)
 	setAmount(0)
 	v.dbl.setText(dblPrice())
 	v.claim.setText(pending.credit and "CLAIM 2X" or "CLAIM")
-	v.info.Text = "Away for " .. OfflineIncomeConfig.FormatDuration(pending.away or pending.eligible or 0)
+	v.info.Text = if pending.saved then "Includes unclaimed earnings" else
+		"Away for " .. OfflineIncomeConfig.FormatDuration(pending.away or pending.eligible or 0) .. "  •  4% for up to 48h"
 	setButtonsEnabled(true)
 	v.fit.Scale = fitScale()
 	currentGui.Enabled = true
@@ -953,7 +958,7 @@ local function check()
 			type(pending.amount) ~= "number"
 			or pending.amount <= 0
 			or kind ~= "idle"
-			or (tonumber(pending.away) or tonumber(pending.eligible) or 0) < 3600
+			or type(pending.id) ~= "string"
 		then
 			if kind == "idle" then
 				setHold(false)

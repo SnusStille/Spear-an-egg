@@ -27,7 +27,8 @@ local VipConfig = require(Shared:WaitForChild("VipConfig"))
 -- =====================================================================
 -- Schema: profile tables carry `_schema`. Bump SCHEMA_VERSION when the
 -- shape changes and teach migrateProfile() below to upgrade old saves.
-local SCHEMA_VERSION = 6
+local SCHEMA_VERSION = 7
+local Offline = require(Shared:WaitForChild("OfflineIncomeConfig"))
 local LOAD_MAX_ATTEMPTS = 4
 local SAVE_MAX_ATTEMPTS = 3
 local AUTOSAVE_INTERVAL_SECONDS = 180
@@ -127,6 +128,7 @@ local function createDefaultData()
 		BestLuck = 1,
 		PlaytimeSeconds = 0,
 		LastLeaveAt = 0,
+		OfflineBank = 0,
 		TotalRobuxSpent = 0,
 		Boosts = { Luck = 0, Money = 0, Power = 0 },
 		UpdateLogSeen = 0,
@@ -143,7 +145,7 @@ local function createDefaultData()
 		-- idempotency — Roblox may deliver the same receipt twice).
 		ProcessedPurchases = {},
 		SantaEggs = {}, -- sealed results, only the count is replicated
-		VoidResearch = { Notes = {}, Crystals = {}, Wins = 0, Eggs = 0, Hunts = 0, Pearls = 0, LastDragon = 0, Pickaxe = false, Rewarded = false },
+		VoidResearch = { Notes = {}, Crystals = {}, DragonMilestones = {}, Starhearts = 0, Wins = 0, Eggs = 0, Hunts = 0, Pearls = 0, LastDragon = 0, Pickaxe = false, Rewarded = false },
 		-- Paid training-bubble credits (stocked ONLY by ProcessReceipt for
 		-- the TrainBubble product; consumed by TrainingService buyPaid).
 		TrainBubbleCredit = 0,
@@ -226,7 +228,7 @@ function DataService.ComputeLuck(player)
 	return total * DataService.EventBoosts.Luck, indexLuck
 end
 
-function DataService.ComputeMoneyPerSecond(player)
+function DataService.ComputeMoneyPerSecond(player, permanentOnly)
 	local data = DataService.Profiles[player]
 	if not data then return 0 end
 	local total = 0
@@ -239,13 +241,13 @@ function DataService.ComputeMoneyPerSecond(player)
 		end
 	end
 	total *= plotMult
-	if (tonumber(data.Boosts.Money) or 0) > 0 then
+	if not permanentOnly and (tonumber(data.Boosts.Money) or 0) > 0 then
 		total *= 2
 	end
 	if data.OwnedPasses and data.OwnedPasses["2xMoney"] then
 		total *= 2
 	end
-	return total * DataService.EventBoosts.Money
+	return if permanentOnly then total else total * DataService.EventBoosts.Money
 end
 
 function DataService.ComputeTrainMult(player)
@@ -408,6 +410,7 @@ function DataService.CreatePetInstance(player, uid, pet)
 	sv.Value = pet.PetId
 	sv:SetAttribute("Size", pet.Size or "Normal")
 	sv:SetAttribute("Visual", pet.Visual or "Normal")
+	sv:SetAttribute("Starheart", pet.Starheart == true)
 	sv:SetAttribute("Locked", pet.Locked == true)
 	sv:SetAttribute("Income", tonumber(pet.Income) or 0)
 	sv:SetAttribute("Bonus", tonumber(pet.Bonus) or 0)
@@ -435,7 +438,7 @@ local function refreshExclusiveIncome(player, data)
 	player:SetAttribute("RiftRefPet", bestId)
 	local inventory = player:FindFirstChild("PetInventory")
 	for uid, pet in pairs(exclusive) do
-		local income = PetConfig.RiftIncome(pet.PetId, best, pet.Bonus)
+		local income = PetConfig.RiftIncome(pet.PetId, best, pet.Bonus) * (if pet.Starheart then 1.5 else 1)
 		if pet.Income ~= income then
 			pet.Income = income
 			local value = inventory and inventory:FindFirstChild(uid)
@@ -676,10 +679,10 @@ local function migrateProfile(data, fromVersion)
 		research = {}
 		data.VoidResearch = research
 	end
-	for _, key in { "Notes", "Crystals" } do
+	for _, key in { "Notes", "Crystals", "DragonMilestones" } do
 		if type(research[key]) ~= "table" then research[key] = {} end
 	end
-	for _, key in { "Wins", "Eggs", "Hunts", "Pearls", "LastDragon" } do
+	for _, key in { "Wins", "Eggs", "Hunts", "Pearls", "LastDragon", "Starhearts" } do
 		local n = research[key]
 		if type(n) ~= "number" or n < 0 or n % 1 ~= 0 then research[key] = 0 end
 	end
@@ -689,6 +692,10 @@ local function migrateProfile(data, fromVersion)
 	research.Ready = nil
 	research.Pickaxe = research.Pickaxe == true
 	research.Rewarded = research.Rewarded == true
+	-- v6 -> v7. Unclaimed cash and one-time dragon milestones survive rejoin.
+	if type(data.OfflineBank) ~= "number" or not (data.OfflineBank >= 0 and data.OfflineBank <= 1e300) then
+		data.OfflineBank = 0
+	end
 	-- v3 -> v4. A missing queue starts empty via the default merge.
 	-- Never replace an existing queue, including on an older profile.
 	if fromVersion >= SCHEMA_VERSION then
@@ -805,6 +812,21 @@ local function syncPasses(player, data)
 			end
 		end
 	end
+end
+
+-- Never replicate an amount that can be chosen by the client. A pending
+-- balance belongs to the saved profile, its one-use token to this session.
+local function prepareOffline(player, data, meta)
+	local last = tonumber(data.LastLeaveAt) or 0
+	local away = if last > 0 then math.max(0, os.time() - last) else 0
+	local reward, eligible = Offline.Reward(DataService.ComputeMoneyPerSecond(player, true), away)
+	data.OfflineBank = math.min(1e300, data.OfflineBank + reward)
+	data.LastLeaveAt = os.time()
+	if data.OfflineBank > 0 then
+		meta.offline = { id = HttpService:GenerateGUID(false), amount = data.OfflineBank,
+			away = away, eligible = eligible, saved = data.OfflineBank > reward }
+	end
+	player:SetAttribute("OfflinePending", meta.offline and meta.offline.id)
 end
 
 function DataService.Load(player)
@@ -942,6 +964,7 @@ function DataService.Load(player)
 	end
 
 	refreshExclusiveIncome(player, data)
+	prepareOffline(player, data, meta)
 	ensureFolder(player, "PetInventory")
 	for uid, pet in pairs(data.Pets) do
 		DataService.CreatePetInstance(player, uid, pet)

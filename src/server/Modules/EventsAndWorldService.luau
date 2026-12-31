@@ -308,6 +308,11 @@ local function initCrossing(crossing)
 		requests[player], visiting[player] = nil, nil
 		player:SetAttribute("RealmPreview", nil)
 		player:SetAttribute("RealmLanding", nil)
+		local char = player.Character
+		if char and char:FindFirstChild("Rift Pickaxe") then
+			local humanoid = char:FindFirstChildOfClass("Humanoid")
+			if humanoid then humanoid:UnequipTools() end
+		end
 		player:SetAttribute("RealmReturning", nil)
 	end
 
@@ -325,9 +330,20 @@ local function initCrossing(crossing)
 		visiting[player] = visitState
 		requests[player] = nil
 		local spawn = landing
-		root.AssemblyLinearVelocity = Vector3.zero
-		root.AssemblyAngularVelocity = Vector3.zero
-		character:PivotTo(CFrame.lookAt(spawn, spawn + Vector3.new(0.35, 0, 1)))
+  if Workspace.StreamingEnabled then
+   pcall(function() player:RequestStreamAroundAsync(spawn, 3) end)
+   if visiting[player]~=visitState or player.Character~=character or not root.Parent then
+    return {ok=false, reason="Trip cancelled"}
+   end
+  end
+  local function land()
+   root.AssemblyLinearVelocity=Vector3.zero
+   root.AssemblyAngularVelocity=Vector3.zero
+   character:PivotTo(CFrame.lookAt(spawn,spawn+Vector3.new(0.35,0,1)))
+  end
+  land()
+  local arrivingUntil=os.clock()+4
+  local armed=false
 		player:SetAttribute("ThrowMeterActive", false)
 		player:SetAttribute("RealmLanding", landing)
 		player:SetAttribute("RealmPreview", true)
@@ -341,7 +357,14 @@ local function initCrossing(crossing)
 					return
 				end
 				local offset = root.Position - exit
-				local inDoor = math.abs(offset.X) < 5 and math.abs(offset.Z) < 5 and math.abs(offset.Y) < 8
+				-- Discard stale lobby physics while the distant floor streams in.
+    -- Only a deliberate trip back into the gate should trigger a return.
+    if not visitState.returning and os.clock()<arrivingUntil and (offset.Y < -6 or offset.Magnitude>950) then
+     land()
+     continue
+    end
+    if math.abs(offset.X)>8 and offset.Magnitude<80 then armed=true end
+    local inDoor = armed and math.abs(offset.X) < 5 and math.abs(offset.Z) < 5 and math.abs(offset.Y) < 8
 				if visitState.returning or inDoor or offset.Y < -6 or offset.Magnitude > 950 then
 					local back = visitState.back
 					if Workspace.StreamingEnabled and offset.Y >= -6 then

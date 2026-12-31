@@ -79,15 +79,25 @@ local function exercise(studio, permitted, sale)
 	local bought, granted = {}, ""
 	local env = {
 		ReplicatedStorage = obj(),
-		Shared = {WaitForChild=function(_,key) return key end},
+		Shared = {
+			WaitForChild = function(_, key)
+				return key
+			end,
+		},
 		require = function(key)
 			return if key == "MutationConfig" then mutations else obj()
 		end,
-		game = {GetService = function() return {ReducedMotionEnabled=true} end},
-		card = function(_,size) return new("Frame",{Size=size}) end,
-		color = r.Color3.new(0,0,0),
+		game = {
+			GetService = function()
+				return { ReducedMotionEnabled = true }
+			end,
+		},
+		card = function(_, size)
+			return new("Frame", { Size = size })
+		end,
+		color = r.Color3.new(0, 0, 0),
 		glossyButton = function(parent, _, _, _, size, position)
-			return new("TextButton",{Size=size,Position=position},parent), {}
+			return new("TextButton", { Size = size, Position = position }, parent), {}
 		end,
 		RunService = {
 			IsStudio = function()
@@ -111,6 +121,9 @@ local function exercise(studio, permitted, sale)
 		corner = noop,
 		vgrad = noop,
 		grad = noop,
+		sweep = noop,
+		glintRim = noop,
+		sparkle = noop,
 		tween = noop,
 		ShopFxAssets = { Robux = "icon" },
 		LocalPlayer = {
@@ -159,8 +172,22 @@ local function exercise(studio, permitted, sale)
 	refresh()
 	assert(#targets == 5 and #order == 7, "one egg and six portraits, no duplicates")
 	assert(frames[1].Name == "SantaShop")
-	assert(frames[1].Size.X.Offset==740 and frames[1].Size.Y.Offset==407)
-	for _, value in { "39%", "24%", "18%", "12%", "6.5%", "0.5%", "DIVINE", "Ocean Sovereign", "Golden 2.8%", "Titan 0.0224%", "Universe 0.02%" } do
+	assert(frames[1].Size.X.Offset == 740 and frames[1].Size.Y.Offset == 407)
+	for _, value in
+		{
+			"39%",
+			"24%",
+			"18%",
+			"12%",
+			"6.5%",
+			"0.5%",
+			"DIVINE",
+			"Ocean Sovereign",
+			"Golden 2.8%",
+			"Titan 0.0224%",
+			"Universe 0.02%",
+		}
+	do
 		assert(labels[value], value)
 	end
 	local last = 0
@@ -169,7 +196,9 @@ local function exercise(studio, permitted, sale)
 			assert(t.Active == permitted)
 			t.Activated.callback()
 			assert((granted == "DIVINE!") == permitted)
-			if permitted then assert(labels["Checking availability…"].Text:find("Huge Golden Ocean Sovereign")) end
+			if permitted then
+				assert(labels["Checking availability…"].Text:find("Huge Golden Ocean Sovereign"))
+			end
 		else
 			assert(t.Position.X.Offset > last and t.Position.Y.Offset + t.Size.Y.Offset < targets[1].Position.Y.Offset)
 			last = t.Position.X.Offset + t.Size.X.Offset

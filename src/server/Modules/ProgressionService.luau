@@ -296,7 +296,8 @@ function ProgressionService.Init()
 					Tickets = data.SpinTickets or 0,
 					FreeAt = data.SpinFreeAt or 0,
 					Now = os.time(),
-					Enabled = LuckySpinConfig.SpinsEnabled(),
+					SpinsEnabled = LuckySpinConfig.SpinsEnabled(),
+					PaidEnabled = false, PaidAllowed = false,
 				}
 			end
 			if action == "State" then
@@ -313,6 +314,11 @@ function ProgressionService.Init()
 				end
 				return { ok = false, reason = "Unavailable" }
 			elseif action == "Spin" then
+				local meta = DataService.Meta[player]
+				if not meta or not meta.loadedOK or meta.poisoned or meta.closing or not LuckySpinConfig.SpinsEnabled() then
+					return { ok = false, reason = "Unavailable" }
+				end
+				local duplicate = false
 				local usedFree = false
 				if os.time() >= (data.SpinFreeAt or 0) then
 					usedFree = true
@@ -347,12 +353,13 @@ function ProgressionService.Init()
 					if sid and not data.OwnedSpears[sid] then
 						DataService.GrantSpear(player, sid)
 					else
+						duplicate = true
 						data.SpinTickets += LuckySpinConfig.DuplicateJackpot.Spins
 						data.LuckCharges += LuckySpinConfig.DuplicateJackpot.LuckCharges
 					end
 				end
 				DataService.SyncAttributes(player)
-				return { ok = true, Index = chosenIdx, Amount = amount, Key = slice.Key, UsedFree = usedFree, State = state() }
+				return { ok = true, Index = chosenIdx, Amount = amount, Key = slice.Key, UsedFree = usedFree, Duplicate = duplicate, State = state() }
 			end
 			return { ok = false }
 		end
@@ -360,16 +367,21 @@ function ProgressionService.Init()
 
 	local offlineRemote = Remotes:FindFirstChild("OfflineIncome")
 	if offlineRemote and offlineRemote:IsA("RemoteFunction") then
-		offlineRemote.OnServerInvoke = function(player, action)
+		offlineRemote.OnServerInvoke = function(player, action, id)
 			if not DataService.Allow(player, "offlineRemote", 6, 16) then return { ok = false, reason = "Slow down", why = "Try again shortly" } end
-			if action == "State" then
-				return { ok = true, pending = nil }
-			elseif action == "Claim" then
-				return { ok = false, reason = "none" }
-			elseif action == "Double" then
-				return { ok = false, reason = "none" }
+			local data, meta = DataService.Get(player), DataService.Meta[player]
+			if not data or not meta or not meta.loadedOK or meta.poisoned or meta.closing then
+				return { ok = false, reason = "busy" }
 			end
-			return { ok = false }
+			local pending = meta.offline
+			if action == "State" then return { ok = true, pending = pending } end
+			if action ~= "Claim" or not pending then return { ok = false, reason = "none" } end
+			if id ~= pending.id or data.OfflineBank ~= pending.amount then return { ok = false, reason = "stale" } end
+			-- No yield between consuming the token and crediting the same profile.
+			meta.offline, data.OfflineBank = nil, 0
+			DataService.AddMoney(player, pending.amount)
+			player:SetAttribute("OfflinePending", nil)
+			return { ok = true, amount = pending.amount }
 		end
 	end
 

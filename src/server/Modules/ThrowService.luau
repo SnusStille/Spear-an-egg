@@ -307,6 +307,9 @@ function ThrowService.Init()
 			local drawn = nil
 			if state == "Draw" or state == "Held" then
 				PlotService.ClearCarriedPet(player)
+				if char and char:FindFirstChild("Rift Pickaxe") then
+					char:FindFirstChildOfClass("Humanoid"):UnequipTools()
+				end
 				player:SetAttribute("SpearHandlingState", "Held")
 				drawn = true
 			elseif state == "Holster" or state == "Back" then

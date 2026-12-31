@@ -114,7 +114,13 @@ local shade = new("TextButton", gui, {
 local shell = new(
 	"Frame",
 	gui,
-	{ Size = pos(884, 524), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.one / 2, BackgroundTransparency = 1, ZIndex = 6 }
+	{
+		Size = pos(884, 524),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.one / 2,
+		BackgroundTransparency = 1,
+		ZIndex = 6,
+	}
 )
 local shopScale = new("UIScale", shell, {})
 local shop = panel(shell, 0, 0, 884, 524, rgb(222, 181, 101))
@@ -138,6 +144,8 @@ local function clearPreview()
 		rewardArt = nil
 	end
 end
+local modal
+local extra = {}
 local function dismiss()
 	if ticket then
 		remote:FireServer("Close", ticket)
@@ -145,6 +153,9 @@ local function dismiss()
 	ticket, book, page, pending = nil, {}, nil, false
 	clearPreview()
 	reveal.Visible = false
+	if extra.content then
+		extra.content.Visible = false
+	end
 	if shade.Visible then
 		Motion.Closed("VoidShop")
 		feedback.Focus(false)
@@ -153,9 +164,26 @@ local function dismiss()
 	shop.Visible = false
 	journal.Visible = false
 	shade.Visible = false
+	modal.Enabled = false
 end
-Motion.Register("VoidShop", { gui = gui, window = shop, dismissible = false, close = dismiss })
+-- MenuMotion disables idle menus after 1.5s. Only register the modal,
+-- never the persistent realm HUD that receives prompt and combat events.
+modal = new(
+	"ScreenGui",
+	gui.Parent,
+	{
+		Name = "VoidShop",
+		Enabled = false,
+		ResetOnSpawn = false,
+		DisplayOrder = 13,
+		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	}
+)
+shade.Parent, shell.Parent, journal.Parent, reveal.Parent = modal, modal, modal, modal
+Motion.Register("VoidShop", { gui = modal, window = shop, dismissible = false, close = dismiss })
 local function open(f)
+	modal.Enabled = true
 	if not shade.Visible then
 		Motion.Opened("VoidShop")
 		feedback.Open()
@@ -174,7 +202,7 @@ local function readPage(index)
 	local item = book[index]
 	pageTitle.Text = ("DAY %s    •    %d / %d"):format(item.day, index, #book)
 	body.Text = item.text
-	closeText.Text = "BACK TO MIRA"
+	closeText.Text = "BACK TO STILLE"
 	prev.Visible = index > 1
 	nextLog.Visible = index < #book
 	open(journal)
@@ -266,8 +294,9 @@ local function revealPet(name, id, visual, details)
 	ticket = nil
 	pending = false
 	local ink = accents[visual] or mint
-	badge.Text = if details.price > 0
-		then "MUTATION FORGED"
+	badge.Text = if details.star
+		then "STARHEART  •  +50% INCOME"
+		elseif details.price > 0 then "MUTATION FORGED"
 		elseif id == "CrownedRift" then "RARE HATCH  •  5%"
 		else "VOID EGG"
 	badge.TextColor3 = ink
@@ -275,7 +304,11 @@ local function revealPet(name, id, visual, details)
 	hatchValue.Text = Numbers.Money(details.income or 0) .. "/s   •   Locked in Pets"
 	feedback.Play("Purchase")
 	hatchCost.Text = (
-		if details.existing then "Pet upgraded" elseif details.stored then "1 stored egg" else "20 crystals"
+		if details.star
+			then "1 Starheart used"
+			elseif details.existing then "Pet upgraded"
+			elseif details.stored then "1 stored egg"
+			else "20 crystals"
 	)
 		.. (if details.price > 0 then "  +  " .. details.price .. " pearls" else "")
 		.. "   •   "
@@ -315,7 +348,7 @@ end
 light(shop, 2, 0, 392, 86, gold, 0.86)
 local title = left(label(shop, 23, 9, 254, 39, 35, white, "VOID SHOP"))
 new("UIGradient", title, { Rotation = 90, Color = ColorSequence.new(cream, gold) })
-left(label(shop, 24, 49, 256, 22, 17, muted, "Mira  •  Riftkeeper"))
+left(label(shop, 24, 49, 256, 22, 17, muted, "Stille"))
 local logs, logText = button(shop, 279, 20, 136, 39, violet, "LOGS")
 local balances = label(shop, 433, 8, 159, 38, 31, cream, "")
 local pearls = label(shop, 613, 8, 152, 38, 31, cream, "")
@@ -331,8 +364,9 @@ end)
 rule(shop, 80, 844)
 local eggsTab, _, eggsBtn = button(shop, 22, 93, 155, 37, gold, "VOID EGGS")
 local forgeTab, _, forgeBtn = button(shop, 189, 93, 172, 37, violet, "MUTATIONS")
-local milestone = label(shop, 384, 87, 475, 28, 18, cream, "")
-local rail = panel(shop, 405, 118, 437, 9, rgb(62, 54, 78))
+local heartTab, heartText, heartBtn = button(shop, 373, 93, 172, 37, mint, "STARHEART")
+local bossTab, milestone, bossBtn = button(shop, 557, 93, 303, 34, violet, "BOSS REWARDS")
+local rail = panel(shop, 567, 132, 283, 5, rgb(62, 54, 78))
 local winFill = new("Frame", rail, { Size = UDim2.fromScale(0, 1), BorderSizePixel = 0 })
 new("UICorner", winFill, { CornerRadius = UDim.new(1, 0) })
 gradient(winFill, cream, gold)
@@ -396,7 +430,7 @@ local function buy(action, uid)
 	task.delay(5, function()
 		if pending and ticket == request then
 			dismiss()
-			tell("MIRA", "Reopen the shop to check your balance.")
+			tell("STILLE", "Reopen the shop to check your balance.")
 		end
 	end)
 end
@@ -451,6 +485,215 @@ for i, spec in options do
 	end)
 	petCards[i] = { card, hit, text, rank = rank, name = name, chance = chance, note = note, btn = b }
 end
+-- Both panels live inside the same modal, with the same close, scale
+-- and server ticket as the egg shop. No new fullscreen input capture.
+do
+	local content = panel(shop, 18, 150, 848, 322, violet)
+	content.Active = true
+	content.ZIndex = 15
+	content.BackgroundColor3 = rgb(23, 20, 36)
+	content.Visible = false
+	extra.content = content
+	local views = {}
+	local function view(name)
+		local v = new(
+			"Frame",
+			content,
+			{ Name = name, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false }
+		)
+		views[name] = v
+		return v
+	end
+	local rewards = view("Rewards")
+	local strip = panel(rewards, 7, 6, 834, 44, rgb(214, 157, 255))
+	gradient(strip, rgb(186, 106, 253), rgb(99, 45, 190))
+	left(label(strip, 16, 2, 380, 38, 25, white, "DRAGON REWARDS"))
+	local tally = label(strip, 440, 4, 386, 36, 19, cream, "")
+	local cards = {}
+	local function bossCards()
+		for i, spec in Pets.BossPets do
+			local c = cards[i]
+			if not c then
+				local cell = panel(rewards, 10 + (i - 1) * 166, 61, 162, 250, spec.Tint)
+				gradient(cell, spec.Tint:Lerp(white, 0.18), spec.Tint:Lerp(rgb(29, 19, 57), 0.78))
+				new(
+					"ImageLabel",
+					cell,
+					{
+						BackgroundTransparency = 1,
+						Image = ShopFx.Rays,
+						ImageTransparency = 0.68,
+						Size = pos(152, 152),
+						Position = pos(5, 1),
+					}
+				)
+				label(cell, 4, 4, 154, 25, 17, white, spec.Goal .. " WINS")
+				label(cell, 3, 144, 156, 33, 19, white, spec.DisplayName)
+				label(cell, 3, 177, 156, 22, 17, gold, Numbers.Money(Pets.GetMoneyPerSecond(spec)) .. "/s")
+				local foot = panel(cell, 8, 207, 146, 34, white)
+				c = { cell = cell, foot = foot, status = label(foot, 1, 1, 144, 32, 18, white, "") }
+				cards[i] = c
+			end
+			if not c.picture then
+				c.picture =
+					art(c.cell, assets.Pets:FindFirstChild(spec.Id), 4, 26, 154, 118, Vector3.new(-0.6, 0.24, -1))
+			end
+			local paid = (progress.milestones or {})[spec.Id] or (spec.Id == "VoidDragon" and progress.dragon)
+			c.foot.BackgroundColor3 = if paid then rgb(35, 154, 74) else rgb(40, 34, 64)
+			c.status.Text = if paid then "COLLECTED" else math.min(progress.wins or 0, spec.Goal) .. " / " .. spec.Goal
+		end
+		tally.Text = (progress.wins or 0) .. " WINS   •   AUTOMATIC REWARDS"
+	end
+	local stars = view("Hearts")
+	local info = panel(stars, 10, 10, 320, 302, rgb(117, 238, 238))
+	gradient(info, rgb(36, 105, 143), rgb(26, 21, 62))
+	new(
+		"ImageLabel",
+		info,
+		{ BackgroundTransparency = 1, Image = ShopFx.Rays, ImageTransparency = 0.65, Position = pos(70, 0), Size = pos(
+			180,
+			180
+		) }
+	)
+	light(info, 55, 0, 210, 177, mint, 0.32)
+	label(info, 85, 5, 150, 116, 91, gold, "✦")
+	label(info, 8, 121, 304, 33, 26, white, "STARHEART")
+	label(info, 9, 158, 302, 66, 17, cream, "+50% income on one pet. Keeps its size and finish. One per pet.")
+	local buyHeart, price, buyStyle = button(info, 14, 237, 292, 47, mint, "BUY • 12 PEARLS")
+	local choiceBox = panel(stars, 341, 10, 497, 302, violet)
+	gradient(choiceBox, rgb(75, 49, 116), rgb(23, 19, 42))
+	local owned = label(choiceBox, 10, 3, 477, 32, 20, cream, "")
+	local petName = label(choiceBox, 10, 159, 477, 36, 23, white, "")
+	local rate = label(choiceBox, 10, 195, 477, 28, 18, mint, "")
+	local back = button(choiceBox, 14, 67, 56, 52, violet, "‹")
+	local forward = button(choiceBox, 427, 67, 56, 52, violet, "›")
+	local use, applyText, applyStyle = button(choiceBox, 24, 237, 449, 47, gold, "APPLY")
+	local pets, index, portrait = {}, 1, nil
+	local function draw()
+		local item = pets[index]
+		local quantity = progress.hearts or 0
+		local ready = progress.pearls >= 12
+		owned.Text = quantity .. " STARHEARTS IN BAG"
+		price.Text = if pending
+			then "PLEASE WAIT"
+			elseif ready then "BUY • 12 PEARLS"
+			else "NEED " .. (12 - progress.pearls) .. " MORE PEARLS"
+		buyStyle.setColors(if ready then UIKit.C.Green else UIKit.C.Grey)
+		applyStyle.setColors(if item and quantity > 0 then UIKit.C.Yellow else UIKit.C.Grey)
+		if portrait and (not item or portrait.Name ~= item.uid) then
+			portrait:Destroy()
+			portrait = nil
+		end
+		if not item then
+			petName.Text = "No eligible pets"
+			rate.Text = "Take a pet off your plot and put it away."
+			applyText.Text = "CHOOSE A PET"
+			return
+		end
+		petName.Text = item.name .. "   •   " .. index .. " / " .. #pets
+		rate.Text = Numbers.Money(item.rate) .. "/s   →   " .. Numbers.Money(item.rate * 1.5) .. "/s"
+		applyText.Text = if pending then "PLEASE WAIT" elseif quantity > 0 then "USE 1 STARHEART" else "NEED A STARHEART"
+		if not portrait then
+			local clone
+			portrait, clone =
+				art(choiceBox, assets.Pets:FindFirstChild(item.id), 76, 35, 345, 123, Vector3.new(-0.53, 0.24, -1))
+			if portrait then
+				portrait.Name = item.uid
+				Visuals.ApplyAsync(clone, item.id, item.visual)
+			end
+		end
+	end
+	local function step(direction)
+		if #pets > 0 and not pending then
+			index = 1 + (index - 1 + direction) % #pets
+			draw()
+		end
+	end
+	back.Activated:Connect(function()
+		step(-1)
+	end)
+	forward.Activated:Connect(function()
+		step(1)
+	end)
+	buyHeart.Activated:Connect(function()
+		if progress.pearls >= 12 then
+			buy("BuyHeart")
+		end
+	end)
+	use.Activated:Connect(function()
+		if pets[index] and (progress.hearts or 0) > 0 then
+			buy("UseHeart", pets[index].uid)
+		end
+	end)
+	function extra.show(mode)
+		extra.mode = mode
+		content.Visible = mode ~= nil
+		for key, f in views do
+			f.Visible = key == mode
+		end
+		bossBtn.setColors(if mode == "Rewards" then UIKit.C.Purple else UIKit.C.Grey)
+		heartBtn.setColors(if mode == "Hearts" then UIKit.C.Green else UIKit.C.Grey)
+		if not mode then
+			return
+		end
+		eggsBtn.setColors(UIKit.C.Grey)
+		forgeBtn.setColors(UIKit.C.Grey)
+		if mode == "Rewards" then
+			bossCards()
+			return
+		end
+		pets, index = {}, 1
+		local inv = me:FindFirstChild("PetInventory")
+		local placed = "," .. (me:GetAttribute("PlacedPets") or "") .. ","
+		if inv then
+			for _, val in inv:GetChildren() do
+				if
+					not val:IsA("StringValue")
+					or val:GetAttribute("Starheart")
+					or val.Name == me:GetAttribute("CarriedPetUid")
+					or placed:find("," .. val.Name .. ",", 1, true)
+				then
+					continue
+				end
+				local spec = Pets.Get(val.Value)
+				local money = val:GetAttribute("Income") or 0
+				if spec and money > 0 then
+					table.insert(
+						pets,
+						{
+							uid = val.Name,
+							id = val.Value,
+							name = spec.DisplayName,
+							rate = money,
+							visual = val:GetAttribute("Visual") or "Normal",
+						}
+					)
+				end
+			end
+		end
+		table.sort(pets, function(a, b)
+			return a.rate > b.rate
+		end)
+		draw()
+	end
+	extra.repaint = function()
+		if extra.mode == "Hearts" then
+			draw()
+		elseif extra.mode == "Rewards" then
+			bossCards()
+		end
+	end
+	bossTab.Activated:Connect(function()
+		if not pending then
+			extra.show("Rewards")
+		end
+	end)
+	heartTab.Activated:Connect(function()
+		if not pending then
+			extra.show("Hearts")
+		end
+	end)
+end
 local function paintShop()
 	if not progress then
 		return
@@ -460,9 +703,11 @@ local function paintShop()
 	local pet = bag[choice]
 	local wins = math.min(p.wins or 0, Pets.DragonGoal)
 	milestone.Text = if p.dragon
-		then "VOID DRAGON   •   COLLECTED"
-		else ("VOID DRAGON   •   %d / %d WINS"):format(wins, Pets.DragonGoal)
+		then "BOSS PETS   •   COLLECTED"
+		else ("BOSS PETS   •   %d / %d WINS"):format(wins, Pets.DragonGoal)
 	winFill.Size = UDim2.fromScale(wins / Pets.DragonGoal, 1)
+	heartText.Text = "STARHEART  ×" .. (p.hearts or 0)
+	extra.repaint()
 	balances.Text = ("%d / 20"):format(p.crystals)
 	pearls.Text = tostring(p.pearls)
 	logText.Text = ("LOGS  %d / 6"):format(p.notes)
@@ -546,6 +791,7 @@ local function setMode(forge)
 		return
 	end
 	forging = forge
+	extra.show(nil)
 	listBag()
 	choice = if forging and #bag > 0 then 1 else 0
 	eggsBtn.setColors(if forging then UIKit.C.Grey else UIKit.C.Yellow)
@@ -579,7 +825,7 @@ local bar = new("Frame", gui, {
 	Visible = false,
 })
 local barScale = new("UIScale", bar, {})
-label(bar, 0, 0, 466, 27, 24, white, "VOID DRAGON")
+local dragonTitle = label(bar, 0, 0, 466, 27, 24, white, "VOID DRAGON")
 local meter = panel(bar, 43, 32, 390, 25, rgb(24, 7, 44))
 local fill = new("Frame", meter, { Size = UDim2.fromScale(1, 1), BorderSizePixel = 0 })
 new("UICorner", fill, { CornerRadius = UDim.new(0, 11) })
@@ -687,17 +933,13 @@ end
 local function numberBurst(at, damage, critical)
 	local pin = inert("Hit", at, fx, white)
 	pin.Transparency = 1
-	local tag = new(
-		"BillboardGui",
-		pin,
-		{
-			Size = pos(260, 80),
-			AlwaysOnTop = true,
-			Adornee = pin,
-			StudsOffsetWorldSpace = Vector3.new(0, 2, 0),
-			MaxDistance = 175,
-		}
-	)
+	local tag = new("BillboardGui", pin, {
+		Size = pos(260, 80),
+		AlwaysOnTop = true,
+		Adornee = pin,
+		StudsOffsetWorldSpace = Vector3.new(0, 2, 0),
+		MaxDistance = 175,
+	})
 	label(
 		tag,
 		0,
@@ -858,16 +1100,34 @@ local function burst(at, group, loop)
 	return anchor
 end
 local curves, tracks, glow
-local function playIdle(t)
+local function playIdle(t, lift, windup)
 	if not tracks or Gui.ReducedMotionEnabled then
 		return
 	end
 	local f = (t % 10) * 10
 	local i = math.min(100, math.floor(f) + 1)
 	for bone, poses in tracks do
-		bone.Transform = poses[i]:Lerp(poses[i + 1], f % 1)
+		local pose = poses[i]:Lerp(poses[i + 1], f % 1)
+		local name = bone.Name
+		local side = if name:sub(-2) == "_L" then -1 else 1
+		if name:find("WingUpper", 1, true) then
+			pose *= CFrame.Angles(0, 0, side * (math.sin(t * 5.2) * 0.61 * lift + 0.23 * windup))
+		elseif name:find("WingLower", 1, true) then
+			pose *= CFrame.Angles(0, 0, side * math.sin(t * 5.2 - 0.85) * 0.45 * lift)
+		elseif name:find("Thigh", 1, true) or name:find("UpperArm", 1, true) then
+			pose *= CFrame.Angles(0.54 * lift, 0, 0)
+		elseif name == "Neck2" then
+			pose *= CFrame.Angles(0.32 * windup - 0.18 * lift, math.sin(t * 1.6) * 0.1, 0)
+		elseif name == "Jaw" then
+			pose *= CFrame.Angles(-0.48 * windup, 0, 0)
+		elseif name:sub(1, 4) == "Tail" then
+			pose *= CFrame.Angles(-0.06 * lift, math.sin(t * 2.7 - (tonumber(name:sub(5)) or 8) * 0.49) * 0.063, 0)
+		end
+		bone.Transform = pose
 	end
 end
+local lift = 0
+local ground = Vector3.new(12, 0.21, -26)
 local function showDragon(center)
 	if not kit then
 		return
@@ -876,7 +1136,8 @@ local function showDragon(center)
 	decorate(king)
 	king.Name = "Void Dragon"
 	king:ScaleTo(1.75)
-	king:PivotTo(CFrame.new(center + Vector3.yAxis * 29))
+	lift = 0
+	king:PivotTo(CFrame.new(center + ground))
 	king.Parent = fx
 	local slot = remote:GetAttribute("Ends") or 0
 	if slot ~= lastRoar then
@@ -893,7 +1154,7 @@ local function showDragon(center)
 		roar:Play()
 		Debris:AddItem(roar, 8)
 	end
-	glow = burst(center + Vector3.yAxis * 18, "Runes", true)
+	glow = burst(center + ground + Vector3.yAxis, "Runes", true)
 	tracks = {}
 	for _, o in king:GetDescendants() do
 		if o:IsA("Bone") and curves[o.Name] then
@@ -915,12 +1176,12 @@ local function showDragon(center)
 		})
 	end
 end
-local function guideMira(point)
+local function guideStille(point)
 	if guide or not fx or not point then
 		return
 	end
 	local target = new("Part", fx, {
-		Name = "MeetMira",
+		Name = "MeetStille",
 		Size = Vector3.one,
 		Position = point + Vector3.yAxis * 8,
 		Transparency = 1,
@@ -990,7 +1251,7 @@ local lastShopPaint = -1
 local function update()
 	local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
 	local center = remote:GetAttribute("Arena")
-	if not root or not center or not progress then
+	if not root or not center then
 		return
 	end
 	local t = now()
@@ -1011,22 +1272,22 @@ local function update()
 			paintShop()
 		end
 	end
-	if not progress.pickaxe and not shade.Visible then
-		guideMira(mira)
+	if progress and not progress.pickaxe and not shade.Visible then
+		guideStille(mira)
 	elseif guide then
 		guide:Destroy()
 		guide = nil
 	end
 	local distance = (root.Position - center).Magnitude
 	local hp = remote:GetAttribute("HP") or 0
-	bar.Visible = hp > 0 and distance < 155 and not shade.Visible
+	bar.Visible = hp > 0 and not shade.Visible
 	recap.Visible = t < recapUntil and not shade.Visible and not bar.Visible
 	impact.Visible = t < hitUntil
-	if hp <= 0 or distance > 300 then
+	if hp <= 0 then
 		if king then
 			if hp <= 0 then
-				burst(center + Vector3.yAxis * 30, "Shards")
-				spark(center + Vector3.yAxis * 30, violet, 30)
+				burst(dragonTarget(center), "Shards")
+				spark(dragonTarget(center), violet, 30)
 			end
 			king:Destroy()
 			king = nil
@@ -1048,22 +1309,35 @@ local function update()
 		showDragon(center)
 	end
 	if king then
-		local phase = t * 0.82
+		local phase = t * 0.78
 		local ease = if Gui.ReducedMotionEnabled then 0.18 else 1
-		local dive = if warning then math.sin(math.clamp(1 - pulse / 2, 0, 1) * math.pi) else 0
-		local at = center
-			+ Vector3.new(
-				math.sin(phase) * 15 * ease,
-				28 + (math.cos(phase * 2) * 3.1 - dive * 8) * ease,
-				math.sin(phase * 2) * 8 * ease
-			)
+		local sky = hp * 3 <= (remote:GetAttribute("MaxHP") or 0)
+		-- The authored root sits at the soles. Keep it on the clear side of
+		-- the central sword until take-off, then tuck the limbs and beat wings.
+		lift = math.min(1, lift + (if sky then 0.022 else 0))
+		local a = lift * lift * (3 - 2 * lift)
+		local windup = if warning then math.sin(math.clamp(1 - pulse / 2, 0, 1) * math.pi) else 0
+		local high = Vector3.new(
+			12 + math.sin(phase) * 17 * ease,
+			32 + ease * (math.sin(t * 5.2 - 0.8) * 1.5 - 9 * windup),
+			-24 + math.cos(phase) * 8 * ease
+		)
+		local at = center + ground:Lerp(high, a)
 		local target = Vector3.new(root.Position.X, at.Y, root.Position.Z)
 		if (target - at).Magnitude > 1 then
 			local goal = CFrame.lookAt(at, target)
-				* CFrame.Angles(-0.13 - dive * 0.38 * ease, 0, math.cos(phase) * 0.18 * ease)
-			king:PivotTo(king:GetPivot():Lerp(goal, 0.23))
+				* CFrame.Angles(-a * (0.17 + 0.28 * windup) * ease, 0, a * math.cos(phase) * 0.16 * ease)
+			king:PivotTo(king:GetPivot():Lerp(goal, 0.2))
 		end
-		playIdle(t)
+		playIdle(t, a, windup)
+		local radius = remote:GetAttribute("Radius") or 46
+		if ring:GetAttribute("Radius") ~= radius then
+			ring:SetAttribute("Radius", radius)
+			for i, beam in ring:GetChildren() do
+				beam.Size = Vector3.new(radius * 0.199, 0.22, 0.48)
+				beam.CFrame = CFrame.new(center) * CFrame.Angles(0, i * math.pi / 16, 0) * CFrame.new(0, 0.64, radius)
+			end
+		end
 		local pulseWarning = warning and not slam
 		if ring:GetAttribute("Warning") ~= pulseWarning then
 			ring:SetAttribute("Warning", pulseWarning)
@@ -1081,6 +1355,10 @@ local function update()
 	end
 	local cap = math.max(1, remote:GetAttribute("MaxHP") or 0)
 	local left = math.max(0, math.ceil((remote:GetAttribute("Ends") or 0) - t))
+	dragonTitle.Text = if hp * 3 <= cap
+		then "VOID DRAGON   •   SKYFALL"
+		elseif hp * 2 <= cap then "VOID DRAGON   •   ENRAGED"
+		else "VOID DRAGON"
 	fill.Size = UDim2.fromScale(math.min(hp / cap, 1), 1)
 	health.Text = ("%d / %d HP"):format(hp, cap)
 	local hum = me.Character:FindFirstChildOfClass("Humanoid")
@@ -1093,7 +1371,7 @@ local function update()
 		then "MOVE OUT OF RED!"
 		elseif distance > 95 then "Move closer"
 		elseif t < stunned then "Stunned"
-		elseif warning and not slam and distance <= 46 then "JUMP!"
+		elseif warning and not slam and distance <= (remote:GetAttribute("Radius") or 46) then "JUMP!"
 		elseif warning and pulse > 0.4 and pulse <= 1.6 then "Double damage!"
 		elseif warning and not slam then "Outside pulse"
 		elseif t < nextThrow then "Reloading"
@@ -1110,6 +1388,16 @@ local function update()
 end
 local function mine(at)
 	if not kit or not fx or Gui.ReducedMotionEnabled then
+		return
+	end
+	local equipped = me.Character and me.Character:FindFirstChild("Rift Pickaxe")
+	if equipped and equipped:IsA("Tool") then
+		local original = equipped.Grip
+		Tween:Create(equipped, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, true), {
+			Grip = original * CFrame.Angles(-1.3, 0, 0),
+		}):Play()
+		task.wait(0.16)
+		burst(at, "Shards")
 		return
 	end
 	local axe = kit.Pickaxe:Clone()
@@ -1134,7 +1422,7 @@ paintVein = function(prompt, key)
 	if not progress then
 		return
 	end
-	local seconds = math.ceil(((progress.readyAt or {})[tonumber(key)] or 0) - now())
+	local seconds = math.ceil(((progress.readyAt or {})[key] or 0) - now())
 	prompt.ActionText = if progress.crystals >= 20
 		then "Pouch full"
 		elseif not progress.pickaxe then "Pickaxe needed"
@@ -1154,7 +1442,15 @@ promptService.PromptShown:Connect(function(prompt)
 		paintVein(prompt, key)
 	end
 end)
+local lastRise = 0
 remote.OnClientEvent:Connect(function(kind, a, b, c, d)
+	if kind == "DragonRise" then
+		if a > lastRise and a > now() then
+			lastRise = a
+			notice.Show("VOID DRAGON", "Realm II  •  The dragon has landed! Bring your spear.", "ok", 5, true)
+		end
+		return
+	end
 	if not gui.Enabled then
 		return
 	end
@@ -1170,7 +1466,7 @@ remote.OnClientEvent:Connect(function(kind, a, b, c, d)
 		if first and not a.pickaxe then
 			task.delay(3.2, function()
 				if gui.Enabled and progress and not progress.pickaxe and not shade.Visible then
-					tell("THE LAST STAR", "Follow the golden arrow. Mira has a pickaxe for you.")
+					tell("THE LAST STAR", "Follow the golden arrow. Stille has a pickaxe for you.")
 				end
 			end)
 		end
@@ -1182,12 +1478,12 @@ remote.OnClientEvent:Connect(function(kind, a, b, c, d)
 		ticket, book, pending, page, openedAt = a, b or {}, false, nil, now()
 		if #book == 6 then
 			table.insert(book, {
-				day = "51  •  MIRA",
+				day = "51  •  STILLE",
 				text = "The last page was sewn into my coat. The expedition took the star apart to power their machines. The dragon has been bringing it home, one pearl at a time. When your egg opens, listen. Every little heartbeat is a piece of the star finding its way back.",
 			})
 		end
-		setMode(false)
 		open(shop)
+		setMode(false)
 	elseif kind == "Note" then
 		prev.Visible = false
 		nextLog.Visible = false
@@ -1208,13 +1504,17 @@ remote.OnClientEvent:Connect(function(kind, a, b, c, d)
 		task.spawn(mine, a)
 		tell(
 			("CRYSTAL   %d / 20"):format(b),
-			if b >= 20 then "Return to Mira to forge an egg." else "Mine another vein or let this one recharge."
+			if b >= 20 then "Return to Stille to forge an egg." else "Mine another vein or let this one recharge."
 		)
 	elseif kind == "Spear" then
 		task.spawn(fly, a, b, c, d)
+	elseif kind == "BoughtHeart" then
+		dismiss()
+		feedback.Play("Purchase")
+		tell("STARHEART", "Added to your backpack. Choose a pet in Starheart to apply it.")
 	elseif kind == "DragonPet" then
 		feedback.Play("LevelUp")
-		tell("30 VICTORIES", "Your own Void Dragon is locked in Pets!")
+		tell(tostring(b) .. " VICTORIES", a .. " is locked in Pets!")
 	elseif kind == "Result" then
 		showResult(a)
 	elseif kind == "Mark" then
@@ -1232,6 +1532,16 @@ remote.OnClientEvent:Connect(function(kind, a, b, c, d)
 		end
 		local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
 		if root then
+			if d and d.star then
+				feedback.Play("LevelUp")
+				burst(root.Position + Vector3.yAxis * 2, "Shards")
+				for i = 1, 3 do
+					local point = root.Position
+					task.delay(i * 0.15, function()
+						spark(point + Vector3.yAxis * i, if i == 2 then gold else mint, 6 + i * 3)
+					end)
+				end
+			end
 			spark(root.Position, if c == "Void" then violet else mint, 12)
 			burst(root.Position, "Runes")
 		end
@@ -1276,6 +1586,64 @@ local function loadArt()
 		paintShop()
 	end
 end
+local function mirrorMerchant(visit)
+	local original = workspace:WaitForChild("Stille", 20)
+	if not original or not original:FindFirstChild("Tunic") or visit ~= fx then
+		return
+	end
+	local ok, avatar = pcall(function()
+		return Players:CreateHumanoidModelFromUserIdAsync(me.UserId)
+	end)
+	if not ok or not avatar then
+		return
+	end
+	local hum = avatar:FindFirstChildOfClass("Humanoid")
+	local root = avatar:FindFirstChild("HumanoidRootPart")
+	if not hum or not root or fx ~= visit or not original.Parent then
+		avatar:Destroy()
+		return
+	end
+	local shoulder, base
+	for _, item in avatar:GetDescendants() do
+		if item:IsA("BasePart") then
+			item.Anchored = item == root
+			item.CanCollide, item.CanTouch, item.CanQuery = false, false, false
+		elseif item:IsA("LuaSourceContainer") then
+			item:Destroy()
+		elseif item:IsA("Motor6D") and (item.Name == "RightShoulder" or item.Name == "Right Shoulder") then
+			shoulder, base = item, item.C0
+		end
+	end
+	avatar.Name = "StilleMirror"
+	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	local height = if hum.RigType == Enum.HumanoidRigType.R6 then 3 else hum.HipHeight + root.Size.Y / 2
+	avatar.PrimaryPart = root
+	avatar:PivotTo(original.Tunic.CFrame * CFrame.new(0, height + 0.38 - 2.6, 0))
+	avatar.Parent = visit
+	for _, part in original:GetChildren() do
+		if part:IsA("BasePart") and part.Name ~= "Band" and part.Name ~= "Stall" then
+			part.LocalTransparencyModifier = 1
+		end
+	end
+	while visit == fx and original.Parent and avatar.Parent do
+		if shoulder and not Gui.ReducedMotionEnabled then
+			local t = now() % 6
+			local up = math.clamp(math.min(t, 2.7 - t) * 3, 0, 1)
+			shoulder.C0 = CFrame.new(base.Position)
+				* CFrame.Angles(0, 0, (2.25 + 0.32 * math.sin(t * 9)) * up)
+				* base.Rotation
+		end
+		task.wait(0.05)
+	end
+	avatar:Destroy()
+	if original.Parent then
+		for _, part in original:GetChildren() do
+			if part:IsA("BasePart") then
+				part.LocalTransparencyModifier = 0
+			end
+		end
+	end
+end
 local function sync()
 	if render then
 		render:Disconnect()
@@ -1300,6 +1668,7 @@ local function sync()
 	fit()
 	fx = new("Folder", workspace, { Name = "LocalVoidEffects" })
 	local visit = fx
+	task.spawn(mirrorMerchant, visit)
 	local elapsed = 0
 	render = Run.RenderStepped:Connect(function(dt)
 		elapsed += dt

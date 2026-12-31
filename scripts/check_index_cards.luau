@@ -131,14 +131,22 @@ env.gap = 7
 env.total, env.fill = {}, {}
 env.PetConfig.VoidOdds = { 65, 30, 5 }
 env.PetConfig.DragonGoal = 30
-env.PetConfig.VoidCollection =
-	{ { Id = "Duskmaw" }, { Id = "PrismNautilus" }, { Id = "CrownedRift" }, { Id = "VoidDragon" } }
+env.PetConfig.VoidCollection = {
+	{ Id = "Duskmaw" },
+	{ Id = "PrismNautilus" },
+	{ Id = "CrownedRift" },
+	{ Id = "EmberFang" },
+	{ Id = "GlacierWing" },
+	{ Id = "EclipseFox" },
+	{ Id = "JadeRex" },
+	{ Id = "VoidDragon" },
+}
 env.box = function()
 	return { Destroy = noop }
 end
 local rendered = {}
 env.petCard = function(_, pet, x, y, w, h, found, ready)
-	assert(not ready and w > 90 and h > 80 and x >= 0 and x + w <= env.scroll.AbsoluteSize.X)
+	assert(not ready and w > 75 and h > 80 and x >= 0 and x + w <= env.scroll.AbsoluteSize.X)
 	rendered[pet.Id] = found
 end
 local show = require("@lune/luau").load(
@@ -151,12 +159,12 @@ for _, width in { 288, 376, 580, 600, 900 } do
 	discovered.Duskmaw = true
 	discovered.VoidDragon = nil
 	show()
-	assert(env.total.Text == "1 / 4 discovered" and rendered.Duskmaw and not rendered.VoidDragon)
-	assert(texts["Void Egg   •   65%"] and texts["Void Egg   •   30%"] and texts["Void Egg   •   5%"])
-	assert(texts["Dragon   •   29 / 30 wins"])
+	assert(env.total.Text == "1 / 8 discovered" and rendered.Duskmaw and not rendered.VoidDragon)
+	assert(not texts["Void Egg   •   65%"])
+	assert(not texts["Dragon   •   29 / 30 wins"])
 	wins = 30
 	discovered.VoidDragon = true
 	show()
-	assert(rendered.VoidDragon and env.total.Text == "2 / 4 discovered" and texts["Dragon   •   30 / 30 wins"])
+	assert(rendered.VoidDragon and env.total.Text == "2 / 8 discovered" and not texts["Dragon   •   30 / 30 wins"])
 end
-print("PASS four limited cards, silhouettes, progress and egg odds at five widths")
+print("PASS eight limited cards, silhouettes, simple progress at five widths")

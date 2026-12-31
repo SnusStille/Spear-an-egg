@@ -800,6 +800,25 @@ do
  pet.WorldId = "VoidedForest"
  dict[pet.Id] = pet
  PetConfig.VoidCollection = table.clone(PetConfig.ForestPets)
+ PetConfig.BossPets = {}
+ -- Derive rewards from the existing end-game economy, not player inventory.
+ for i, spec in {
+  {"EmberFang", "Ember Fang", "Volcano_3", 3, 0.20, Color3.fromRGB(255, 115, 49)},
+  {"GlacierWing", "Glacier Wing", "Frostpeak_5", 7, 0.35, Color3.fromRGB(86, 215, 255)},
+  {"EclipseFox", "Eclipse Fox", "JadeRuins_4", 12, 0.52, Color3.fromRGB(184, 112, 255)},
+  {"JadeRex", "Jade Rex", "Primeval_4", 20, 0.75, Color3.fromRGB(92, 248, 179)},
+ } do
+  local gift = table.clone(dict[spec[3]])
+  gift.Id, gift.Model, gift.SourceId = spec[1],spec[1],spec[3]
+  gift.Name,gift.DisplayName,gift.Goal,gift.Tint = spec[2],spec[2],spec[4],spec[6]
+  gift.Limited,gift.WorldId = true,"VoidedForest"
+  gift.Income = math.floor(pet.Income * spec[5])
+  gift.MoneyPerSecond = gift.Income
+  dict[gift.Id], PetConfig.BossPets[i] = gift,gift
+  table.insert(PetConfig.VoidCollection,gift)
+ end
+ pet.Goal,pet.Tint = PetConfig.DragonGoal, Color3.fromRGB(252,98,222)
+ table.insert(PetConfig.BossPets,pet)
  table.insert(PetConfig.VoidCollection,pet)
 end
 

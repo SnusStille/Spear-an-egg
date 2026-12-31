@@ -26,7 +26,7 @@ overwrite earlier stubs):
    (`TrackProgress`), so they cannot be forged by clients.
 7. **EventsAndWorldService** — leaderboards (60 s cycle), giant-egg fight,
    world event state attributes.
-8. **VoidRealmService** — mining, recovered logs, dragon fights and Mira’s forge.
+8. **VoidRealmService** — mining, recovered logs, dragon fights and Stille’s shop.
    Hooks into `EventsAndWorldService.OnForestReady` and uses the server
    visitor list. `VoidRealmController` draws the encounter for visitors.
 9. **AdminService** — owner/admin panels (live events, realm launch,
@@ -64,10 +64,10 @@ In Studio only, `ServerMain` also clones animation clips from
 
 Remotes live under `ReplicatedStorage/Remotes` and the
 `DimensionCrossing` remote folder. The server creates the `VoidRealm`
-RemoteEvent on startup. Clients request Sync, Strike, Pickaxe, Close, Hatch or one of the
+RemoteEvent on startup. Clients request Sync, Strike, Pickaxe, EquipPickaxe, Close, Hatch, BuyHeart, UseHeart or one of the
 three fixed infusions. The server schedules the dragon and checks range,
 profile health, equipped weapons, cooldowns and balances.
-ProximityPrompts on the original landmarks handle collection. Mira sends
+ProximityPrompts on the original landmarks handle collection. Stille sends
 a short-lived offer ID and the pages the player has found. Pickaxe, Close
 and hatch requests must return that ID. A successful hatch sends the awarded
 pet and cost to the client for a 3D reveal. VisualMutation resolves skins
@@ -76,8 +76,11 @@ Void eggs cost 20 crystals or one stored egg. The string keys in the saved
 crystal set are now pouch slots. Per-player vein timers run in memory.
 With a pet UID, paid infusions target an eligible inventory pet instead of
 hatching a new one. The server owns attacks, dodges, damage and payouts.
-The saved win count grants a locked companion at 30 wins. Both the grant
-flag and the discovery history guard against repeats. PetIndexController
+DragonRise notifies both realms, while the encounter HUD is independent
+of the menu window. The saved win count grants companions at 3, 7, 12,
+20 and 30 wins. Milestones and discovery history guard against repeats.
+A Starheart costs 12 pearls and is consumed separately to improve one
+unequipped pet's income. The server validates the offer and pet owner. PetIndexController
 uses VoidCollection separately from world rewards and normal progression.
 Handlers by service:
 
@@ -86,7 +89,7 @@ Handlers by service:
 | AdminService | LiveEventAdmin, OwnerAdmin, RealmLaunchAdmin, FeedbackAdmin, Feedback | — |
 | DataService | — | SetSetting, UpdateLogSeen, friend-boost pings |
 | PlotService | PetInventory (lock/sell/hotbar/place/pickup) | CarryPet etc. |
-| ProgressionService | DailyReward, LuckySpin, Achievements, HunterGuild | — |
+| ProgressionService | DailyReward, LuckySpin, OfflineIncome, Achievements, HunterGuild | — |
 | ShopService | SpearShop, RedeemCode, IndexClaim, Purchase | PurchaseResult |
 | ThrowService | VoidSpear, EggEncounterPick, TutorialEggPick | MeterStart, ThrowRequest, HatchSkip, ThrowReturn, ThrowStarted (server→client) |
 | TrainingService | MachineUpgrade | TrainingBubble, TrainingStop, TrainingThrow |

@@ -96,6 +96,7 @@ local function createPlacedMarker(plot, uid, ownerUserId, pet, x, z, r, fresh)
 	cfg:SetAttribute("OwnerUserId", ownerUserId)
 	cfg:SetAttribute("PetId", pet.PetId)
 	cfg:SetAttribute("Visual", pet.Visual or "Normal")
+	cfg:SetAttribute("Starheart", pet.Starheart == true)
 	cfg:SetAttribute("Size", pet.Size or "Normal")
 	cfg:SetAttribute("X", x)
 	cfg:SetAttribute("Z", z)
@@ -338,6 +339,9 @@ end
 local function carry(player, data, uid)
 	if type(uid) ~= "string" or not data.Pets[uid] or data.PlacedPets[uid] or not player.Character then return false end
 	if player:GetAttribute("CarriedPetUid") == uid and player.Character:FindFirstChild("CarriedPet") then return true end
+	if player.Character:FindFirstChild("Rift Pickaxe") then
+		player.Character:FindFirstChildOfClass("Humanoid"):UnequipTools()
+	end
 	PlotService.EquipCarriedPet(player, uid)
 	if not player.Character:FindFirstChild("CarriedPet") then
 		PlotService.ClearCarriedPet(player)

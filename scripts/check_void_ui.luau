@@ -87,6 +87,7 @@ services.ReplicatedStorage.Assets = {
 		end,
 	},
 }
+local motionGui
 local modules = {
 	VisualMutation = {
 		ApplyAsync = function(model, id, value)
@@ -115,7 +116,14 @@ local modules = {
 			return { hit = node(), label = l, holder = node(), setColors = nop }
 		end,
 	},
-	MenuMotion = { Opened = nop, Closed = nop, Register = nop, PlayOpen = nop },
+	MenuMotion = {
+		Opened = nop,
+		Closed = nop,
+		Register = function(_, props)
+			motionGui = props.gui
+		end,
+		PlayOpen = nop,
+	},
 	UIFeedback = { Open = nop, Close = nop, Focus = nop, Play = nop },
 }
 services.RunService = { RenderStepped = {
@@ -146,19 +154,23 @@ for _, k in { "CFrame", "Color3", "Vector3", "Vector2", "UDim", "UDim2", "ColorS
 	env[k] = r[k]
 end
 local ui = luau.load(source .. [[
-return {gui=gui,shop=shop,primary=primary,opts=petCards,scale=shopScale,bar=bar,hint=hint,
+return {enter=sync,mirror=mirrorMerchant,rig=function(model,zone,animation) king,ring,tracks=model,zone,animation end,boss=bossTab,extra=extra,heart=heartTab,health=health,gui=gui,shop=shop,primary=primary,opts=petCards,scale=shopScale,bar=bar,hint=hint,
   barScale=barScale,fit=fit,update=update,close=dismiss,balances=balances,story=story,
 	logs=logs,prev=prev,nextLog=nextLog,back=close,page=body,recap=recap,reward=resultReward,detail=hatchValue,
 	panel=reveal,revealScale=revealScale,forge=forgeTab,milestone=milestone,hpText=hpText,eggsTab=eggsTab,impact=impact,throw=function() fx={} fly(me,Vector3.zero,400,true) fx=nil end}
 ]], { environment = env })()
+assert(motionGui ~= ui.gui and motionGui.Name == "VoidShop")
 ui.gui.Enabled = true
+clock += 12
+motionGui.Enabled = false
+assert(ui.gui.Enabled)
 remote.Arena = r.Vector3.zero
 remote.Merchant = r.Vector3.zero
 local msg = remote.OnClientEvent.fire
 local p = { crystals = 0, pearls = 0, notes = 0, eggs = 0, pickaxe = false }
 msg("Progress", p)
 msg("Shop", 1, {})
-assert(ui.shop.Visible)
+assert(ui.shop.Visible and motionGui.Enabled)
 ui.primary.Activated.fire()
 assert(actions[1] == "Pickaxe")
 p.pickaxe = true
@@ -190,7 +202,7 @@ local vein = { Name = "VoidCrystal2", Parent = true }
 services.ProximityPromptService.PromptShown.fire(vein)
 assert(vein.ActionText == "Pouch full")
 p.crystals = 19
-p.readyAt = { [2] = clock + 9 }
+p.readyAt = { ["2"] = clock + 9 }
 msg("Progress", p)
 assert(vein.ActionText:find("9s"))
 p.crystals = 20
@@ -224,6 +236,11 @@ end
 remote.HP, remote.MaxHP, remote.Pulse, remote.Ends = 13000, 13000, clock + 7, clock + 600
 ui.update()
 assert(ui.bar.Visible and ui.hint.Text:find("10:00"))
+remote.Arena = r.Vector3.new(0, 0, 350)
+ui.update()
+assert(ui.bar.Visible and ui.health.Text:find("13000 / 13000 HP"))
+remote.Arena = r.Vector3.zero
+print("PASS modal cleanup preserves HP, even at landing and after idle")
 local positions = {}
 local spear = node()
 spear.FindFirstChild = function()
@@ -299,6 +316,29 @@ ui.close()
 clock += 6
 ui.update()
 assert(not ui.recap.Visible)
+modules.PetConfig.BossPets = {}
+modules.PetConfig.GetMoneyPerSecond = function(p)
+	return p.Income
+end
+for i = 1, 5 do
+	table.insert(
+		modules.PetConfig.BossPets,
+		{ Id = "Duskmaw", DisplayName = "Boss " .. i, Goal = i * 5, Tint = r.Color3.new(0.3, 0.4, 0.7), Income = i * 10 }
+	)
+end
+modules.PetConfig.Get = function()
+	return modules.PetConfig.ForestPets[1]
+end
+msg("Shop", 4, {})
+ui.boss.Activated.fire()
+assert(ui.extra.content.Visible and ui.extra.mode == "Rewards")
+ui.heart.Activated.fire()
+assert(ui.extra.content.Visible and ui.extra.mode == "Hearts")
+ui.eggsTab.Activated.fire()
+assert(not ui.extra.content.Visible)
+ui.close()
+assert(ui.gui.Enabled and not motionGui.Enabled)
+print("PASS 5 boss cards, Starheart page and restored egg page")
 local kit = r.deserializeModel(fs.readFile("src/assets/VoidRelics.rbxm"))[1]
 local curves = 0
 for _, o in kit.Idle:GetChildren() do
@@ -309,6 +349,59 @@ for _, o in kit.Idle:GetChildren() do
 	end
 end
 assert(curves == 83)
+local boss, zone = node(), node()
+local loc = r.CFrame.new(12, 0.21, -26)
+function boss:GetPivot()
+	return loc
+end
+function boss:PivotTo(v)
+	loc = v
+end
+function zone:SetAttribute(k, v)
+	self[k] = v
+end
+function zone:GetChildren()
+	return {}
+end
+local wing = { Name = "WingUpper_L" }
+ui.rig(boss, zone, { [wing] = table.create(101, r.CFrame.identity) })
+services.GuiService.ReducedMotionEnabled = false
+remote.HP, remote.MaxHP, remote.Pulse = 5000, 13000, clock + 20
+for _ = 1, 10 do
+	clock += 0.033
+	ui.update()
+end
+assert(math.abs(loc.Position.Y - 0.21) < 0.01)
+remote.HP = 4000
+for _ = 1, 60 do
+	clock += 0.033
+	ui.update()
+end
+assert(loc.Position.Y > 25 and wing.Transform ~= nil and wing.Transform ~= r.CFrame.identity)
+print("PASS grounded above 1/3 HP, takeoff and wing motion in Skyfall")
 print(
 	"PASS merchant UI, pickaxe, forge, reveal, log archive, 5 layouts, local mining prompts, boss HUD and results, mouse, touch, F disabled, cooldown and 83 tracks"
 )
+
+-- Entry queues the avatar exactly once, even before a dragon is present.
+local mirrored = 0
+services.RunService.RenderStepped.Connect = function()
+	return { Disconnect = nop }
+end
+env.task.spawn = function(fn, visit)
+	assert(type(fn) == "function")
+	if fn == ui.mirror then
+		assert(visit and visit.Name == "LocalVoidEffects")
+		mirrored += 1
+	end
+end
+remote.HP = 0
+for visit = 1, 2 do
+	me.RealmPreview = true
+	ui.enter()
+	assert(mirrored == visit and ui.gui.Enabled)
+	me.RealmPreview = false
+	ui.enter()
+	assert(not ui.gui.Enabled and not motionGui.Enabled)
+end
+print("PASS avatar queued once per visit before first attack")

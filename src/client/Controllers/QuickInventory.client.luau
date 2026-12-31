@@ -203,6 +203,7 @@ local function makeSlot(uid: string, petId: string, t: number)
 		nil,
 		child and child:GetAttribute("Bonus")
 	)
+	if child then instanceDisplayMoneyPerSecond = child:GetAttribute("Income") or instanceDisplayMoneyPerSecond end
 	local income = slotText(
 		body,
 		"Income",
@@ -255,6 +256,7 @@ LocalPlayer:GetAttributeChangedSignal("RiftRefIncome"):Connect(function()
 				child and child:GetAttribute("Bonus"),
 				nil
 			)
+			if child then instanceDisplayMoneyPerSecond = child:GetAttribute("Income") or instanceDisplayMoneyPerSecond end
 			local text
 			if instanceDisplayMoneyPerSecond > 0 then
 				text = "$" .. NumberFormat.Abbreviate(instanceDisplayMoneyPerSecond) .. "/s"

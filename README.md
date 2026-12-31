@@ -9,9 +9,9 @@ is synced into Roblox Studio with [Rojo](https://rojo.space). The original
 binary place file (`Spear and Hatch.rbxl`) is kept in git history as the
 restorable source of truth — see [docs/RECOVERY.md](docs/RECOVERY.md).
 
-> **TEST 17** · [Full Roblox Studio place](releases/TEST-17/Spear-an-Egg-Stilledev-TEST-17.rbxl) · [Swedish test guide](releases/TEST-17/README.md) · [Previous release](releases/TEST-16/README.md)
+> **TEST 18** · [Full Roblox Studio place](releases/TEST-18/Spear-an-Egg-Stilledev-TEST-18.rbxl) · [Swedish test guide](releases/TEST-18/README.md) · [Previous release](releases/TEST-17/README.md)
 >
-> Meet Mira near the return portal. Mine 20 crystals, hatch a limited pet, or spend Void Pearls on mutations. The Void Dragon attacks with pulses and meteors. Earn a companion after 30 victories and check Limited Pets in the index. The root place is a historical backup.
+> Visit Stille in Realm II, mine 20 crystals and earn five companions from the Void Dragon. Starhearts increase pet income by 50%. The release includes the Santa shop, Free Spin and Offline Cash. Back up profiles before upgrading to schema 7. The root place is a historical backup.
 
 ## Quickstart
 

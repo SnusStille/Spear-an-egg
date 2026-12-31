@@ -100,8 +100,8 @@ local function tab(name, caption, x)
 	label(b, caption, UDim2.new(), UDim2.fromScale(1, 1), white, 16)
 	return b
 end
-local allTab = tab("AllPets", "WORLD PETS", 0)
-local limitedTab = tab("LimitedPets", "LIMITED PETS", 0.5)
+local allTab = tab("AllPets", "PERMANENT", 0)
+local limitedTab = tab("LimitedPets", "LIMITED", 0.5)
 local limited, limitedRow = false, nil
 local worldScroll = Vector2.zero
 local scroll = new("ScrollingFrame", panel, {
@@ -383,42 +383,24 @@ local function showLimited()
 		return
 	end
 	local disc = player:FindFirstChild("DiscoveredPets")
-	local cols = if width >= 586 then 4 else 2
-	local w = math.floor((width - 28 - gap * (cols - 1)) / cols)
-	local h = math.floor(math.clamp(w * 0.91, 102, 192)) + 76
-	local height = 76 + math.ceil(#PetConfig.VoidCollection / cols) * (h + gap)
-	local row = box(scroll, "VoidedForest", UDim2.fromOffset(2, 0), UDim2.new(1, -10, 0, height), white, 15)
-	limitedRow = row
-	gradient(row, rgb(62, 41, 97), rgb(29, 33, 59))
-	label(row, "VOIDED FOREST", UDim2.fromOffset(11, 7), UDim2.new(1, -22, 0, 23), white, 19, true)
-	label(
-		row,
-		"Hatch eggs at Mira’s forge. Win 30 dragon battles for a companion.",
-		UDim2.fromOffset(11, 32),
-		UDim2.new(1, -22, 0, 26),
-		muted,
-		15,
-		true
-	).TextWrapped =
-		true
-	local found = 0
-	for i, pet in PetConfig.VoidCollection do
-		local known = disc ~= nil and disc:FindFirstChild(pet.Id) ~= nil
-		if known then
-			found += 1
-		end
-		local x = 9 + ((i - 1) % cols) * (w + gap)
-		local y = 65 + math.floor((i - 1) / cols) * (h + gap)
-		petCard(row, pet, x, y, w, h - 26, known, false)
-		local text = if PetConfig.VoidOdds[i]
-			then "Void Egg   •   " .. PetConfig.VoidOdds[i] .. "%"
-			else ("Dragon   •   %d / %d wins"):format(
-				math.min(player:GetAttribute("VoidDragonWins") or 0, PetConfig.DragonGoal),
-				PetConfig.DragonGoal
-			)
-		label(row, text, UDim2.fromOffset(x, y + h - 25), UDim2.fromOffset(w, 22), gold, 14)
-	end
-	total.Text = ("%d / %d discovered"):format(found, #PetConfig.VoidCollection)
+	local cols = if width >= 596 then 6 else 3
+ local w=math.floor((width-28-gap*(cols-1))/cols)
+ local h=72+math.clamp(math.floor(w*0.83),60,114)
+ local height=51+math.ceil(#PetConfig.VoidCollection/cols)*(h+gap)
+ local row=box(scroll,"VoidedForest",UDim2.fromOffset(2,0),UDim2.new(1,-10,0,height),white,15)
+ limitedRow=row
+ local accent=rgb(189,146,255)
+ gradient(row,ink:Lerp(accent,0.2),rgb(35,38,61))
+ local found=0
+ for i,pet in PetConfig.VoidCollection do
+  local known=disc~=nil and disc:FindFirstChild(pet.Id)~=nil
+  if known then found+=1 end
+  petCard(row,pet,9+((i-1)%cols)*(w+gap),49+math.floor((i-1)/cols)*(h+gap),w,h,known,false)
+ end
+ label(row,"Voided Forest   "..found.."/"..#PetConfig.VoidCollection,UDim2.fromOffset(11,6),UDim2.new(1,-32,0,25),accent,20,true)
+ local bar=box(row,"Progress",UDim2.fromOffset(11,36),UDim2.new(1,-32,0,4),ink,3)
+ box(bar,"Found",UDim2.new(),UDim2.fromScale(found/#PetConfig.VoidCollection,1),accent,3)
+ total.Text = ("%d / %d discovered"):format(found, #PetConfig.VoidCollection)
 	fill.Size = UDim2.fromScale(found / #PetConfig.VoidCollection, 1)
 	scroll.CanvasSize = UDim2.fromOffset(0, height + 10)
 end
@@ -486,7 +468,7 @@ end
 
 local function paintTabs()
 	allTab.BackgroundColor3 = if limited then rgb(52, 56, 86) else rgb(69, 91, 173)
-	limitedTab.BackgroundColor3 = if limited then rgb(133, 76, 206) else rgb(52, 56, 86)
+	limitedTab.BackgroundColor3 = if limited then rgb(69, 91, 173) else rgb(52, 56, 86)
 end
 local targets = {}
 local function refresh()
@@ -575,11 +557,6 @@ allTab.Activated:Connect(function()
 end)
 limitedTab.Activated:Connect(function()
 	selectTab(true)
-end)
-player:GetAttributeChangedSignal("VoidDragonWins"):Connect(function()
-	if gui.Enabled and limited then
-		showLimited()
-	end
 end)
 jump.Activated:Connect(function()
 	local y = scroll.CanvasPosition.Y

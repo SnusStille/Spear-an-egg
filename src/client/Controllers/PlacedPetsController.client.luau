@@ -492,6 +492,10 @@ local function makeLabel(pet)
 	else
 		instanceDisplayMoneyPerSecond = 0
 	end
+	if marker and marker:GetAttribute("Starheart") then
+		instanceDisplayMoneyPerSecond *= 1.5
+		texts[1].Text = "★ " .. texts[1].Text
+	end
 	line(
 		if instanceDisplayMoneyPerSecond > 0 then "$" .. NumberFormat.Abbreviate(instanceDisplayMoneyPerSecond) .. "/s" else "",
 		0.65,
@@ -850,6 +854,17 @@ local function addPet(marker)
 		end)
 
 		VisualMutation.ApplyAsync(model, petId, marker)
+		if marker:GetAttribute("Starheart") and model.PrimaryPart and not game:GetService("GuiService").ReducedMotionEnabled then
+			local spark = Instance.new("ParticleEmitter")
+			spark.Name = "Starheart"
+			spark.Texture = require(ReplicatedStorage.Shared.ShopFxAssets).Sparkle
+			spark.Color = ColorSequence.new(Color3.fromRGB(118,255,248), Color3.fromRGB(255,197,72))
+			spark.Size = NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(.45,.88),NumberSequenceKeypoint.new(1,0)})
+			spark.LightEmission, spark.Rate = .85, 5
+			spark.Lifetime, spark.Speed = NumberRange.new(.85,1.35), NumberRange.new(2.5,4)
+			spark.SpreadAngle, spark.RotSpeed = Vector2.new(65,65), NumberRange.new(-95,95)
+			spark.Parent = model.PrimaryPart
+		end
 		local cframe, size = model:GetBoundingBox()
 		local r = PlotRoam.Radius(model)
 

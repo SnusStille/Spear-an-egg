@@ -695,7 +695,13 @@ local function shell(
 		ZIndex = zIndex,
 	}, object16)
 	corner(object18, 18)
-	grad(object18, theme.top, theme.mid, theme.bot)
+	grad(object18, theme.top:Lerp(white,.16), theme.mid, theme.bot)
+	local studs = new("ImageLabel", {
+		Name = "Studs", BackgroundTransparency = 1, Image = UIKit.STUDS, ImageTransparency = .88,
+		ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(20,20),
+		Size = UDim2.fromScale(1,1), ZIndex = zIndex,
+	},object18)
+	corner(studs,18)
 	img(object18, v.GlowSoft, {
 		Name = "TopLight",
 		Position = UDim2.fromScale(0.5, 0),
@@ -1113,6 +1119,16 @@ local function makeCard(day: number, xOffset: number, yOffset: number, w: number
 	end
 
 	local holder, face, pop, lift, halo, glint, glintG = shell(day, xOffset, yOffset, w, h, theme, 4)
+	-- Compact claim ribbon leaves the existing artwork and value readable.
+	local ribbon = new("Frame",{ Name="Today", Visible=false, Rotation=9, AnchorPoint=Vector2.new(.5,.5),
+		Size=UDim2.fromOffset(82,25), Position=UDim2.new(.5,0,0,0), BackgroundColor3=white, BorderSizePixel=0, ZIndex=36 },holder)
+	corner(ribbon,6)
+	grad(ribbon,rgb(255,109,91),rgb(217,28,58))
+	new("UIStroke",{Thickness=2,Color=rgb(31,15,37)},ribbon)
+	label(ribbon,"TODAY!",17,{Size=UDim2.fromScale(1,1),ZIndex=37},1.6)
+	local rail = new("Frame",{Name="ClaimRail",BackgroundColor3=rgb(26,20,42),BackgroundTransparency=.32,
+		Size=UDim2.new(1,-12,0,62),Position=UDim2.new(0,6,1,-66),BorderSizePixel=0,ZIndex=12},face)
+	corner(rail,11)
 
 	local rounded = math.floor(math.min(w * 0.74, h * 0.54))
 	motif(face, kind2, theme, w, h, 4, 0.41, rounded)
@@ -2078,6 +2094,13 @@ local function setCardState(object, state: string)
 	object.timer.Visible = state == "next"
 	object.glint.Visible = state == "available"
 	object.sub.Visible = state ~= "next"
+	local today = object.holder:FindFirstChild("Today")
+	if today then
+		today.Visible = state == "available"
+		local rail = object.face.ClaimRail
+		rail.BackgroundColor3 = if today.Visible then rgb(35,150,44) else rgb(26,20,42)
+		rail.BackgroundTransparency = if today.Visible then .02 else .32
+	end
 
 	if state == "available" and not object.attn then
 		local flag = object.day == TotalDays
@@ -2126,8 +2149,8 @@ local function paint()
 			if i ~= TotalDays then
 				local text, v7 = amountText(i)
 				value.amount.Text = text
-				value.sub.Text = state == "claimed" and "CLAIMED" or v7
-				value.sub.TextColor3 = if state == "claimed" then rgb(170, 255, 140) else value.theme.accent
+				value.sub.Text = if state=="available" then "CLAIM!" elseif state=="claimed" then "CLAIMED" else v7
+				value.sub.TextColor3 = if state=="available" then white elseif state == "claimed" then rgb(170, 255, 140) else value.theme.accent
 				fitText(value.amount, value.w - 20, 30, 18)
 				fitText(value.sub, value.w - 16, math.floor(lastClamped * 15), 10)
 			else

@@ -99,7 +99,18 @@ for _, i in { 1, 2, 4 } do
 		assert(not node:IsA("LuaSourceContainer"))
 	end
 end
-print("PASS server and client Void scripts, three model sources and gameplay integration")
+for _,id in {"Volcano_3","Frostpeak_5","JadeRuins_4","Primeval_4"} do
+ local asset=assert(rs.Assets.Pets:FindFirstChild(id))
+ assert(asset:IsA("Model") and asset.PrimaryPart and asset.Archivable)
+ assert(not asset:FindFirstChildWhichIsA("LuaSourceContainer",true))
+end
+for _,name in {"OfflineIncome","LuckySpin","DailyReward"} do assert(rs.Remotes[name]:IsA("RemoteFunction")) end
+assert(rs.Remotes.OfflineIncomeEvent:IsA("RemoteEvent"))
+for _,name in {"OfflineIncomeController","LuckySpinUIController","DailyRewardsController","AnimalsInventoryController","QuickInventory"} do
+ local controller=sp.Controllers[name]
+ assert(not controller.Disabled and controller.Source==fs.readFile("src/client/Controllers/"..name..".client.luau"),name)
+end
+print("PASS active controllers, spin, daily, offline remotes, and all seven creature sources")
 assert(forest:FindFirstChild("VoidEntry", true).Transparency == 1)
 for _, node in forest:GetDescendants() do
 	if node:IsA("MeshPart") then

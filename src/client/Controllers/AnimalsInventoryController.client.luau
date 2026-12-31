@@ -335,7 +335,7 @@ local function makeCard(stringValue, p)
 	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(edgeColor:Lerp(color, 0.25), color2) }, guiObject)
 	local visual = stringValue:GetAttribute("Visual")
 	local size = stringValue:GetAttribute("Size")
-	local tag = if visual and visual ~= "Normal" then visual elseif size and size ~= "Normal" then size else p.Rarity
+	local tag = if stringValue:GetAttribute("Starheart") then "★ STARHEART" elseif visual and visual ~= "Normal" then visual elseif size and size ~= "Normal" then size else p.Rarity
 	local chip = text(guiObject, "Trait", string.upper(tag or ""), 10, UDim2.fromOffset(5, 3), UDim2.new(1, -24, 0, 14), 8)
 	chip.TextXAlignment, chip.TextColor3 = Enum.TextXAlignment.Left, edgeColor:Lerp(color, 0.34)
 	chip.TextTruncate = Enum.TextTruncate.AtEnd
@@ -346,6 +346,7 @@ local function makeCard(stringValue, p)
 		nil,
 		stringValue:GetAttribute("Bonus")
 	)
+	instanceDisplayMoneyPerSecond = stringValue:GetAttribute("Income") or instanceDisplayMoneyPerSecond
 	local petName = text(guiObject, "PetName", name2, 12, UDim2.fromScale(0.04, 0.71), UDim2.fromScale(0.92, 0.15), 7)
 	petName.TextTruncate = Enum.TextTruncate.AtEnd
 	local income = text(
@@ -443,6 +444,33 @@ end
 scroller:GetPropertyChangedSignal("CanvasPosition"):Connect(queueThumbnails)
 scroller:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(queueThumbnails)
 
+-- Tools and consumables belong to the backpack but never occupy a pet
+-- slot or enter HotbarDrag, Equip Best, sell or gift operations.
+local function itemCard(name, tint)
+	local item = button(scroller, name, "", UDim2.new(), UDim2.fromOffset(94,94), 6)
+	item.Visible, item.LayoutOrder = false, -1
+	item.BackgroundColor3 = Color3.new(1,1,1)
+	new("UIGradient", {Rotation=90,Color=ColorSequence.new(tint,Color3.fromRGB(28,20,60))}, item)
+	local nameplate = text(item,"Item",name,13,UDim2.fromScale(.04,.69),UDim2.fromScale(.92,.24),9)
+	nameplate.TextScaled = true
+	return item, nameplate
+end
+local axeCard = itemCard("Rift Pickaxe",Color3.fromRGB(129,86,217))
+local heartCard, heartCaption = itemCard("Starheart",Color3.fromRGB(40,189,206))
+local star = text(heartCard,"Star","✦",42,UDim2.fromScale(.1,.04),UDim2.fromScale(.8,.64),8)
+star.TextScaled, star.TextColor3 = true, Color3.fromRGB(255,230,127)
+local function axePreview()
+	if axeCard:FindFirstChild("ToolView") then return end
+	local kit = ReplicatedStorage:FindFirstChild("VoidRelics")
+	local source = kit and kit:FindFirstChild("Pickaxe")
+	if not source then return end
+	local view = new("ViewportFrame",{Name="ToolView",Position=UDim2.fromScale(.05,.01),Size=UDim2.fromScale(.9,.68),
+		Ambient=Color3.fromRGB(220,210,255),BackgroundTransparency=1,ZIndex=8},axeCard)
+	local copy = source:Clone()
+	copy:PivotTo(CFrame.Angles(0,0,-.55))
+	copy.Parent = view
+	view.CurrentCamera = new("Camera",{FieldOfView=35,CFrame=CFrame.lookAt(Vector3.new(2,.5,8),Vector3.zero)},view)
+end
 fn = function()
 	if not debounce then return end
 	local petInventory = LocalPlayer:FindFirstChild("PetInventory")
@@ -487,7 +515,7 @@ fn = function()
 					end
 					-- Cached cards must follow the best regular pet after a sale.
 					if PetConfig.IsRift(v3) then
-						v5.income = PetConfig.GetDisplayMoneyPerSecond(v3, LocalPlayer, stringValue:GetAttribute("Bonus"))
+						v5.income = stringValue:GetAttribute("Income") or PetConfig.GetDisplayMoneyPerSecond(v3, LocalPlayer, stringValue:GetAttribute("Bonus"))
 						v5.incomeLabel.Text = "$" .. NumberFormat.Abbreviate(v5.income) .. "/s"
 					end
 					v5.placed = set[name] == true
@@ -524,7 +552,12 @@ fn = function()
 
 	text2.Text = text5 == "Backpack" and "Animals" or text5
 	text3.Text = if pattern ~= "" then ("%d of %d"):format(#list, count) else ("Animals: %d"):format(if text5 == "Backpack" then count2 else count)
-	text4.Visible = #list == 0
+	local hearts = LocalPlayer:GetAttribute("Starhearts") or 0
+	axeCard.Visible = text5=="Backpack" and LocalPlayer:GetAttribute("RiftPickaxe")==true and ("rift pickaxe"):find(pattern,1,true)~=nil
+	heartCard.Visible = text5=="Backpack" and hearts>0 and ("starheart"):find(pattern,1,true)~=nil
+	heartCaption.Text = "Starheart ×"..hearts
+	if axeCard.Visible then axePreview() end
+	text4.Visible = #list == 0 and not axeCard.Visible and not heartCard.Visible
 	if pattern ~= "" and count > 0 then
 		text4.Text = "No matching animals."
 	elseif text5 ~= "Backpack" then
@@ -688,6 +721,21 @@ local function checkFull()
 	)
 end
 
+LocalPlayer:GetAttributeChangedSignal("Starhearts"):Connect(onBarChanged)
+LocalPlayer:GetAttributeChangedSignal("RiftPickaxe"):Connect(onBarChanged)
+heartCard.Activated:Connect(function()
+	NoticeBanner.Show("STARHEART", "Visit Stille in Realm II. Select Starheart and choose your pet.", "info", 4)
+end)
+axeCard.Activated:Connect(function()
+	if not LocalPlayer:GetAttribute("RealmPreview") then
+		NoticeBanner.Show("RIFT PICKAXE", "Use this tool at the crystals in Realm II.", "info")
+		return
+	end
+	local remote = ReplicatedStorage.Remotes:FindFirstChild("VoidRealm")
+	if not remote then return end
+	onActivated()
+	require(Shared.SpearHandlingBridge).BeforeCarry(function() remote:FireServer("EquipPickaxe") end)
+end)
 local connections = {}
 local connections2 = {}
 local function clearCards()
