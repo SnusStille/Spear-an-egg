@@ -255,11 +255,11 @@ d.Money=201 game.close() boot("D") d=D.Load(plr)
 check("restart after BindToClose",not plr.kicked and d.Money==201)
 reset() P.rows["101"]={_schema=4,Money=51,SantaEggs={"Frostpeak_1"},ProcessedPurchases={paid13=true}}
 d=D.Load(plr)
-check("TEST 13 profile upgrades without rerolling or losing receipts",d._schema==9 and d.Money==51
+check("TEST 13 profile upgrades without rerolling or losing receipts",d._schema==10 and d.Money==51
  and d.ProcessedPurchases.paid13 and #d.SantaEggs==1 and d.SantaEggs[1]=="Frostpeak_1" and not d.VoidResearch.Pickaxe and d.VoidResearch.Pearls==nil)
 reset() P.rows["101"]={_schema=5,VoidResearch={Crystals={["1"]=true,["2"]=true,["3"]=true},Ready=true,Eggs=3,Wins=1,Notes={["1"]=true}}}
 d=D.Load(plr)
-check("TEST 14 keeps earned eggs without paying twice",d._schema==9 and d.VoidResearch.Eggs==3 and d.VoidResearch.Notes["1"] and next(d.VoidResearch.Crystals)==nil and d.VoidResearch.Wins==1)
+check("TEST 14 keeps earned eggs without paying twice",d._schema==10 and d.VoidResearch.Eggs==3 and d.VoidResearch.Notes["1"] and next(d.VoidResearch.Crystals)==nil and d.VoidResearch.Wins==1)
 reset() P.rows["101"]={_schema=5,VoidResearch={Crystals={["2"]=true},Ready=false}}
 d=D.Load(plr)
 check("TEST 14 partial hunt survives",d.VoidResearch.Crystals["2"] and d.VoidResearch.Pearls==nil)
@@ -269,6 +269,12 @@ check("TEST 19 Pearl conversion preserves wins and rounds up",d.VoidResearch.Win
 check("retired companion baseline updated, preserves higher income",d.Pets.dragon.Income==315 and d.Pets.high.Income==999)
 game.close() boot("Pearls") d=D.Load(plr)
 check("no repeat conversion",d.VoidResearch.Starhearts==3 and d.Pets.dragon.Income==315)
+reset() P.rows["101"]={_schema=9,Pets={bird={PetId="CinderKite",Income=12}},ProcessedPurchases={paid24=true}}
+D.Load(plr) d=D.Get(plr)
+check("TEST 24 pets and receipts retained with an empty fruit bag",d._schema==10 and d.Farm.Zone==1 and next(d.Farm.Fruit)==nil and d.Pets.bird.Income==12 and d.ProcessedPurchases.paid24)
+reset() P.rows["101"]={_schema=10,Pets={bird={PetId="CinderKite",Income=12,GrowthXP=800}},Farm={Zone=6,Progress=2,Fruit={["1"]=7,["3"]=4}}}
+D.Load(plr) d=D.Get(plr)
+check("growth and farm inventory rejoin",d.Farm.Zone==6 and d.Farm.Progress==2 and d.Farm.Fruit["1"]==7 and d.Farm.Fruit["3"]==4 and d.Pets.bird.GrowthXP==800)
 reset() P.rows["101"]={_schema=500,Money=30} D.Load(plr) D.Save(plr)
 check("future data version protected",plr.kicked and P.writes==0)
 reset() P.rows["101"]={ProcessedPurchases=false} D.Load(plr) D.Save(plr)
@@ -731,7 +737,7 @@ do
   progression.Init()
  end
  initProgression()
- check("schema 9 initializes research and sealed eggs",d._schema==9 and d.VoidResearch.Eggs==0 and next(d.VoidResearch.Notes)==nil and #d.SantaEggs==0 and plr.ShowMyPets==false and plr.ShowOtherPets==true)
+ check("schema 10 initializes research and sealed eggs",d._schema==10 and d.VoidResearch.Eggs==0 and next(d.VoidResearch.Notes)==nil and #d.SantaEggs==0 and plr.ShowMyPets==false and plr.ShowOtherPets==true)
  check("bad audio and target restored to safe defaults",plr.MusicVolume==1 and plr.SfxVolume==1 and plr.ThrowTarget==0)
  check("private attributes cannot be set by old preferences",plr.StilleRole==nil and plr.AutoSkipOn==false)
  check("old exclusive spear cannot stay equipped",plr.EquippedSpearId=="Master_Spear")

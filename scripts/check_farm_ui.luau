@@ -1,0 +1,182 @@
+-- Simulate travel, responsive sizing and choosing between two pets of one species.
+local fs, r, luau = require("@lune/fs"), require("@lune/roblox"), require("@lune/luau")
+local function ignore() end
+local function event()
+	return {
+		Connect = function(self, f)
+			self.fire = f
+		end,
+	}
+end
+local seen, buttons, events = {}, {}, {}
+local function find(self, name)
+	for _, child in self.children do
+		if child.Name == name then
+			return child
+		end
+	end
+end
+local function new(kind, t, parent)
+	t.children = {}
+	t.Parent = parent
+	if parent then
+		table.insert(parent.children, t)
+	end
+	t.FindFirstChild = find
+	t.GetChildren = function(self)
+		return self.children
+	end
+	t.IsA = function(_, k)
+		return k == kind
+	end
+	t.Destroy = function(self)
+		self.Parent = nil
+	end
+	t.Activated = event()
+	if kind == "ScreenGui" then
+		t.AbsoluteSize = r.Vector2.new(390, 844)
+		t.GetPropertyChangedSignal = function(self, key)
+			assert(key == "AbsoluteSize")
+			self.resized = event()
+			return self.resized
+		end
+	end
+	if t.Name then
+		seen[t.Name] = t
+	end
+	if kind == "TextButton" then
+		setmetatable(t, { __index = find })
+	end
+	return t
+end
+local function bind()
+	local v = { Event = event() }
+	table.insert(events, v)
+	return v
+end
+local kit = {
+	C = { Green = {}, Grey = {} },
+	WHITE = r.Color3.new(1, 1, 1),
+	INK = r.Color3.new(),
+	new = new,
+	Close = function(_, t)
+		buttons.Close = t
+	end,
+}
+function kit.Label(p, s, _, opt)
+	opt.Text = s
+	return new("TextLabel", opt, p)
+end
+function kit.Button(_, o)
+	buttons[o.name] = o
+	return {
+		setColors = ignore,
+		setText = function(s)
+			o.text = s
+		end,
+	}
+end
+local function attr(t, key)
+	return t[key]
+end
+local inv = new("Folder", {})
+for _, uid in { "sameA", "sameB" } do
+	new("StringValue", { Name = uid, Value = "VoidDragon", GetAttribute = attr }, inv)
+end
+local plr = {
+	PlayerGui = new("PlayerGui", {}),
+	PetInventory = inv,
+	GetAttribute = attr,
+	FindFirstChild = attr,
+	WaitForChild = attr,
+	GetAttributeChangedSignal = event,
+	CharacterAdded = event(),
+	CharacterRemoving = event(),
+	CarriedPetUid = "sameA",
+	Fruit1 = 1,
+}
+local mods = {
+	Farm = luau.load(fs.readFile("src/shared/Farm.luau"))(),
+	MenuMotion = { AnyOpen = ignore },
+	ViewportModelCache = { Figurine = ignore },
+	UIKit = kit,
+	UIFeedback = { Open = ignore, Close = ignore, Play = ignore },
+	NoticeBanner = { Show = ignore },
+	PetConfig = {
+		Get = function()
+			return { Rarity = "Cosmic", DisplayName = "Void Dragon" }
+		end,
+	},
+}
+local actions = {}
+local function invoke(_, action, id, index)
+	table.insert(actions, { action, id, index })
+	if action == "Travel" then
+		return { ok = true, zone = 1 }
+	end
+	return { ok = true, xp = 12, left = 0, gain = 12 }
+end
+local rs = {
+	Shared = {
+		WaitForChild = function(_, name)
+			return name
+		end,
+	},
+	Remotes = { Orchard = { InvokeServer = invoke }, WaitForChild = attr },
+	WaitForChild = attr,
+	FruitModels = {},
+	Assets = { Pets = { FindFirstChild = ignore } },
+}
+local services = {
+	ReplicatedStorage = rs,
+	Players = { LocalPlayer = plr },
+	GuiService = { TopbarInset = { Height = 58 } },
+	UserInputService = { InputBegan = event(), TouchTap = event() },
+	RunService = {},
+	Debris = { AddItem = ignore },
+	TweenService = {
+		Create = function()
+			return { Play = ignore }
+		end,
+	},
+}
+local env = {
+	game = {
+		GetService = function(_, k)
+			return assert(services[k], k)
+		end,
+	},
+	script = {},
+	workspace = {},
+	require = function(k)
+		return assert(mods[k], k)
+	end,
+	task = { spawn = ignore, wait = ignore },
+	Instance = { new = bind },
+	TweenInfo = { new = ignore },
+}
+for _, k in { "Vector2", "Vector3", "CFrame", "Color3", "ColorSequence", "UDim", "UDim2", "Enum" } do
+	env[k] = r[k]
+end
+luau.load(fs.readFile("src/client/Controllers/Orchard.client.luau"), { environment = env })()
+assert(events[1].Name == "Travel" and events[2].Name == "Feed")
+events[1].Event.fire()
+assert(actions[1][1] == "Travel" and actions[1][2] == "Latest")
+events[2].Event.fire(1)
+assert(seen.FeedPet.Enabled and buttons.Give.text:find("12 XP"))
+for _, size in { { 320, 568 }, { 844, 390 }, { 1280, 720 }, { 1920, 1080 } } do
+	for _, gui in { seen.FeedPet, seen.FarmHUD } do
+		gui.AbsoluteSize = r.Vector2.new(unpack(size))
+		gui.resized.fire()
+	end
+	local factor = seen.Feeding.children[4].Scale
+	assert(710 * factor <= size[1] and 448 * factor <= size[2] and seen.Grove.children[4].Scale * 428 <= size[1])
+end
+seen.sameB.Activated.fire()
+buttons.Give.onClick()
+assert(
+	actions[2][1] == "Feed" and actions[2][2] == "sameB" and actions[2][3] == 1 and buttons.Give.text == "MORE FRUIT"
+)
+buttons.Close.onClick()
+assert(not seen.FeedPet.Enabled)
+print("PASS Farm travel, HUD and feeding window sizing on four screens, selected UID, depleted item and close")

@@ -662,8 +662,8 @@ pcall(
 	{ gui = gui, window = panel, close = close, dismissible = true, cascade = false }
 )
 
--- Primal Altar shares the Index portrait renderer and the shop's controls.
-do
+-- Archived with the server altar until it has a new home.
+if ReplicatedStorage:GetAttribute("PrimalForgeEnabled") == true then
 	local kit = require(Shared:WaitForChild("UIKit"))
 	local viewer = require(Shared:WaitForChild("CreatureViewer"))
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PetInventory")

@@ -27,7 +27,7 @@ local VipConfig = require(Shared:WaitForChild("VipConfig"))
 -- =====================================================================
 -- Schema: profile tables carry `_schema`. Bump SCHEMA_VERSION when the
 -- shape changes and teach migrateProfile() below to upgrade old saves.
-local SCHEMA_VERSION = 9
+local SCHEMA_VERSION = 10
 local Offline = require(Shared:WaitForChild("OfflineIncomeConfig"))
 local LOAD_MAX_ATTEMPTS = 4
 local SAVE_MAX_ATTEMPTS = 3
@@ -104,6 +104,7 @@ local function createDefaultData()
 		EquippedSpearId = SpearCatalog.Economy.StarterSpearId or "Master_Spear",
 		OwnedSpears = { [SpearCatalog.Economy.StarterSpearId or "Master_Spear"] = true },
 		UnlockedWorlds = { Meadow = true },
+		Farm = { Zone = 1, Progress = 0, Fruit = {} },
 		Pets = {},
 		PlacedPets = {},
 		DiscoveredPets = {},
@@ -410,6 +411,7 @@ function DataService.CreatePetInstance(player, uid, pet)
 	local sv = Instance.new("StringValue")
 	sv.Name = uid
 	sv.Value = pet.PetId
+	sv:SetAttribute("GrowthXP", pet.GrowthXP or 0)
 	sv:SetAttribute("Size", pet.Size or "Normal")
 	sv:SetAttribute("Visual", pet.Visual or "Normal")
 	sv:SetAttribute("Starheart", pet.Starheart == true)
@@ -711,6 +713,25 @@ local function migrateProfile(data, fromVersion)
 		end
 	end
 	research.Pearls = nil
+	-- v9 -> v10. Growth belongs to a UID, independent of hatch size and income.
+	local function bounded(value, lo, hi)
+		return if type(value) == "number" and value % 1 == 0 then math.clamp(value, lo, hi) else lo
+	end
+	local old = if type(data.Farm) == "table" then data.Farm else {}
+	local fruit, left = {}, 200
+	if type(old.Fruit) == "table" then
+		for i = 1, 29 do
+			local key = tostring(i)
+			local n = bounded(old.Fruit[key], 0, left)
+			if n > 0 then fruit[key], left = n, left - n end
+		end
+	end
+	data.Farm = {Zone = bounded(old.Zone, 1, 29), Progress = bounded(old.Progress, 0, 9), Fruit = fruit}
+	for _, pet in pairs(data.Pets) do
+		if type(pet) == "table" and pet.GrowthXP ~= nil then
+			pet.GrowthXP = bounded(pet.GrowthXP, 0, 8000)
+		end
+	end
 	-- v3 -> v4. A missing queue starts empty via the default merge.
 	-- Never replace an existing queue, including on an older profile.
 	if fromVersion >= SCHEMA_VERSION then

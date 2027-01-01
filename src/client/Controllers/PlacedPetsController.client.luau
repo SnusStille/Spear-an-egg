@@ -815,6 +815,16 @@ local function removePet(key)
 	state.model:Destroy()
 end
 
+local function applyGrowth(model, item)
+	local growth = require(Shared.Farm).Scale(item:GetAttribute("GrowthXP"))
+	if growth > 1 then
+		local factor = model:GetAttribute("CS_Factor") or 1
+		local reduced = LocalPlayer:GetAttribute("FullCreatureSize") == false or LocalPlayer:GetAttribute("ReduceCreatureSize") == true
+		CreatureScale.Apply(model, factor * (1 + (growth - 1) * (if reduced then CreatureScale.Reduce.Keep else 1)))
+	end
+	return growth
+end
+
 local function addPet(marker)
 	if statesByMarker[marker] then return end
 	local parent = marker.Parent
@@ -838,6 +848,7 @@ local function addPet(marker)
 		end
 
 		pcall(CreatureScale.ApplySize, model, CreatureScale.SizeOf(marker), "Plot")
+		applyGrowth(model, marker)
 
 		pcall(function()
 			local MutationConfig = require(
@@ -2162,6 +2173,7 @@ local function makePreview(uid: string, petId: string)
 		local success, result = pcall(CreatureScale.FactorFor, placementPreview, size, "Plot")
 		if success and type(result) == "number" then r *= result end
 		pcall(CreatureScale.ApplySize, placementPreview, size, "Plot")
+		r *= applyGrowth(placementPreview, child)
 		VisualMutation.ApplyAsync(placementPreview, petId, child)
 	end
 	local child2 = ownPlot()

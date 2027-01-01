@@ -22,7 +22,27 @@ supported way to reset/wedge-fix production data.
 In Studio, DataService runs fully in-memory (no DataStore access) —
 Studio can never touch production data.
 
-## Profile schema (`_schema = 9`)
+## Profile schema (`_schema = 10`)
+
+TEST 25 adds a `Farm` table to each profile. The initial value is
+`{ Zone = 1, Progress = 0, Fruit = {} }`. Fruit counts use string crop
+indices "1" through "29" and a shared capacity of 200. Keep crop indices
+stable. `Pets[uid].GrowthXP` defaults to 0 and caps at 8000. Feeding changes
+display size independently of hatch size, mutations and earnings.
+The migration preserves all previous pet IDs, receipts and unlocks.
+Tree health, regrowth timers and the farm location last for one session.
+
+`ReplicatedStorage.Remotes.Orchard` is a RemoteFunction. The server chooses
+the Travel checkpoint, reports personal trees via Status and checks the
+equipped spear, position, reach, sight line, unlocked grove and cooldown on
+Throw. Feed selects a pet UID and one crop index. The server verifies both
+against the loaded profile, spends one fruit and computes XP. The forge
+remains in storage with its server actions disabled.
+
+**Rollback warning** — TEST 24 refuses profiles saved with schema 10.
+Restart outdated servers after publishing. Keep the schema 10 reader and
+new fields in any rollback build.
+
 
 TEST 22 adds seasonal pet IDs. Sealed rewards keep their original IDs. Retain the schema 9 reader and seasonal catalog on rollback. Restart older servers after publication.
 

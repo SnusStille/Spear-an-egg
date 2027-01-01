@@ -499,7 +499,7 @@ function EventsAndWorldService.Init()
 	local giantEggFx = Remotes:FindFirstChild("GiantEggFx")
 	if giantEggJoin and giantEggJoin:IsA("RemoteFunction") then
 		giantEggJoin.OnServerInvoke = function(player)
-			if player:GetAttribute("RealmPreview") then return { ok = false, why = "Return to the lobby first" } end
+			if player:GetAttribute("RealmPreview") or player:GetAttribute("InFarm") then return { ok = false, why = "Return to the lobby first" } end
 			if not DataService.Allow(player, "giantEggJoin", 2, 5) then return { ok = false, reason = "Slow down", why = "Try again shortly" } end
 			local st = EventsAndWorldService.EggState
 			if not st.active or Workspace:GetServerTimeNow() >= st.endAt or not DataService.Get(player) then

@@ -994,7 +994,7 @@ local function raidOn(): boolean
 	return false
 end
 local function showStep(key: number)
-	if key > 0 and (raidOn() or LocalPlayer:GetAttribute("RealmPreview")) then
+	if key > 0 and (raidOn() or LocalPlayer:GetAttribute("InFarm") or LocalPlayer:GetAttribute("RealmPreview")) then
 		screenGui.Enabled = false
 		pcall(function() screenGui2.Enabled = false end)
 		pcall(hideWorld)
@@ -1046,6 +1046,7 @@ local function showStep(key: number)
 	connection = connection or RunService.RenderStepped:Connect(frame)
 end
 
+LocalPlayer:GetAttributeChangedSignal("InFarm"):Connect(function() showStep(stepNow()) end)
 LocalPlayer:GetAttributeChangedSignal("RealmPreview"):Connect(function()
 	showStep(stepNow())
 end)

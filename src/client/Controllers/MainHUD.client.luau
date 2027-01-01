@@ -1665,7 +1665,15 @@ if hasShopCart then
 		local arrow = chip("Quests","<",48,blue,Color3.fromRGB(0,102,209))
 		arrow.AnchorPoint = Vector2.new(1,0)
 		local home = chip("Base","   Base",121,Color3.fromRGB(255,215,85),Color3.fromRGB(255,117,12))
-		home.AnchorPoint = Vector2.new(0.5,0)
+		home.AnchorPoint = Vector2.new(1,0)
+		local farm = chip("Farm","   Farm",121,Color3.fromRGB(177,253,70),Color3.fromRGB(14,167,73))
+		new("TextLabel",{Text="🍎",TextSize=23,Position=UDim2.fromOffset(6,5),Size=UDim2.fromOffset(33,33),
+			BackgroundTransparency=1,ZIndex=7},farm)
+		farm.Activated:Connect(function()
+			local ctrl=script.Parent:FindFirstChild("Orchard")
+			local api=ctrl and ctrl:FindFirstChild("Travel")
+			if api then api:Fire() end
+		end)
 		new("ImageLabel",{Image=HudAssets.Icons.Paw,Position=UDim2.fromOffset(7,7),Size=UDim2.fromOffset(29,29),
 			BackgroundTransparency=1,ZIndex=7},home)
 		local done = new("TextLabel",{Name="Ready",Text="",TextSize=15,Font=HudStyle.FONT,TextColor3=HudStyle.WHITE,
@@ -1706,7 +1714,14 @@ if hasShopCart then
 			arrow.Text=if card.Visible then ">" else "<"
 			home.Visible=not LocalPlayer:GetAttribute("RealmPreview") and not LocalPlayer:GetAttribute("RealmReturning")
 				and not LocalPlayer:GetAttribute("GiantEggFight") and not (card.Visible and w<920)
-			home.Position=UDim2.new(0.5,0,0,if w<1180 then inset+5 else 8)
+			local yPos=if w<1320 then inset+5 else 8
+			local small=w<430
+			home.Size=UDim2.fromOffset(if small then math.clamp((w-142)*.5,83,104) else 121,44)
+			home.TextSize=if w<352 then 17 elseif small then 21 else 26
+			home.Position=UDim2.new(0.5,-5,0,yPos)
+			farm.Visible=home.Visible
+			farm.Size, farm.TextSize = home.Size, home.TextSize
+			farm.Position=UDim2.new(0.5,5,0,yPos)
 			if result5 and result5.extras then
 				result5.extras.staff.frame.Position=UDim2.new(1,-12,0,y+54)
 			end

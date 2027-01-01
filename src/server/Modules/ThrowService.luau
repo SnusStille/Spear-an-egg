@@ -328,7 +328,7 @@ function ThrowService.Init()
 	local meterStart = Remotes:FindFirstChild("MeterStart")
 	if meterStart and meterStart:IsA("RemoteEvent") then
 		meterStart.OnServerEvent:Connect(function(player)
-			if player:GetAttribute("RealmPreview") then return end
+			if player:GetAttribute("RealmPreview") or player:GetAttribute("InFarm") then return end
 			if not DataService.Allow(player, "meterStart", 6, 16) then return end
 			ThrowService.MeterStartAt[player] = os.clock()
 			player:SetAttribute("ThrowMeterActive", true)
@@ -392,7 +392,7 @@ function ThrowService.Init()
 	local throwRejected = Remotes:FindFirstChild("ThrowRejected")
 	if throwRequest and throwRequest:IsA("RemoteEvent") then
 		throwRequest.OnServerEvent:Connect(function(player, _clientMeterValue, useVoidFlag)
-			if player:GetAttribute("RealmPreview") then
+			if player:GetAttribute("RealmPreview") or player:GetAttribute("InFarm") then
 				if throwRejected then throwRejected:FireClient(player,"busy") end
 				return
 			end

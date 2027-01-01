@@ -104,6 +104,12 @@ VoidRealmService.Init(EventsAndWorldService)
 SpawnAvatars.Init()
 require(Modules:WaitForChild("FeedbackService")).Init()
 AdminService.Init(require(Modules:WaitForChild("AdminRewards")))
+local farmOK, FarmService = pcall(function()
+	local service = require(Modules:WaitForChild("FarmService", 5))
+	service.Init()
+	return service
+end)
+if not farmOK then warn("[Farm]", FarmService) end
 
 local function setupPlayer(player)
 	-- Never infer an OWNER badge from Studio edit rights or a client-selected title.
@@ -115,6 +121,7 @@ local function setupPlayer(player)
 	local data = DataService.Load(player)
 	local meta = DataService.Meta[player]
 	if not data or not meta or not meta.loadedOK or meta.poisoned or player.Parent ~= Players then return end
+	if farmOK then FarmService.Join(player, data) end
 	-- A TEST 16 veteran may already have the required wins.
 	VoidRealmService.DragonReward(player, data.VoidResearch)
 	player:SetAttribute("Starhearts", data.VoidResearch.Starhearts or 0)
@@ -127,6 +134,7 @@ local function setupPlayer(player)
 		EventsAndWorldService.UpdateLeaderboards()
 	end)
 	local function onChar(char)
+		player:SetAttribute("InFarm", nil)
 		task.defer(function()
 			if player.Character ~= char or not DataService.Get(player) then return end
 			local currentPlot = PlotService.GetPlot(player)

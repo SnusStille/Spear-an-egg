@@ -1,9 +1,9 @@
 local fs, roblox, luau = require("@lune/fs"), require("@lune/roblox"), require("@lune/luau")
-local path = require("@lune/process").args[1] or "releases/TEST-24/Spear-an-Egg-Stilledev-TEST-24.rbxl"
+local path = require("@lune/process").args[1] or "releases/TEST-25/Spear-an-Egg-Stilledev-TEST-25.rbxl"
 local place = roblox.deserializePlace(fs.readFile(path))
 local rs = place:GetService("ReplicatedStorage")
 local expected = require("@lune/serde").decode("json", fs.readFile("releases/TEST-10-SHOP/Stilledev-IDs-10.json"))
-local santa = require("@lune/serde").decode("json", fs.readFile("releases/TEST-24/Santa-IDs.json"))
+local santa = require("@lune/serde").decode("json", fs.readFile("releases/TEST-25/Santa-IDs.json"))
 for key, id in santa do expected[key] = id end
 assert(rs:GetAttribute("StilleCheckout") == true)
 assert((rs:GetAttribute("StilleCommunityId") or 0) == 0)
@@ -184,3 +184,55 @@ for _,id in { "AnimalsInventoryController","PetIndexController","VoidRealmContro
 	assert(source:find("CreatureViewer",1,true) and not source:find("fledgling",1,true))
 end
 print("PASS shop, index, forge and inventory scripts from full place")
+local orchard=place:GetService("ServerStorage"):FindFirstChild("Orchard")
+assert(orchard and orchard.Orchard and #orchard.Orchard:GetChildren()==29)
+assert(#orchard.FruitModels:GetChildren()==29)
+local ids={}
+for _,o in orchard:GetDescendants() do
+	assert(not o:IsA("LuaSourceContainer") and not o:IsA("RemoteEvent") and not o:IsA("ProximityPrompt"))
+	if o:IsA("BasePart") then assert(o.Anchored and not o.CanTouch) end
+	local id=o:GetAttribute("TreeId")
+	if id then assert(not ids[id] and o.PrimaryPart and o.PrimaryPart.Parent==o and o.Canopy and o.Bark) ids[id]=true end
+end
+for i=1,145 do assert(ids[i]) end
+assert(rs.Shared.Farm.Source==fs.readFile("src/shared/Farm.luau"))
+assert(server.Modules.FarmService.Source==fs.readFile("src/server/Modules/FarmService.luau"))
+assert(sp.Controllers.Orchard.Source==fs.readFile("src/client/Controllers/Orchard.client.luau") and not sp.Controllers.Orchard.Disabled)
+print("PASS Farm, 29 groves, 145 trees and all three new scripts")
+
+-- Exercise the viewer's staging code on the actual source geometry.
+-- Lune has no physics scene. Apply the same translation to each part.
+local viewer = rs.Shared.CreatureViewer.Source
+assert(viewer == fs.readFile("src/shared/CreatureViewer.luau"))
+local first = assert(viewer:find("local function stage(", 1, true))
+local last = assert(viewer:find("local function text(", first, true))
+local stage = luau.load(viewer:sub(first,last-1) .. "return stage", {environment={
+	Vector3=roblox.Vector3, Color3=roblox.Color3, Enum=roblox.Enum,
+}})()
+roblox.implementMethod("Model", "GetPivot", function() return roblox.CFrame.identity end)
+roblox.implementMethod("Model", "PivotTo", function(m, cf)
+	for _, p in m:GetDescendants() do
+		if p:IsA("BasePart") then p.CFrame += cf.Position end
+	end
+end)
+local forest = rs.Assets.Pets
+local rigs = {winter.SantaLobo, winter.SantaGolem, winter.SantaTree, winter.SantaCervoclop,
+	winter.SantaKrampus, relics.Crystal, winter.GlacierWing, winter.EclipseFox, forest.Rift_1, forest.Rift_2,
+	forest.Rift_7, forest.Rift_6, forest.Rift_3, place:GetService("ServerStorage").VoidRelics.Void_Dragon}
+assert(#rigs == 14)
+for _, target in rigs do
+	for _, locked in {false,true} do
+		local model, span = stage(target,locked,true)
+		assert(visible(model) and span.Magnitude>0, target.Name)
+		for _,p in model:GetDescendants() do
+			if not p:IsA("BasePart") or p.Transparency>=.99 then continue end
+			if locked then assert(p.Color.R==p.Color.G and p.Color.G==p.Color.B, target.Name) end
+			for x=-1,1,2 do for y=-1,1,2 do for z=-1,1,2 do
+				local corner=p.CFrame * (p.Size * roblox.Vector3.new(x,y,z) * .5)
+				assert(corner.Magnitude < span.Magnitude*.518, target.Name)
+			end end end
+		end
+		model:Destroy()
+	end
+end
+print("PASS all 14 Limited source rigs centered inside the turntable radius in both discovery states")

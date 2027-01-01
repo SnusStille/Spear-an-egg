@@ -1,0 +1,72 @@
+-- Run from the repository root with lune run scripts/check_farm.luau
+local fs, r, luau = require("@lune/fs"), require("@lune/roblox"), require("@lune/luau")
+local Farm = luau.load(fs.readFile("src/shared/Farm.luau"))()
+local kit = r.deserializeModel(fs.readFile("src/assets/Orchard.rbxm"))[1]
+assert(#Farm.Crops == 29 and #kit.Orchard:GetChildren() == 29 and #kit.FruitModels:GetChildren() == 29)
+local ids = {}
+for i, row in Farm.Crops do
+	local grove = kit.Orchard["Grove" .. i]
+	local start = Farm.Left(i)
+	assert(Farm.Zone(start) == i and grove:GetAttribute("Zone") == i and grove.PrimaryPart.CanCollide)
+	assert(kit.FruitModels[row.Fruit].PrimaryPart and row.Feed > 0)
+	if i > 1 then
+		assert(row.Feed >= Farm.Crops[i - 1].Feed and row.HP >= Farm.Crops[i - 1].HP)
+	end
+	for j = 1, 5 do
+		local tree = grove["Tree" .. j]
+		local id = tree:GetAttribute("TreeId")
+		local p = tree.PrimaryPart.CFrame.Position
+		assert(id == (i - 1) * 5 + j and not ids[id])
+		assert(Farm.Zone(p.X) == i and math.abs(p.Z - Farm.Axis) > 6 and tree.Bark.CanCollide)
+		assert((p - r.Vector3.new(start + 6, Farm.Y + 4, Farm.Axis)).Magnitude < Farm.Reach)
+		ids[id] = true
+	end
+end
+for _, v in kit:GetDescendants() do
+	assert(not v:IsA("LuaSourceContainer"))
+	if v:IsA("BasePart") then
+		assert(v.Anchored and not v.CanTouch)
+	end
+end
+assert(#ids == 145)
+local function profile()
+	return { Pets = { a = { PetId = "VoidDragon", Income = 12 }, b = { PetId = "VoidDragon", Income = 12 } }, Farm = {
+		Zone = 1,
+		Fruit = {},
+		Progress = 0,
+	} }
+end
+local p = profile()
+local nodes = {}
+assert(not Farm.Hit(p, nodes, 6, 0, true) and not Farm.Hit(p, nodes, 0, 0, false))
+assert(Farm.Hit(p, nodes, 1, 1, false).hp == 1 and Farm.Count(p.Farm.Fruit) == 0)
+assert(Farm.Hit(p, nodes, 1, 2, false).ready == 30)
+assert(not Farm.Hit(p, nodes, 1, 29.9, true) and Farm.Count(p.Farm.Fruit) == 1)
+assert(Farm.Hit(profile(), {}, 1, 3, true).ready == 31)
+assert(not Farm.Feed(p, "missing", 1) and not Farm.Feed(p, "a", 2))
+assert(Farm.Feed(p, "b", 1) == 12 and not p.Pets.a.GrowthXP and p.Pets.b.GrowthXP == 12 and p.Pets.b.Income == 12)
+assert(not Farm.Feed(p, "a", 1))
+assert(Farm.Hit(p, nodes, 1, 30, true).hp == 0)
+p.Pets.a.GrowthXP = Farm.MaxXP - 1
+assert(Farm.Feed(p, "a", 1) == 1 and Farm.Scale(p.Pets.a.GrowthXP) == 1.9)
+p.Farm.Fruit["1"] = Farm.Capacity
+assert(not Farm.Feed(p, "a", 1) and not Farm.Hit(p, nodes, 3, 200, true) and Farm.Count(p.Farm.Fruit) == 200)
+p = profile()
+local time = 0
+nodes = {}
+for i, row in Farm.Crops do
+	assert(p.Farm.Zone == i)
+	for n = 1, Farm.Need(i) do
+		local id = (i - 1) * 5 + (n - 1) % 5 + 1
+		time += Farm.Regrow
+		local result
+		for hit = 1, row.HP do
+			time += 1
+			result = assert(Farm.Hit(p, nodes, id, time, false))
+		end
+		assert(result.ready and (i == 29 or n ~= Farm.Need(i) or result.unlocked == i + 1))
+		assert(Farm.Feed(p, "a", i) or Farm.Feed(p, "b", i))
+	end
+end
+assert(Farm.Scale(0) == 1 and Farm.Scale(100) > Farm.Scale(50))
+print("PASS 29 groves, 145 trees, 29 feeds, cooldowns, unlocks, cap, duplicate pets and no cross-player state")

@@ -1917,7 +1917,7 @@ local function fn5(options)
 	end)
 end
 local function stopMeterAndThrow()
-	if LocalPlayer:GetAttribute("RealmPreview") then return end
+	if LocalPlayer:GetAttribute("RealmPreview") or LocalPlayer:GetAttribute("InFarm") then return end
 	if throwMode ~= "aiming" or not PowerMeter.IsActive() then return end
 	if os.clock() < v then return end
 	if not alive() or ThrowCamera.IsActive() then

@@ -83,3 +83,7 @@ SkyRelics contains the Wyvern rig and Starfall Egg artwork reference from the ow
 ## TEST 24
 
 `src/assets/ForgeRelics.rbxm` includes the Primal Altar geometry from the owner's supplied `Chop a Tree and Grow an Egg (1).rbxl`. The fruit recipe and Titan fight inspired the pet fusion and strike effects. The imported altar contains no scripts. The pavilion and faceted Crystal Dragon are new Roblox geometry. Check rights to publish the supplied assets before release.
+
+## TEST 25
+
+`src/assets/Orchard.rbxm` contains filtered tree, ground, mountain and fruit geometry from the owner's supplied `Chop a Tree and Grow an Egg (1).rbxl`. It reuses Lobby.TreeZones and Scenery.OrchardExtension, with repeated terrain, adjusted colors and an open path. The grove order, fruit names, base XP and health values come from EggGame. The spear and feeding code adapts the harvest and XP mechanics to this game's profiles. Imported geometry contains no executable scripts. Verify publishing rights and Roblox mesh permissions before release.

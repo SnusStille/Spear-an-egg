@@ -48,11 +48,14 @@ end
 
 -- Keep changes on the clone. The next hatch, placement and shop card
 -- must still use the full colour model.
-local function stage(model, locked)
+local function stage(model, locked, still)
 	local clone = model:Clone()
-	local animated = PetAnimator.IsAnimated(clone)
+	local animated = not still and PetAnimator.IsAnimated(clone)
 	for _, p in clone:GetDescendants() do
 		if p:IsA("BasePart") then
+			if still then
+				p.LocalTransparencyModifier = 0
+			end
 			p.Anchored = not animated or p == clone.PrimaryPart
 			p.CanCollide, p.CanTouch, p.CanQuery = false, false, false
 			if locked then
@@ -73,7 +76,8 @@ local function stage(model, locked)
 			p.TextureId = ""
 			p.VertexColor = Vector3.one
 		elseif
-			p:IsA("BaseScript")
+			(still and (p:IsA("JointInstance") or p:IsA("WeldConstraint") or p:IsA("AnimationController")))
+			or p:IsA("BaseScript")
 			or p:IsA("Beam")
 			or p:IsA("Trail")
 			or p:IsA("Sound")
@@ -84,6 +88,27 @@ local function stage(model, locked)
 		then
 			p:Destroy()
 		end
+	end
+	-- Ignore invisible skeleton roots and align by visible world bounds.
+	if still then
+		local lo, hi = Vector3.one * 1e8, -Vector3.one * 1e8
+		for _, p in clone:GetDescendants() do
+			if p:IsA("BasePart") and p.Transparency < 0.99 then
+				local cf = p.CFrame
+				local ext = (
+					cf.RightVector:Abs() * p.Size.X
+					+ cf.UpVector:Abs() * p.Size.Y
+					+ cf.LookVector:Abs() * p.Size.Z
+				) * 0.5
+				lo = lo:Min(cf.Position - ext)
+				hi = hi:Max(cf.Position + ext)
+			end
+		end
+		if hi.X >= lo.X then
+			clone:PivotTo(clone:GetPivot() - (lo + hi) * 0.5)
+			return clone, hi - lo
+		end
+		return clone, Vector3.zero
 	end
 	local bounds, size = clone:GetBoundingBox()
 	clone:PivotTo(clone:GetPivot() - bounds.Position)
@@ -130,12 +155,33 @@ function CreatureViewer.Close(flag)
 	end
 end
 
+local openTicket = 0
 function CreatureViewer.Open(data): boolean
+	openTicket += 1
+	local ticket = openTicket
+	local pets = ReplicatedStorage:WaitForChild("Assets"):WaitForChild("Pets", 8)
+	local model = pets and (pets:FindFirstChild(data.petId) or pets:WaitForChild(data.petId, 3))
+	local cache
+	local limited = false
+	if typeof(parent) == "Instance" then
+		cache = require(parent:WaitForChild("ViewportModelCache"))
+		limited = require(parent:WaitForChild("PetConfig")).IsLimited(data.petId)
+		if model and limited and not model:FindFirstChildWhichIsA("BasePart", true) then
+			local untilAt = os.clock() + 1.5
+			repeat
+				task.wait()
+			until model:FindFirstChildWhichIsA("BasePart", true) or os.clock() > untilAt
+		end
+	end
+	if ticket ~= openTicket then
+		return false
+	end
 	if currentState then
 		CreatureViewer.Close(true)
 	end
-	local pets = ReplicatedStorage:WaitForChild("Assets"):FindFirstChild("Pets")
-	local model = pets and pets:FindFirstChild(data.petId)
+	if not model and cache then
+		model = cache.Figurine(data.petId, false)
+	end
 	if not model or not model:IsA("Model") then
 		return false
 	end
@@ -144,7 +190,15 @@ function CreatureViewer.Open(data): boolean
 	local glow = look.glow or fromRGB(170, 90, 255)
 	local reducedMotionEnabled = GuiService.ReducedMotionEnabled
 	local locked = not discovered(data.petId)
-	local clone, span = stage(model, locked)
+	local clone, span = stage(model, locked, limited)
+	if limited and span.Magnitude < 0.001 then
+		local replacement = cache.Figurine(data.petId, locked)
+		if replacement then
+			clone:Destroy()
+			clone, span = stage(replacement, locked, true)
+			replacement:Destroy()
+		end
+	end
 	if span.Magnitude < 0.001 then
 		clone:Destroy()
 		return false
@@ -204,6 +258,9 @@ function CreatureViewer.Open(data): boolean
 	viewport.CurrentCamera = camera
 	local world = new("WorldModel", {}, viewport)
 	clone.Parent = world
+	if limited then
+		cache.Guard(viewport, clone, data.petId, locked, span.Magnitude)
+	end
 	if not locked and data.visual then
 		require(parent:WaitForChild("VisualMutation")).ApplyAsync(clone, data.petId, data.visual)
 	end
@@ -455,14 +512,15 @@ function CreatureViewer.Open(data): boolean
 		Active = false,
 	}, gui)
 	tw(state.black, 0.45, { BackgroundTransparency = 1 })
-	local angle = 0.35
+	local initialYaw = if data.petId == "VoidDragon" then -1.05 elseif data.petId == "SantaLobo" then 0.74 else 0.35
+	local angle = initialYaw
 	local angle2 = 0.05
 	local v = 0
 	local sum = 1
 	local v2 = 1
 	local elapsed = 0
 	resetView = function()
-		angle, angle2, v, sum, v2, elapsed = 0.35, 0.05, 0, 1, 1, 0
+		angle, angle2, v, sum, v2, elapsed = initialYaw, 0.05, 0, 1, 1, 0
 	end
 	local currentInput, position, v3
 	table.insert(

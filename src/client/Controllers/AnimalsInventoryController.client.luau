@@ -243,8 +243,8 @@ local function openView(p)
 end
 
 -- The first tab includes every bag item. Location filters remain in Options.
-for i, key in {"All","Pets","Tools","Items"} do
-	local tab = button(object, key, key, UDim2.new(0,8, (i-1)*0.25, 4), UDim2.new(0,61,0.25,-8), 5)
+for i, key in {"All","Pets","Fruit","Tools","Items"} do
+	local tab = button(object, key, key, UDim2.new(0,8, (i-1)*0.2, 4), UDim2.new(0,61,0.2,-8), 5)
 	tab.TextScaled = true
 	new("UITextSizeConstraint", {MaxTextSize=15}, tab)
 	tabs[key] = tab
@@ -499,6 +499,41 @@ local function itemCard(name, tint)
 	nameplate.TextScaled = true
 	return item, nameplate
 end
+local fruitCards = {}
+local farm = require(Shared:WaitForChild("Farm"))
+local function fruitCard(i, crop)
+	local card, caption = itemCard(crop.Fruit, Color3.fromHSV((i * .103 + .22) % 1, .60, .98))
+	card.LayoutOrder = i - 40
+	local amount = text(card, "Quantity", "", 15, UDim2.fromScale(.58, .02), UDim2.fromScale(.4, .21), 9)
+	amount.TextScaled = true
+	local function mount()
+		if card:FindFirstChild("FruitArt") then return end
+		local fruit = ReplicatedStorage:FindFirstChild("FruitModels")
+		local source = fruit and fruit:FindFirstChild(crop.Fruit)
+		if not source or not source.PrimaryPart then return end
+		local vp = new("ViewportFrame", {Name="FruitArt", Size=UDim2.fromScale(.93,.65),
+			Position=UDim2.fromScale(.035,.045), Ambient=Color3.fromRGB(214,221,218), BackgroundTransparency=1, ZIndex=8},card)
+		local m = source:Clone()
+		local cf,size = m:GetBoundingBox()
+		m:PivotTo(m:GetPivot()-cf.Position)
+		m.Parent = vp
+		vp.CurrentCamera = new("Camera",{FieldOfView=36,
+			CFrame=CFrame.lookAt(Vector3.new(-.38,.22,-1).Unit*size.Magnitude*1.52,Vector3.zero)},vp)
+	end
+	card.Activated:Connect(function()
+		local ctrl=script.Parent:FindFirstChild("Orchard")
+		local show=ctrl and ctrl:FindFirstChild("Feed")
+		if not show or flag or HotbarDrag.IsDragging() then return end
+		script.AnimalsApi:Invoke("Close")
+		show:Fire(i)
+	end)
+	local function show(n)
+		amount.Text="×"..n
+		caption.Text=crop.Fruit
+		mount()
+	end
+	return {card=card, show=show}
+end
 local axeCard = itemCard("Rift Pickaxe",Color3.fromRGB(129,86,217))
 local heartCard, heartCaption = itemCard("Starheart",Color3.fromRGB(40,189,206))
 require(Shared:WaitForChild("UIKit")).Starheart(heartCard, UDim2.fromScale(0.14, 0.01), UDim2.fromScale(0.72, 0.68), 8)
@@ -621,11 +656,26 @@ fn = function()
 	heartCard.Visible = (category == "All" or category == "Items") and text5=="Backpack" and hearts>0 and ("starheart"):find(pattern,1,true)~=nil
 	heartCaption.Text = "Starheart ×"..hearts
 	if axeCard.Visible then axePreview() end
-	text4.Visible = #list == 0 and not axeCard.Visible and not heartCard.Visible
+	local hasFruit = false
+	for i, crop in farm.Crops do
+		local n = LocalPlayer:GetAttribute("Fruit"..i) or 0
+		local visible = n > 0 and text5 == "Backpack" and (category == "All" or category == "Fruit")
+			and crop.Fruit:lower():find(pattern, 1, true) ~= nil
+		if visible then
+			if not fruitCards[i] then fruitCards[i] = fruitCard(i, crop) end
+			fruitCards[i].show(n)
+			hasFruit = true
+		end
+		if fruitCards[i] then fruitCards[i].card.Visible = visible end
+	end
+	text4.Visible = #list == 0 and not axeCard.Visible and not heartCard.Visible and not hasFruit
 	for key, tab in tabs do
 		tab.BackgroundColor3 = if category == key then Color3.fromRGB(28,139,220) else Color3.fromRGB(8,14,30)
 	end
-	if category == "Tools" or category == "Items" then
+	if category == "Fruit" then
+		text3.Text = ("Fruit   %d/%d"):format(LocalPlayer:GetAttribute("FarmCount") or 0,farm.Capacity)
+		text4.Text = if pattern~="" then "No matches." else "Visit Farm and throw your spear at a tree!"
+	elseif category == "Tools" or category == "Items" then
 		text3.Text = category
 		text4.Text = if pattern ~= "" then "No matches." elseif category == "Tools"
 			then (if pinned then "Pickaxe on hotbar" else "Get a pickaxe at the Void Shop.")
@@ -661,6 +711,7 @@ HotbarDrag.BarChanged:Connect(onBarChanged)
 LocalPlayer:GetAttributeChangedSignal("PlacedPets"):Connect(onBarChanged)
 LocalPlayer:GetAttributeChangedSignal("RiftRefIncome"):Connect(onBarChanged)
 
+for i in farm.Crops do LocalPlayer:GetAttributeChangedSignal("Fruit"..i):Connect(onBarChanged) end
 local tween
 local function cancelMotion()
 	if tween then
@@ -893,6 +944,11 @@ function object3.OnInvoke(kind: string)
 		else
 			openMenu()
 		end
+	elseif kind == "Fruit" then
+		openMenu()
+		text5,category="Backpack","Fruit"
+		scroller.CanvasPosition=Vector2.zero
+		fn()
 	elseif kind == "Open" then
 		openMenu()
 	elseif kind == "Close" then

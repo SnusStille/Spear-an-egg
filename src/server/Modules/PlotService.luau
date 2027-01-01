@@ -97,6 +97,7 @@ local function createPlacedMarker(plot, uid, ownerUserId, pet, x, z, r, fresh)
 	cfg:SetAttribute("PetId", pet.PetId)
 	cfg:SetAttribute("Visual", pet.Visual or "Normal")
 	cfg:SetAttribute("Starheart", pet.Starheart == true)
+	cfg:SetAttribute("GrowthXP", pet.GrowthXP or 0)
 	cfg:SetAttribute("Size", pet.Size or "Normal")
 	cfg:SetAttribute("X", x)
 	cfg:SetAttribute("Z", z)
@@ -217,7 +218,9 @@ function PlotService.EquipCarriedPet(player, uid)
 
 	local sizeInfo = MutationConfig.GetSize(pet.Size)
 	local rawScale = tonumber(sizeInfo and sizeInfo.Scale) or 1
-	local carryScale = math.clamp(rawScale * 0.5, 0.45, 1.35)
+	local growth = require(Shared.Farm).Scale(pet.GrowthXP)
+	model:SetAttribute("GrowthXP",pet.GrowthXP or 0)
+	local carryScale = math.clamp(rawScale * 0.5, 0.45, 1.35) * (1 + (growth-1)*0.55)
 	pcall(function() model:ScaleTo(carryScale) end)
 
 	for _, desc in ipairs(model:GetDescendants()) do
@@ -397,7 +400,18 @@ local function removeSold(player, ids)
 	DataService.RemovePets(player, ids)
 end
 
--- Primal Altar, on the clear patch of grass by the Realm I leaderboards.
+function PlotService.RefreshGrowth(player, uid)
+	local data, plot = DataService.Get(player), PlotService.GetPlot(player)
+	local entry = data and data.PlacedPets[uid]
+	if plot and entry then
+		createPlacedMarker(plot, uid, player.UserId, data.Pets[uid], entry.X, entry.Z, entry.R, false)
+	elseif player:GetAttribute("CarriedPetUid") == uid then
+		PlotService.EquipCarriedPet(player, uid)
+	end
+end
+
+-- Archived for a future location. Never install or accept fusion during the Farm season.
+local FORGE_ENABLED = false
 local forgeSocket
 local function installForge()
 	local storage = game:GetService("ServerStorage")
@@ -538,8 +552,10 @@ local function forgeRequest(player, data, action, id, ids)
 end
 
 function PlotService.Init()
-	local installed, err = pcall(installForge)
-	if not installed then warn("[PrimalAltar]",err) end
+	if FORGE_ENABLED then
+		ReplicatedStorage:SetAttribute("PrimalForgeEnabled", true)
+		installForge()
+	end
 	Players.PlayerRemoving:Connect(function(player)
 		PlotService.Release(player)
 	end)
@@ -609,6 +625,7 @@ function PlotService.Init()
 			if not data then return { ok = false, reason = "no_data" } end
 			if type(a) == "string" and #a > 4096 then return { ok = false, reason = "invalid" } end
 			if action == "ForgeList" or action == "Fuse" then
+				if not FORGE_ENABLED then return {ok=false, msg="Altar closed."} end
 				return forgeRequest(player, data, action, a, b)
 			elseif action == "Base" then
 				-- SECURITY: never accept a plot, position or destination from the client.
@@ -626,6 +643,7 @@ function PlotService.Init()
 				root.AssemblyLinearVelocity = Vector3.zero
 				root.AssemblyAngularVelocity = Vector3.zero
 				char:PivotTo(dest)
+				player:SetAttribute("InFarm", nil)
 				return { ok = true }
 			elseif action == "Lock" then
 				local uid = a
