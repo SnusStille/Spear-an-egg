@@ -36,7 +36,7 @@ end
 local ContentProvider = game:GetService("ContentProvider")
 local function settle(instance)
 	local parts = {}
-	for _, part in ipairs(instance:GetChildren()) do
+	for _, part in ipairs(instance:GetDescendants()) do
 		if part:IsA("MeshPart") and part.MeshId ~= "" then
 			local success, assetFetchStatus = pcall(ContentProvider.GetAssetFetchStatus, ContentProvider, part.MeshId)
 			if not success or assetFetchStatus ~= Enum.AssetFetchStatus.Success then
@@ -66,11 +66,56 @@ function ViewportModelCache.Clone(instance)
 	local instance2 = object[instance]
 	if not instance2 then
 		instance2 = lean(instance)
+		-- An arriving model may be parented before its last meshes replicate.
+		-- Never retain an incomplete template for the rest of the session.
 		object[instance] = instance2
+		local connection
+		connection = instance.DescendantAdded:Connect(function(child)
+			if child:IsA("BasePart") or child:IsA("SurfaceAppearance") then
+				object[instance] = nil
+				connection:Disconnect()
+			end
+		end)
 	end
 	local clone = instance2:Clone()
 	settle(clone)
 	return clone
+end
+
+-- Keep the camera and local 3D render until Roblox confirms the supplied
+-- illustration is available. Silhouettes remain black on both paths.
+local portraits = setmetatable({}, { __mode = "k" })
+function ViewportModelCache.GetPortrait(viewport)
+	return portraits[viewport]
+end
+
+function ViewportModelCache.BindPortrait(viewport, source, override)
+	local asset = override or source:GetAttribute("Portrait")
+	if not asset or asset == "" then return end
+	local image = Instance.new("ImageLabel")
+	image.Name = "PortraitArt"
+	image.BackgroundTransparency = 1
+	image.ScaleType = Enum.ScaleType.Fit
+	image.Image = asset
+	-- A separate layer works even on devices where a viewport only draws
+	-- its 3D contents. Mirror the reel's position, tint and visibility.
+	for _, key in { "Size", "Position", "AnchorPoint", "Rotation", "Visible", "ZIndex", "ImageColor3" } do
+		image[key] = viewport[key]
+		viewport:GetPropertyChangedSignal(key):Connect(function()
+			image[key] = viewport[key]
+		end)
+	end
+	portraits[viewport] = image
+	image.Parent = viewport.Parent
+	viewport.Destroying:Connect(function()
+		portraits[viewport] = nil
+		image:Destroy()
+	end)
+	local function refresh()
+		viewport.ImageTransparency = if image.IsLoaded then 1 else 0
+	end
+	image:GetPropertyChangedSignal("IsLoaded"):Connect(refresh)
+	refresh()
 end
 
 return ViewportModelCache

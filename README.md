@@ -9,9 +9,9 @@ is synced into Roblox Studio with [Rojo](https://rojo.space). The original
 binary place file (`Spear and Hatch.rbxl`) is kept in git history as the
 restorable source of truth — see [docs/RECOVERY.md](docs/RECOVERY.md).
 
-> **TEST 22** · [Full Roblox Studio place](releases/TEST-22/Spear-an-Egg-Stilledev-TEST-22.rbxl) · [Swedish test guide](releases/TEST-22/README.md) · [Previous release](releases/TEST-21/README.md)
+> **TEST 23** · [Full Roblox Studio place](releases/TEST-23/Spear-an-Egg-Stilledev-TEST-23.rbxl) · [Swedish test guide](releases/TEST-23/README.md) · [Previous release](releases/TEST-22/README.md)
 >
-> Visit Stille in Realm II to buy a Rift Pickaxe, equip it and mine 20 crystals per egg. Each vein rests for 60 seconds per player. Starhearts grant 50% more income to one pet. The root place is a historical backup. The full place includes the production catalog attributes.
+> Hatch Christmas and Void eggs using the Giant Egg reel. Inspect five drops in Stille's Void Shop. Break Nightwing's shield during the dragon fight. The full place includes the production catalog attributes. The root place is a historical backup.
 
 ## Quickstart
 

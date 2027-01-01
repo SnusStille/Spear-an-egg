@@ -152,12 +152,12 @@ local function openSanta(player, data)
 	if not config then return { ok = false, reason = "Pet unavailable" } end
 	-- No yielding between removing a sealed result and granting its pet.
 	table.remove(queue)
-	local pet = DataService.AddPet(player, id, size, visual, { Locked = true, Fresh = true })
+	local pet, first = DataService.AddPet(player, id, size, visual, { Locked = true, Fresh = true })
 	if not pet then
 		table.insert(queue, sealed)
 		return { ok = false, reason = "Try again" }
 	end
-	return { ok = true, id = id, size = size, visual = visual, remaining = #queue }
+	return { ok = true, id = id, size = size, visual = visual, remaining = #queue, income = pet.Income, first = first == true }
 end
 
 local function packAmount(data, item)

@@ -4396,6 +4396,30 @@ local function exclusiveCreatures(exclusives)
 			Name = "Art",
 			ZIndex = zIndex + 1,
 		})
+		-- A missing promotional render should not leave a blank offer.
+		task.delay(1.5, function()
+			if imageLabel3.IsLoaded or not imageLabel3.Parent then return end
+			for _, spec in RobuxShopConfig.RiftVault.Creatures do
+				if spec.Art == art then
+					local source = ReplicatedStorage.Assets.Pets:WaitForChild(spec.Id, 8)
+					if not source or not imageLabel3.Parent or imageLabel3.IsLoaded then return end
+					local frame3D = new("ViewportFrame", {
+						BackgroundTransparency=1, Size=UDim2.fromScale(1,1), ZIndex=zIndex+1,
+						Ambient=fromRGB(202,204,238), LightColor=white,
+					}, imageLabel3)
+					local model = require(Shared.ViewportModelCache).Clone(source)
+					model.Parent = frame3D
+					local cf, dims = model:GetBoundingBox()
+					local cam = new("Camera",{FieldOfView=34},frame3D)
+					cam.CFrame = CFrame.lookAt(cf.Position+Vector3.new(-0.45,0.2,-1).Unit*dims.Magnitude*1.52,cf.Position)
+					frame3D.CurrentCamera = cam
+					imageLabel3:GetPropertyChangedSignal("IsLoaded"):Connect(function()
+						frame3D.Visible = not imageLabel3.IsLoaded
+					end)
+					break
+				end
+			end
+		end)
 		local uiScale = new("UIScale", {}, imageLabel2)
 		animate(function(x)
 			local sin = math.sin(x * 1.4 + p)
@@ -4719,6 +4743,11 @@ do
 		for i = 1, 3 do
 			tile(shelf, "Frame", 180 * i + 2, 9, 2, 58, fromRGB(51, 99, 108), 1)
 		end
+		local aurora = tile(showcase,"Frame",4,51,732,168,white,12)
+		aurora.ZIndex = 2
+		aurora.ClipsDescendants = true
+		grad(aurora,{{0,fromRGB(52,214,254)},{0.5,fromRGB(25,112,212)},{1,fromRGB(52,29,133)}},10)
+		UIKit.studs(aurora, 18, 0.9, 2)
 		for i = 0, 5 do
 			local ball = tile(showcase, "Frame", 37 + 14 * i, 193 + math.abs(i - 2) * 1.5, 12, 12, white, 6)
 			vgrad(ball, white, fromRGB(115, 204, 238))
@@ -4748,7 +4777,7 @@ do
 			flake.ZIndex = 7
 			table.insert(flakes, flake)
 		end
-		local eggView
+		local eggView, wrapping, presentModel
 		animate(function(t)
 			if not showcase.Visible then
 				return
@@ -4756,6 +4785,10 @@ do
 			present.Rotation = -9 + 5 * math.sin(t * 1.9)
 			if eggView then
 				eggView.Position = pos(0, 49 + math.sin(t * 2.2) * 3)
+				if wrapping then
+					wrapping.Position = pos(-1, 50 + math.sin(t * 2.2) * 3)
+					wrapping.Rotation = 4 * math.sin(t * 1.65)
+				end
 				eggView.CurrentCamera.CFrame =
 					CFrame.lookAt(Vector3.new(1.35 + math.sin(t * 1.5) * 1.75, 1.35, 10.05), Vector3.new(0, 0.29, 0))
 			end
@@ -4798,12 +4831,14 @@ do
 		local function buildEgg()
 			local frame = scene(showcase, 0, 51, 152, 167)
 			eggView = frame
-			local asset = ReplicatedStorage:GetAttribute("WinterEggArt")
+			presentModel = new("Model", { Name = "RibbonEgg" }, frame)
+			local asset = ReplicatedStorage:GetAttribute("WinterEggArt") or "rbxassetid://129024652356014"
 			if asset then
 				local art = new("ImageLabel", {
-					Image = asset, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit,
-					Position = pos(4, 55), Size = pos(141, 147), ZIndex = 6,
+					Name = "ChristmasEgg", Image = asset, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit,
+					Position = pos(-1, 50), Size = pos(150, 158), ZIndex = 6,
 				}, showcase)
+				wrapping = art
 				local function update() frame.Visible = not art.IsLoaded end
 				art:GetPropertyChangedSignal("IsLoaded"):Connect(update)
 				update()
@@ -4817,7 +4852,7 @@ do
 					Shape = if ball then Enum.PartType.Ball else Enum.PartType.Block,
 					Material = if tint==gold or tint==amber then Enum.Material.Metal else Enum.Material.SmoothPlastic,
 					Color = tint,
-				}, frame)
+				}, presentModel)
 			end
 			local function block(x,y,z,w,h,d,tint)
 				piece(CFrame.new(x,y,z), Vector3.new(w,h,d), tint)
@@ -4876,7 +4911,7 @@ do
 			local rarity = PetConfig.Get(pet.Id).Rarity
 			local divine = rarity == "Divine"
 			-- Rising plinths share one baseline. Odds use the live catalog weights.
-			local rise = (i-1)*4
+			local rise = (i-1)*5
 			local card = tile(showcase, "Frame", 150 + (i-1)*97, 78-rise, 90, 137+rise, white, 10)
 			card.Name = pet.Id
 			vgrad(
@@ -4957,15 +4992,18 @@ do
 			lastPick[i] = star
 		end
         local function portrait(i, pet, pets)
-			local source = pets:FindFirstChild(pet.Id)
-			if not source or not source:IsA("Model") then return end
+			local source = pets:FindFirstChild(pet.Id) or pets:WaitForChild(pet.Id, 12)
+			if not source or not source:IsA("Model") or cards[i]:FindFirstChild("PetArt") then return end
 			local clone = cache.Clone(source)
 			local bounds, size = clone:GetBoundingBox()
 			clone:PivotTo(clone:GetPivot() - bounds.Position)
-			local frame = scene(cards[i], 1, 24, 88, 71+(i-1)*4)
+			if size.Magnitude <= 0 then clone:Destroy() return end
+			local frame = scene(cards[i], 1, 24, 88, 71+(i-1)*5)
+			frame.Name = "PetArt"
 			clone.Parent = frame
 			frame.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(-0.45, 0.2, -1).Unit * size.Magnitude * 1.55, Vector3.zero)
-			art.Fit(frame, clone, pet, true)
+			pcall(art.Fit, frame, clone, pet, true)
+			cache.BindPortrait(frame, source)
 		end
 		-- Disclose both independent rolls before any purchase. Derive the
 		-- numbers directly from the same tables used for receipt fulfillment.
@@ -5006,8 +5044,8 @@ do
 		end
 		LocalPlayer:GetAttributeChangedSignal("SantaEggs"):Connect(updateCount)
 		updateCount()
-		open.Activated:Connect(function()
-			if busy or not allowed or (LocalPlayer:GetAttribute("SantaEggs") or 0) <= 0 then return end
+		local function openOwnedEgg()
+			if not gui.Enabled or busy or not allowed or (LocalPlayer:GetAttribute("SantaEggs") or 0) <= 0 then return end
 			busy = true
 			updateCount()
 			local ok, reply = pcall(function() return remote:InvokeServer("OpenSanta") end)
@@ -5026,14 +5064,24 @@ do
 					odds.Visible, showcase.Visible, oddsTitle.Text = false, true, "VIEW ODDS"
 					status.Text = string.upper(PetConfig.Get(pet.Id).Rarity) .. "!   " .. full
 					if eggView and not game:GetService("GuiService").ReducedMotionEnabled then
-						eggView.Rotation = -9
-						tween(eggView, 0.42, { Rotation = 0 }, Enum.EasingStyle.Back)
+						local winner = if wrapping and wrapping.IsLoaded then wrapping else eggView
+						winner.Rotation = -9
+						tween(winner, 0.42, { Rotation = 0 }, Enum.EasingStyle.Back)
 					end
 					status.TextColor3 = tones[i]
 					local ring = cards[i]:FindFirstChildOfClass("UIStroke")
 					ring.Thickness = 5
 					tween(ring, 0.75, { Thickness = if i == 6 then 3 else 1.5 })
-					NoticeBanner.Show(string.upper(PetConfig.Get(pet.Id).Rarity) .. "!", full .. " added to Inventory", "ok", 3)
+					local played, shown = pcall(function()
+						local reel = require(script.Parent.GiantEggClient.Reward)
+						return reel.Shop(
+							"Santa", reply.id, reply.size, reply.visual, reply.income, reply.first,
+							reply.remaining, openOwnedEgg, presentModel
+						)
+					end)
+					if not played or not shown then
+						NoticeBanner.Show(string.upper(PetConfig.Get(pet.Id).Rarity) .. "!", full .. " added to Inventory", "ok", 3)
+					end
 					return
 				end
 			end
@@ -5045,7 +5093,8 @@ do
 				status.Text = string.upper(original.Rarity) .. "!   " .. full
 				NoticeBanner.Show("SANTA SHOP", full .. " added to Inventory", "ok", 3)
 			end
-		end)
+		end
+		open.Activated:Connect(openOwnedEgg)
 		for i, item in ProductCatalog.SantaPacks do
 			local x = 16 + (i-1)*180
 			caption(panel, item.Count .. (if item.Count == 1 then " EGG" else " EGGS"), x, 225,166,22,18,if i==4 then gold else white)
@@ -5093,17 +5142,22 @@ do
 			status.Text = "Checking availability…"
 			if not mounted then
 				mounted = true
-				task.spawn(function()
-					buildEgg()
-					local assets = ReplicatedStorage:WaitForChild("Assets", 8)
-					local pets = assets and assets:WaitForChild("Pets", 8)
-					if not pets then return end
-					for i, pet in ProductCatalog.SantaPets do
+				task.spawn(buildEgg)
+			end
+			-- A slow initial replication must not leave the shop blank for
+			-- the rest of the session. Reopening also retries empty slots.
+			task.spawn(function()
+				local assets = ReplicatedStorage:WaitForChild("Assets", 8)
+				local pets = assets and assets:WaitForChild("Pets", 8)
+				if not pets then return end
+				for i, pet in ProductCatalog.SantaPets do
+					if cards[i]:FindFirstChild("PetArt") then continue end
+					task.spawn(function()
 						local ok, err = pcall(portrait, i, pet, pets)
 						if not ok then warn("[SantaShop] Portrait unavailable", pet.Id, err) end
-					end
-				end)
-			end
+					end)
+				end
+			end)
 			local ok, reply = pcall(function() return remote:InvokeServer("SantaAccess") end)
 			if generation ~= token then return end
 			allowed = ok and reply ~= nil and reply.ok == true

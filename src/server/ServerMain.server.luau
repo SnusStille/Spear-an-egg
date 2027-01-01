@@ -65,7 +65,7 @@ local function mountWinterPets()
 		copy:Destroy()
 		return true
 	end
-	local lengths = { 8, 9, 10, 11, 12, 16 }
+	local lengths = { 15, 17, 19, 23, 28, 38 }
 	local ready = true
 	for i, pet in PetConfig.WinterPets do
 		if not mount(pet.Id, lengths[i]) then ready = false end
@@ -73,8 +73,13 @@ local function mountWinterPets()
 	ReplicatedStorage:SetAttribute("WinterEggArt", kit:GetAttribute("EggImage"))
 	ReplicatedStorage:SetAttribute("WinterReady", ready)
 	-- The Void service retains its existing fallback if either rig is absent.
-	mount("GlacierWing", 16)
-	mount("EclipseFox", 17)
+	mount("GlacierWing", 42)
+	mount("EclipseFox", 46)
+end
+local sky = ServerStorage:FindFirstChild("SkyRelics")
+if sky then
+	ReplicatedStorage:SetAttribute("VoidEggArt", sky:GetAttribute("VoidEggArt"))
+	sky.Parent = ReplicatedStorage
 end
 local mounted, winterError = pcall(mountWinterPets)
 if not mounted then warn("[WinterRelics]", winterError) end

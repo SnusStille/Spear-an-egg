@@ -52,6 +52,7 @@ local env = { ShopFxAssets={Rays="rays"},
 		end,
 	},
 	ViewportModelCache = {
+		BindPortrait = function() end,
 		Clone = function()
 			return {
 				GetBoundingBox = function()

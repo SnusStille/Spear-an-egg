@@ -50,6 +50,39 @@ local function liveCharacter()
 	end
 	return nil
 end
+-- Play local game SFX outside the cinematic's Maid. Quick crossings clean
+-- their sound folder immediately, which can cut off a still-loading cue.
+local audio = game:GetService("SoundService")
+local portalAudio = {}
+local function cue(name, volume, pitch)
+	local sample = portalAudio[name]
+	if not sample then return end
+	local sound = sample:Clone()
+	sound.Name = "Portal_" .. name
+	sound.Volume, sound.PlaybackSpeed = volume, pitch
+	local group = audio:FindFirstChild("SFX", true)
+	if group and group:IsA("SoundGroup") then sound.SoundGroup = group end
+	sound.Parent = audio
+	sound:Play()
+	game:GetService("Debris"):AddItem(sound, 6)
+end
+task.spawn(function()
+	local bank = ReplicatedStorage:WaitForChild("Assets"):WaitForChild("Sounds")
+	local list = {}
+	for _, key in {"EggWhoosh", "CineRumble", "CineClaim", "Strike_Dash1"} do
+		local sound = bank:FindFirstChild(key) or bank:WaitForChild(key, 3)
+		if sound and sound:IsA("Sound") then
+			portalAudio[key] = sound
+			table.insert(list, sound)
+		end
+	end
+	pcall(ContentProvider.PreloadAsync,ContentProvider,list)
+end)
+local function departureCue(entering)
+	cue("EggWhoosh",0.63,if entering then 0.69 else 1.24)
+	cue("Strike_Dash1",0.34,if entering then 0.83 else 1.15)
+end
+
 local done = false
 local function preload()
 	if done then return end
@@ -141,6 +174,7 @@ local function depart(foundKey)
 		end)
 	end
 	local maid = Util.Maid.new()
+	departureCue(true)
 	local finalTint = Color3.fromRGB(18, 12, 38)
 	local played, outcome = pcall(function()
 		local aborted = watchLife(maid, character, hum)
@@ -243,6 +277,7 @@ LocalPlayer:GetAttributeChangedSignal("RealmReturning"):Connect(function()
 	local maid = Util.Maid.new()
 	local cover = Util.cover(maid, 9100)
 	returnVeil = maid
+	departureCue(false)
 	local function fade(value, duration)
 		local dt, from = 0, cover.alpha
 		while dt < duration and cover.gui.Parent do
@@ -285,18 +320,10 @@ local visitNumber = 0
 -- replicated realm change so a declined or failed trip never plays arrival.
 local previousRealm = LocalPlayer:GetAttribute("RealmPreview") == true
 local function arrivalCue(inside)
-	local sound = Instance.new("Sound")
-	sound.Name = "PortalArrival"
-	sound.SoundId = Config.Sounds.Arrival
-	local group = game:GetService("SoundService"):FindFirstChild("SFX", true)
-	if group and group:IsA("SoundGroup") then
-		sound.SoundGroup = group
-	end
-	sound.PlaybackSpeed = if inside then 0.88 else 1.14
-	sound.Volume = 0.48
-	sound.Parent = game:GetService("SoundService")
-	sound:Play()
-	game:GetService("Debris"):AddItem(sound, 4)
+	cue("CineRumble", if inside then 0.42 else 0.19, if inside then 0.84 else 1.3)
+	task.delay(0.13,function()
+		if previousRealm == inside then cue("CineClaim",0.52,if inside then 0.8 else 1.2) end
+	end)
 end
 local function syncVisit()
 	visitNumber += 1

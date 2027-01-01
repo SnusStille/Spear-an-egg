@@ -70,6 +70,7 @@ local Data = {
 local function user()
 	local p = {
 		active = true,
+		UserId = #people + 1,
 		Character = {},
 		SetAttribute = function(self, k, v)
 			self[k] = v
@@ -484,6 +485,27 @@ visitShop(a)
 send(a, "Close")
 send(a, "Hatch")
 check("closed shop denies exchange", ra.Eggs == 3)
+do
+	local trial = service.NewFight(3600, 1)
+	assert(not service.Ward(trial,3601))
+	trial.hp = 10500
+	check("Nightwing arrives once", service.Ward(trial,3610) and trial.guard == 1000)
+	for i = 0, 4 do
+		local dmg, _, guarded = service.Strike(trial,b,3610+i)
+		assert(dmg == 200 and guarded and trial.hp == 10500)
+	end
+	check("shield breaks, counter opens", trial.guard == 0 and service.Strike(trial,b,3615) == 400)
+	check("no second helper", not service.Ward(trial,3619) and service.Strike(trial,b,3619) == 200)
+	local late = service.NewFight(3600,2)
+	late.hp = 15000
+	assert(service.Ward(late,3610))
+	assert(service.Strike(late,b,3611) == 200)
+	check("heal limited to remainder",service.Ward(late,3619) and late.hp == 16400 and late.guard == 0)
+	trial.dodges[b.UserId] = 2
+	check("flawless requires ten hits", not service.Flawless(trial,b,9) and service.Flawless(trial,b,10))
+	trial.wounded[b.UserId] = true
+	check("damage cancels bonus", not service.Flawless(trial,b,11))
+end
 local round = service.NewFight(3600, 1)
 check("critical window", service.Strike(round, b, 3606) == 400)
 check("jump evades pulse", not service.Pulse(round, b, 3607, 6))

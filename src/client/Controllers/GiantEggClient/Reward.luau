@@ -57,7 +57,8 @@ local function pet(parent, childName, kind: string?, value: number?)
 	local clone = ViewportModelCache.Clone(model)
 	local _, size = clone:GetBoundingBox()
 	local max = math.max(size.X, size.Y, size.Z)
-	if max > 0 and max < 4 then
+	if max <= 0 then clone:Destroy() return nil end
+	if max < 4 then
 		pcall(function() clone:ScaleTo(clone:GetScale() * (6 / max)) end)
 	end
 	local aim = look(parent, clone, 215, value or 0.7)
@@ -82,7 +83,7 @@ local Reward = {}
 
 function Reward.Show(parent, data, callback, callback2)
 	local viewportSize = workspace.CurrentCamera.ViewportSize
-	local scale = math.clamp(math.min((viewportSize.X - 40) / 920, viewportSize.Y / 560), 0.45, 1.02)
+	local scale = math.clamp(math.min((viewportSize.X - 40) / 920, viewportSize.Y / 560), 0.24, 1.02)
 	local frame = new("Frame", {
 		Name = "Reward",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -93,7 +94,7 @@ function Reward.Show(parent, data, callback, callback2)
 	}, parent)
 	local uiScale = new("UIScale", { Scale = scale * 0.5 }, frame)
 	tween(uiScale, 0.3, { Scale = scale }, Enum.EasingStyle.Back)
-	local drops = GiantEggConfig.Drops
+	local drops = data.shopDrops or GiantEggConfig.Drops
 	local tier = math.clamp(data.tier or 1, 1, #drops)
 	local drop = drops[tier]
 	local cardGlam = CardGlam.New(frame)
@@ -144,7 +145,7 @@ function Reward.Show(parent, data, callback, callback2)
 		every = 4.2,
 	})
 	local rim = cardGlam:Rim(frame3, 28, 3.5, rgb(206, 184, 255), rgb(70, 50, 140), 20)
-	local instance = cardGlam:Title(frame, "WHAT IS INSIDE?", {
+	local instance = cardGlam:Title(frame, data.title or "WHAT IS INSIDE?", {
 		size = 38,
 		width = 880,
 		y = 4,
@@ -196,21 +197,27 @@ function Reward.Show(parent, data, callback, callback2)
 	local list = {}
 
 	local success, worldPets = pcall(PetConfig.GetWorldPets, data.world or "")
+	if data.shopDrops then
+		-- Match each cell's model to its actual odds, including rare drops.
+		for _, option in drops do table.insert(list, option.spec) end
+		worldPets = {}
+	end
 	for _, v2 in ipairs(success and type(worldPets) == "table" and worldPets or {}) do
 		if PetConfig.IsReal(v2) and ReplicatedStorage.Assets.Pets:FindFirstChild(v2.Id) then
 			table.insert(list, v2)
 		end
 	end
-	table.sort(
+	if not data.shopDrops then table.sort(
 		list,
 		function(a, b)
 			return (PetConfig.GetMoneyPerSecond(a) or 0) < (PetConfig.GetMoneyPerSecond(b) or 0)
 		end
-	)
+	) end
 
 	local random = Random.new()
 	local function kindFor(tier)
 		local max = #list
+		if data.shopDrops then return tier end
 		if max == 0 then return nil end
 		if tier >= 4 then return max end
 		local value = if tier == 1 then 1 elseif tier == 2 then 2 else max - 2
@@ -237,7 +244,24 @@ function Reward.Show(parent, data, callback, callback2)
 			end
 
 			local kind
-			for _ = 1, 24 do
+			if data.shopDrops then
+				-- Keep the reel legible without scheduling any near misses.
+				local used = {}
+				for offset = 1, 8 do
+					local previous = list2[i-offset]
+					if previous and previous.kind then
+						used[previous.kind] = (used[previous.kind] or 0) + 1
+					end
+				end
+				for offset = 0, #drops-1 do
+					local k = (tier2 + offset - 1) % #drops + 1
+					if (used[k] or 0) < 3 and (not list2[i-1] or list2[i-1].kind ~= k) then
+						tier2 = k
+						break
+					end
+				end
+			end
+			for _ = 1, (if data.shopDrops then 1 else 24) do
 				kind = kindFor(tier2)
 				if kind == nil then
 					break
@@ -324,15 +348,20 @@ function Reward.Show(parent, data, callback, callback2)
 			ZIndex = 26,
 		}, frame4)
 		pcall(pet, viewportFrame, id, p, 0.72)
+		if data.shopDrops and (not p or p == "Normal") then
+			local source = ReplicatedStorage.Assets.Pets:FindFirstChild(id)
+			if source then ViewportModelCache.BindPortrait(viewportFrame, source) end
+		end
 		return viewportFrame
 	end
 	task.spawn(function()
-		picture2 = picture(data.pet.id)
+		picture2 = picture(data.pet.id, if data.shopDrops then data.pet.visual else nil)
 		for i = 1, 3 do
 			for j, item in ipairs(list) do
 				if done or not frame.Parent then return end
-				if j < #list or i == 1 then
+				if data.shopDrops or j < #list or i == 1 then
 					dict[j] = dict[j] or {}
+					-- Cache a small set of reusable cells.
 					table.insert(dict[j], { v = picture(item.Id), free = true })
 				end
 				if (j + i) % 2 == 0 then task.wait() end
@@ -420,8 +449,8 @@ function Reward.Show(parent, data, callback, callback2)
 	for i, drop2 in ipairs(drops) do
 		local r = new("Frame", {
 			Name = "Chance",
-			Position = UDim2.fromOffset((i - 1) * 222, 332),
-			Size = UDim2.fromOffset(214, 64),
+			Position = UDim2.fromOffset((i - 1) * (888 / #drops), 332),
+			Size = UDim2.fromOffset(888 / #drops - 8, 64),
 			BackgroundColor3 = white,
 			BorderSizePixel = 0,
 			ZIndex = 22,
@@ -433,7 +462,17 @@ function Reward.Show(parent, data, callback, callback2)
 			Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, color2), ColorSequenceKeypoint.new(1, color3) }),
 		}, r)
 		new("UIStroke", { Color = color, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, r)
-		local w = UIKit.Label(r, drop2.what, 17, {
+		local w
+		if data.shopDrops then
+			w = UIKit.Label(r, drop2.what, 15, {
+				Position = UDim2.fromOffset(3, 5), Size = UDim2.new(1, -6, 0, 25),
+				TextScaled = true, TextWrapped = true, ZIndex = 24,
+			})
+			UIKit.Label(r, GiantEggConfig.Percent(drop2), 23, {
+				Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 29), ZIndex = 24,
+			})
+		else
+		w = UIKit.Label(r, drop2.what, 17, {
 			Position = UDim2.fromOffset(12, 0),
 			Size = UDim2.new(1, -88, 1, 0),
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -446,6 +485,7 @@ function Reward.Show(parent, data, callback, callback2)
 			TextXAlignment = Enum.TextXAlignment.Right,
 			ZIndex = 24,
 		})
+		end
 		list5[i] = { r = r, w = w, sc = new("UIScale", {}, r) }
 		cardGlam:Enter(r, { dy = 40, from = 0.7, delay = 0.15 + 0.05 * i })
 	end
@@ -467,7 +507,8 @@ function Reward.Show(parent, data, callback, callback2)
 		LightDirection = v.LightDirection,
 		ZIndex = 30,
 	}, frame)
-	local instance2 = ReplicatedStorage.WorldEggsV3:FindFirstChild((data.egg or data.world or "Meadow") .. "_Egg")
+	local instance2 = data.eggModel
+		or ReplicatedStorage.WorldEggsV3:FindFirstChild((data.egg or data.world or "Meadow") .. "_Egg")
 		or ReplicatedStorage.WorldEggsV3.Meadow_Egg
 	local clone = instance2:Clone()
 	for _, descendant in ipairs(clone:GetDescendants()) do
@@ -475,7 +516,10 @@ function Reward.Show(parent, data, callback, callback2)
 			descendant:Destroy()
 		end
 	end
-	look(viewportFrame, clone, 200, 0.62)
+	look(viewportFrame, clone, if instance2.Name == "RibbonEgg" then 9 else 200, 0.62)
+	if data.eggImage then
+		ViewportModelCache.BindPortrait(viewportFrame, instance2, data.eggImage)
+	end
 
 	local udim = UDim2.fromOffset(440, 185)
 	local imageLabel = new("ImageLabel", {
@@ -518,6 +562,20 @@ function Reward.Show(parent, data, callback, callback2)
 	cardGlam:Sheen(button.face, 12, { every = 2, dur = 0.75, delay = 8, alpha = 0.55, z = 44 })
 	button.holder.Visible = false
 
+	local again
+	if data.nextEgg then
+		button.holder.Position = UDim2.fromOffset(136,408)
+		again = UIKit.Button(frame, {
+			name = "NextEgg", size = UDim2.fromOffset(350,58), position = UDim2.fromOffset(394,408),
+			text = "OPEN NEXT  •  " .. data.remaining .. " LEFT", colors = UIKit.C.Purple, textSize = 25,
+			z = 41, onClick = function()
+				if done then return end
+				data.chained = true
+				close()
+			end,
+		})
+		again.holder.Visible = false
+	end
 	local function name()
 		if instance then instance:Destroy() end
 		instance = cardGlam:Title(frame, drop.name, {
@@ -568,6 +626,13 @@ function Reward.Show(parent, data, callback, callback2)
 		}, frame6)
 		task.spawn(function()
 			local success, result = pcall(pet, viewportFrame, pet2.id, pet2.visual, 0.68)
+			if data.shopDrops and (not success or not result) then
+				local model = ReplicatedStorage.Assets.Pets:WaitForChild(pet2.id, 4)
+				if model and viewportFrame.Parent then
+					success, result = pcall(pet, viewportFrame, pet2.id, pet2.visual, 0.68)
+					if not success or not result then ViewportModelCache.BindPortrait(viewportFrame, model) end
+				end
+			end
 			if success and result and not cardGlam.calm then
 				local t = cardGlam.t
 				cardGlam:add(function(_, p)
@@ -610,7 +675,7 @@ function Reward.Show(parent, data, callback, callback2)
 		)
 		local label = UIKit.Label(
 			frame,
-			data.late and "You were still owed this one"
+			data.caption or data.late and "You were still owed this one"
 				or data.new and "NEW ANIMAL! It is in your backpack"
 				or tier >= 3 and "It is in your backpack"
 				or "Gold or better within " .. tostring(data.goldIn or GiantEggConfig.GoldEvery)
@@ -624,6 +689,7 @@ function Reward.Show(parent, data, callback, callback2)
 			}
 		)
 		button.holder.Visible = true
+		if again then again.holder.Visible = true end
 		cardGlam:Enter(label, { dy = 20, from = 0.7, delay = 0.1 })
 		cardGlam:Enter(button.holder, { dy = 50, from = 0.5, delay = 0.2 })
 		task.delay(9, close)
@@ -653,7 +719,7 @@ function Reward.Show(parent, data, callback, callback2)
 		frame5.Visible = true
 		tween(frame4, 0.24, { Size = UDim2.fromOffset(908, 238) }, Enum.EasingStyle.Back)
 		local sum2 = v2 + random:NextNumber(-0.4, 0.4)
-		local v = if cardGlam.calm then 2.4 else 5.7
+		local v = if cardGlam.calm then 1.3 elseif data.shopDrops then 3.65 else 5.7
 
 		local sum3 = 0
 		local lastValue = 3
@@ -715,7 +781,9 @@ function Reward.Show(parent, data, callback, callback2)
 				corner(frame6, 13)
 				tween(frame6, 0.2, { BackgroundTransparency = 0.35 })
 				if item2.pic then
-					tween(item2.pic.v, 0.2, { ImageTransparency = 0.6 })
+					local cell = item2.pic.v
+					local portrait = ViewportModelCache.GetPortrait(cell)
+					tween(if portrait and portrait.IsLoaded then portrait else cell, 0.2, { ImageTransparency = 0.6 })
 				end
 			end
 		end
@@ -754,5 +822,79 @@ function Reward.Show(parent, data, callback, callback2)
 		reveal()
 	end)
 	return close
+end
+-- Pure presentation data. Only the server result supplies the winning ID.
+function Reward.ShopData(kind, id, size, visual, income, first)
+	local winter = kind == "Santa"
+	local catalog = if winter then require(Shared:WaitForChild("ProductCatalog")).SantaPets else PetConfig.ForestPets
+	local entries, winner = {}, nil
+	local palette = { rgb(62,183,240), rgb(73,228,190), rgb(173,112,251), rgb(255,109,91), rgb(255,99,188), rgb(255,191,40) }
+	for i, item in catalog do
+		local spec = PetConfig.Get(item.Id)
+		local hue = spec.Tint or palette[i]
+		entries[i] = {
+			spec = spec, c = hue, g = { hue:Lerp(white,0.42), hue, hue:Lerp(color,0.35) },
+			name = string.upper(spec.Rarity) .. "!", what = spec.DisplayName,
+			chance = if winter then item.Weight / 1000 else PetConfig.VoidOdds[i] / 100,
+		}
+		if id == item.Id then winner = i end
+	end
+	-- Older Santa eggs have different rewards. Their existing receipt
+	-- message is more accurate than showing the new pool for those eggs.
+	if not winner then return nil end
+	local spec = entries[winner].spec
+	local description = if first then "NEW DISCOVERY  •  Added to Limited" else "Saved to Inventory"
+	return {
+		title = if winter then "CHRISTMAS EGG" else "VOID EGG",
+		shopDrops = entries, tier = winner, caption = description,
+		pet = { id = id, name = spec.DisplayName, size = size, visual = visual,
+			rarity = spec.Rarity, value = income or MutationConfig.Apply(PetConfig.GetMoneyPerSecond(spec),size,visual) },
+	}
+end
+
+function Reward.Shop(kind, id, size, visual, income, first, remaining, openNext, presentModel)
+	local player = game:GetService("Players").LocalPlayer
+	local ui = player:FindFirstChildOfClass("PlayerGui")
+	if not ui or ui:FindFirstChild("ShopHatch") or player:GetAttribute("RewardCardOpen") then return false end
+	local data = Reward.ShopData(kind, id, size, visual, income, first)
+	if not data then return false end
+	local kit = ReplicatedStorage:FindFirstChild("VoidRelics")
+	data.eggModel = if kind == "Void" and kit then kit:FindFirstChild("VoidEgg") else presentModel
+	data.eggImage = ReplicatedStorage:GetAttribute(if kind == "Void" then "VoidEggArt" else "WinterEggArt")
+	if remaining and remaining > 0 then data.remaining, data.nextEgg = remaining, openNext end
+	local sounds = ReplicatedStorage.Assets:FindFirstChild("Sounds")
+	local audio = game:GetService("SoundService")
+	local function play(key, volume, rate)
+		local source = sounds and sounds:FindFirstChild(key)
+		if not source or not source:IsA("Sound") then return end
+		local sound = source:Clone()
+		local group = audio:FindFirstChild("SFX", true)
+		if group and group:IsA("SoundGroup") then sound.SoundGroup = group end
+		sound.Volume *= volume or 1
+		sound.PlaybackSpeed *= rate or 1
+		sound.Parent = audio
+		sound:Play()
+		game:GetService("Debris"):AddItem(sound, 6)
+	end
+	local overlay = new("ScreenGui", {
+		Name = "ShopHatch", ResetOnSpawn = false, DisplayOrder = 520,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = true,
+	}, ui)
+	new("TextButton", {Name="BlockInput", Text="", BackgroundTransparency=1, Size=UDim2.fromScale(1,1)},overlay)
+	local cleaned = false
+	local function cleanup()
+		if cleaned then return end
+		cleaned = true
+		overlay:Destroy()
+		if data.chained and data.nextEgg then task.defer(data.nextEgg) end
+	end
+	-- A missing asset can never leave an input blocker over the player's screen.
+	task.delay(21, cleanup)
+	local ok, err = pcall(Reward.Show, overlay, data, play, cleanup)
+	if not ok then
+		cleanup()
+		warn("[ShopHatch]",err)
+	end
+	return ok
 end
 return Reward

@@ -1,9 +1,9 @@
 local fs, roblox, luau = require("@lune/fs"), require("@lune/roblox"), require("@lune/luau")
-local path = require("@lune/process").args[1] or "releases/TEST-22/Spear-an-Egg-Stilledev-TEST-22.rbxl"
+local path = require("@lune/process").args[1] or "releases/TEST-23/Spear-an-Egg-Stilledev-TEST-23.rbxl"
 local place = roblox.deserializePlace(fs.readFile(path))
 local rs = place:GetService("ReplicatedStorage")
 local expected = require("@lune/serde").decode("json", fs.readFile("releases/TEST-10-SHOP/Stilledev-IDs-10.json"))
-local santa = require("@lune/serde").decode("json", fs.readFile("releases/TEST-22/Santa-IDs.json"))
+local santa = require("@lune/serde").decode("json", fs.readFile("releases/TEST-23/Santa-IDs.json"))
 for key, id in santa do expected[key] = id end
 assert(rs:GetAttribute("StilleCheckout") == true)
 assert((rs:GetAttribute("StilleCommunityId") or 0) == 0)
@@ -107,7 +107,7 @@ for _, id in { "Frostpeak_1", "Frostpeak_2", "Frostpeak_3", "Frostpeak_4", "Fros
 	assert(pet and pet.Archivable and pet:IsA("Model") and pet:FindFirstChildWhichIsA("BasePart", true), id)
 	for _, child in pet:GetDescendants() do assert(not child:IsA("LuaSourceContainer"), id) end
 end
-print("PASS six Santa portraits")
+print("PASS six legacy Santa rewards")
 
 local winter = place:GetService("ServerStorage").WinterRelics
 assert(#winter:GetChildren() == 8 and winter:GetAttribute("EggImage"))
@@ -121,3 +121,38 @@ for _, model in winter:GetChildren() do
 	end
 end
 print("PASS eight winter rigs, local joints, no imported scripts")
+
+local sp = place:GetService("StarterPlayer").StarterPlayerScripts
+assert(sp.Controllers.GiantEggClient.Reward.Source == fs.readFile("src/client/Controllers/GiantEggClient/Reward.luau"))
+assert(rs.Shared.ViewportModelCache.Source == fs.readFile("src/shared/ViewportModelCache.luau"))
+for _, name in { "EggWhoosh", "Strike_Dash1", "CineRumble", "CineClaim" } do
+	local sound = rs.Assets.Sounds:FindFirstChild(name)
+	assert(sound and sound:IsA("Sound") and sound.SoundId ~= "", name)
+end
+local sky = place:GetService("ServerStorage").SkyRelics
+assert(sky:GetAttribute("VoidEggArt") and sky.Nightwing.PrimaryPart)
+for _, member in sky:GetDescendants() do
+	assert(member:IsA("Model") or allowed[member.ClassName], member.ClassName)
+end
+for _, id in { 30, 31, 33, 34, 16, 17 } do
+	assert(sky.Nightwing:FindFirstChild("joint" .. id, true):IsA("Bone"))
+end
+print("PASS Nightwing, wing and tail bones, egg illustration, four portal cues, no third-party scripts")
+local count = 0
+local function visible(model)
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and part.Transparency < 1 and part.Size.Magnitude > 0
+			and (not part:IsA("MeshPart") or part.MeshId ~= "") then return true end
+	end
+	return false
+end
+for _, folder in { rs.Assets.Pets, winter } do
+	for _, model in folder:GetChildren() do
+		if model:IsA("Model") then
+			assert(model.Archivable and visible(model), model.Name)
+			count += 1
+		end
+	end
+end
+assert(count >= 111)
+print("PASS", count, "pet templates have visible geometry")

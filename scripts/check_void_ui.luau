@@ -88,7 +88,10 @@ services.ReplicatedStorage.Assets = {
 	},
 }
 local motionGui
+local viewed
 local modules = {
+	ViewportModelCache = { Clone = function(source) return source:Clone() end, BindPortrait = nop },
+	CreatureViewer = { Open = function(data) viewed = data end },
     RealmGate={Total=16,CanEnter=function() 						return false
 end,Count=function() 						return 1
 end},HudAssets={Icons={Trophy="icon"}}, FxKit={T={crystal="crystal"}},
@@ -216,6 +219,10 @@ msg("Shop", 2, pages)
 services.GuiService.ReducedMotionEnabled = false
 ui.update()
 assert(ui.opts[1].portrait and ui.opts[5].portrait)
+for i, option in ui.opts do
+	option.inspect.Activated.fire()
+	assert(viewed.preview and viewed.petId == modules.PetConfig.ForestPets[i].Id and viewed.now == modules.PetConfig.VoidOdds[i] .. "%")
+end
 services.GuiService.ReducedMotionEnabled = true
 ui.logs.Activated.fire()
 assert(ui.page.Text == "log 1")

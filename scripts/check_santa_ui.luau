@@ -24,6 +24,12 @@ local function exercise(studio, permitted, sale)
 	end
 	local function new(class, props, parent)
 		props.class = class
+		props.GetPropertyChangedSignal = signal
+		props.FindFirstChild = function(self, name)
+			for _, child in order do
+				if child.parent == self and child.Name == name then return child end
+			end
+		end
 		props.parent = parent
         if class == "ImageButton" then props.Activated = signal() end
 		if class == "TextButton" then
@@ -75,12 +81,13 @@ local function exercise(studio, permitted, sale)
 			Clone = function(self)
 				return self
 			end,
-			Fit = noop,
+			Fit = noop, BindPortrait = noop,
 		}
 	end
 	local changed, eggs = signal(), signal()
 	local bought, granted = {}, ""
 	local env = {
+		UIKit = {studs = noop},
 		ReplicatedStorage = obj(),
 		Shared = {
 			WaitForChild = function(_, key)

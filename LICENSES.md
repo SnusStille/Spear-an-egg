@@ -75,3 +75,7 @@ Starheart uses [Kenney's Platformer Kit heart](https://github.com/shorepine/kenn
 ## TEST 22
 
 WinterRelics contains eight filtered rigs and image references supplied by the owner in Chop a Tree and Grow an Egg (1).rbxl. No scripts from that place are included. Verify asset rights and Roblox permissions before publication.
+
+## TEST 23
+
+SkyRelics contains the Wyvern rig and Starfall Egg artwork reference from the owner's supplied `Chop a Tree and Grow an Egg (1).rbxl`. Nightwing uses the rig's original bones and a new local animation. The Christmas egg and eight portrait references come from the same supplied place. No imported game scripts or audio were added. Confirm rights and Roblox asset permissions before publication.

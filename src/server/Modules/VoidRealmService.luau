@@ -108,7 +108,10 @@ function Realm.NewFight(now, participants)
 		damage = {},
 		crits = {},
 		nextHit = {},
-        counter = {},
+		counter = {},
+		wounded = {},
+		dodges = {},
+		guard = 0,
 		pulse = now + 7,
 		attack = "Pulse",
 		ends = ends,
@@ -129,14 +132,42 @@ function Realm.Pay(research, round, hits)
 	return true
 end
 
+-- The helper intercepts the same validated spear throws as the boss.
+-- One short ward per round. Timeouts heal only the unbroken portion.
+function Realm.Ward(fight, now)
+	if fight.guard > 0 and now >= fight.guardEnd then
+		fight.hp = math.min(fight.max, fight.hp + fight.guard)
+		fight.guard = 0
+		return true
+	end
+	if fight.guardEnd or fight.hp > fight.max * 0.7 or fight.hp * 3 <= fight.max or now + 10 >= fight.ends then
+		return false
+	end
+	fight.guardEnd = now + 9
+	fight.guard = 1000 + math.floor((fight.max - 16500) / 8250) * 600
+	return true
+end
+
+function Realm.Flawless(round, player, hits)
+	return hits >= 10 and (round.dodges[player.UserId] or 0) >= 2 and not round.wounded[player.UserId]
+end
+
 function Realm.Strike(fight, player, now)
 	if fight.hp <= 0 or now >= fight.ends or now < (fight.nextHit[player] or 0) then
 		return
 	end
-	local critical = now < (fight.counter[player] or 0) or (now >= fight.pulse - 1.6 and now < fight.pulse - 0.4)
+	local critical = now < (fight.exposed or 0)
+		or now < (fight.counter[player] or 0)
+		or (now >= fight.pulse - 1.6 and now < fight.pulse - 0.4)
 	fight.counter[player] = nil
 	local damage = if critical then 400 else 200
 	fight.nextHit[player] = now + 0.85
+	if fight.guard > 0 then
+		local absorbed = math.min(damage, fight.guard)
+		fight.guard -= absorbed
+		if fight.guard == 0 then fight.exposed = now + 4 end
+		return absorbed, critical, true
+	end
 	fight.hits[player] = (fight.hits[player] or 0) + 1
 	local applied = math.min(damage, fight.hp)
 	fight.damage[player] = (fight.damage[player] or 0) + applied
@@ -247,7 +278,10 @@ local function setupPets()
 		-- Bake the companion size into a fresh model so a later ScaleTo(1)
 		-- in the inventory doesn't restore a full-size boss.
 		local copy = kit.Void_Dragon:Clone()
-		copy:ScaleTo(0.56)
+		-- The authored dragon is about 21 studs long. Normalize the reward
+		-- separately from the raid boss before plot and carry multipliers.
+		local _, span = copy:GetBoundingBox()
+		copy:ScaleTo(copy:GetScale() * 52 / math.max(span.X, span.Y, span.Z))
 		copy:PivotTo(CFrame.identity)
 		local companion = Instance.new("Model")
 		companion.Name = Pets.VoidDragon.Id
@@ -311,7 +345,7 @@ function Realm.Hatch(player, research, random)
 		research.Crystals = {}
 		research.Hunts += 1
 	end
-	local pet = Data.AddPet(player, spec.Id, size, visual, { Locked = true, Fresh = true })
+	local pet, first = Data.AddPet(player, spec.Id, size, visual, { Locked = true, Fresh = true })
 	if not pet then
 		if stored then
 			research.Eggs += 1
@@ -324,7 +358,7 @@ function Realm.Hatch(player, research, random)
 	return Mutations.FullName(spec.Name, size, visual),
 		spec.Id,
 		visual,
-		{ size = size, income = pet.Income, price = 0, stored = stored }
+		{ size = size, income = pet.Income, price = 0, stored = stored, first = first == true }
 end
 -- A Starheart is a consumable, independent of both size and finish.
 -- Only idle inventory entries can change. One heart per creature.
@@ -610,6 +644,8 @@ function Realm.Init(crossing)
 		end)
 	end
 	local function syncBoss()
+		remote:SetAttribute("GuardHP", if fight then fight.guard else 0)
+		remote:SetAttribute("ExposedUntil", if fight then fight.exposed or 0 else 0)
 		remote:SetAttribute("MaxHP", if fight then fight.max else 0)
 		remote:SetAttribute("Attack", if fight then fight.attack else "")
 		remote:SetAttribute("Pulse", if fight then fight.pulse else 0)
@@ -628,12 +664,15 @@ function Realm.Init(crossing)
 			if research then
 				local inRange = (root.Position - center).Magnitude <= 120
 				local earned = victory and inRange and Realm.Pay(research, old, hits)
+				local flawless = earned and Realm.Flawless(old, player, hits)
 				if earned then
+					if flawless then research.Eggs += 1 end
 					send(player, research)
 				end
 				remote:FireClient(player, "Result", {
 					won = victory,
 					earned = earned or false,
+					flawless = flawless or false,
 					inRange = inRange,
 					hits = hits,
 					crits = old.crits[player] or 0,
@@ -690,6 +729,7 @@ function Realm.Init(crossing)
 		if not fight then
 			return
 		end
+		if Realm.Ward(fight, now) then syncBoss() end
 		local airborne = fight.hp * 3 <= fight.max
 		local slam = fight.attack == "Meteor"
 		local radius = if airborne then 17 else blastRadius
@@ -729,10 +769,12 @@ function Realm.Init(crossing)
 				local hum = p.Character:FindFirstChildOfClass("Humanoid")
 				local before = hum.Health
 				local power = (if slam then 35 else 27) + (if airborne then 14 elseif enraged then 7 else 0)
+				fight.wounded[p.UserId] = true
 				hum:TakeDamage(power)
 				remote:FireClient(p, "Stun", if slam then 0 else now + 2, math.max(0, math.round(before - hum.Health)))
             elseif mark and fight.hits[p] and (root.Position-center).Magnitude<=95 then
 				-- Only a participant who actually left a marked strike earns a counter.
+				fight.dodges[p.UserId] = (fight.dodges[p.UserId] or 0) + 1
 				fight.counter[p] = now + 2.5
 				remote:FireClient(p, "Counter", fight.counter[p])
 			end
@@ -901,11 +943,20 @@ function Realm.Init(crossing)
 			then
 				return
 			end
-			local damage, critical = Realm.Strike(fight, player, now)
+			if now >= fight.ends then return end
+			if fight.guard > 0 and now >= fight.guardEnd then
+				Realm.Ward(fight, now)
+				syncBoss()
+			end
+			local damage, critical, blocked = Realm.Strike(fight, player, now)
 			if not damage then
 				return
 			end
-			visitors("Spear", player, root.Position, damage, critical)
+			visitors("Spear", player, root.Position, damage, critical, blocked)
+			if blocked then
+				syncBoss()
+				return
+			end
 			if fight.hp == 0 then
 				finish(true)
 			else

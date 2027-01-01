@@ -16,6 +16,7 @@
 
     "ServerStorage": {
       "$className": "ServerStorage",
+      "SkyRelics": { "$path": "src/assets/SkyRelics.rbxm" },
       "WinterRelics": { "$path": "src/assets/WinterRelics.rbxm" },
       "VoidRelics": { "$path": "src/assets/VoidRelics.rbxm" },
       "VoidedForest": {

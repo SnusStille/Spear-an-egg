@@ -166,7 +166,8 @@ local function portrait(parent, pet, found)
 		viewport.CurrentCamera = camera
 		-- Default framing for new animals without an entry in IndexArt.
 		camera.CFrame = CFrame.lookAt(Vector3.new(-0.45, 0.2, -1).Unit * size.Magnitude * 1.55, Vector3.zero)
-		IndexArt.Fit(viewport, clone, pet, true)
+		pcall(IndexArt.Fit, viewport, clone, pet, true)
+		ViewportModelCache.BindPortrait(viewport, model)
 	end)
 	if not ok then
 		viewport:Destroy()
@@ -591,26 +592,37 @@ task.spawn(function()
 	if not models then
 		return
 	end
-	models.ChildAdded:Connect(function(model)
-		if not gui.Enabled then
-			return
-		end
-		if limited then
-			showLimited()
-			return
-		end
+	local pendingRows = {}
+	local function redraw(model)
+		if not gui.Enabled then return end
 		local pet = PetConfig.Get(model.Name)
-		if not pet then
-			return
-		end
-		if pet.Limited then return end
-		for _, world in ipairs(worlds) do
-			if world.row and world.zone.Id == pet.WorldId then
-				unmount(world)
-				updateVisible()
-				break
+		if not pet then return end
+		local key = if pet.Limited then "Limited" else pet.WorldId
+		if not key or pendingRows[key] then return end
+		pendingRows[key] = true
+		task.defer(function()
+			pendingRows[key] = nil
+			if not gui.Enabled then return end
+			if limited then
+				if pet.Limited then showLimited() end
+				return
 			end
-		end
+			if pet.Limited then return end
+			for _, world in ipairs(worlds) do
+				if world.row and world.zone.Id == pet.WorldId then
+					unmount(world)
+					updateVisible()
+					break
+				end
+			end
+		end)
+	end
+	models.ChildAdded:Connect(redraw)
+	models.DescendantAdded:Connect(function(part)
+		if not part:IsA("MeshPart") then return end
+		local model = part.Parent
+		while model and model.Parent ~= models do model = model.Parent end
+		if model then redraw(model) end
 	end)
 	if gui.Enabled then
 		fit()
