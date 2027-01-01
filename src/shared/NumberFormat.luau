@@ -31,7 +31,13 @@ function NumberFormat.Abbreviate(value: number)
 	end
 	local ratio = value / 10 ^ (rounded * 3)
 	local v = if ratio >= 100 then 0 elseif ratio >= 10 then 1 else 2
-	local trimmed = trim(string.format("%." .. v .. "f", math.floor(ratio * 10 ^ v) / 10 ^ v))
+	-- A whole training threshold can be a few ulps below its decimal
+	-- representation after division (e.g. 8.2Qi). Keep truncation for
+	-- actual fractional progress, but snap floating point noise.
+	local digits = ratio * 10 ^ v
+	local nearest = math.round(digits)
+	if math.abs(digits - nearest) < 1e-10 then digits = nearest end
+	local trimmed = trim(string.format("%." .. v .. "f", math.floor(digits) / 10 ^ v))
 	return (flag and "-" or "") .. trimmed .. suffix
 end
 

@@ -10,6 +10,7 @@ TitleConfig.Styles = {
 }
 
 TitleConfig.Titles = {
+	Sunkeeper = { Text = "Sunkeeper", Style = "Divine" },
 	OrchardScout = { Text = "Orchard Scout", Style = "Rare" },
 	HarvestKing = { Text = "Harvest King", Style = "Mythic" },
 	GentleGiant = { Text = "Gentle Giant", Style = "Legendary" },
@@ -166,6 +167,7 @@ TitleConfig.Achievements = {
 		Goal = 100_000,
 		Title = "Limitless",
 	},
+	{ Id = "MasterAll", Cat = "Progression", Name = "Master all 29 groves", Kind = "mastered", Goal = 29, Title = "Sunkeeper" },
 	{ Id = "Farm5", Cat = "Progression", Name = "Reach Bramble Woods in Farm", Kind = "groves", Goal = 5, Title = "OrchardScout" },
 	{ Id = "Farm29", Cat = "Progression", Name = "Unlock all 29 groves", Kind = "groves", Goal = 29, Title = "HarvestKing" },
 	{ Id = "Growth8K", Cat = "Collecting", Name = "Grow one pet to 8,000 XP", Kind = "growth", Goal = 8000, Title = "GentleGiant" },

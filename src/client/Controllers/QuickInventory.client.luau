@@ -109,6 +109,7 @@ local function mountThumbnail(parent, childName: string, childName2: string?): b
 	local v = halfMagnitude / math.tan(math.rad(currentCamera.FieldOfView / 2)) * 0.7
 	local lookVector = (CFrame.Angles(0, math.rad(215), 0) * CFrame.Angles(math.rad(-12), 0, 0)).LookVector
 	currentCamera.CFrame = CFrame.lookAt(-lookVector * v, Vector3.new(0, -size2.Y * 0.04, 0))
+	ViewportModelCache.Guard(parent, clone, childName, false, size2.Magnitude)
 	return true
 end
 
@@ -250,10 +251,10 @@ local slotsByName = {}
 local slots = {}
 local nameSet = {}
 
-LocalPlayer:GetAttributeChangedSignal("RiftRefIncome"):Connect(function()
+local function updateBonuses()
 	local petInventory = LocalPlayer:FindFirstChild("PetInventory")
 	for childName, slot in pairs(slotsByName) do
-		if PetConfig.IsRift(slot.petId) then
+		if slot.petId and slot.petId~="@pickaxe" and PetConfig.Get(slot.petId) then
 			local child = petInventory and petInventory:FindFirstChild(childName)
 			local instanceDisplayMoneyPerSecond = PetConfig.GetInstanceDisplayMoneyPerSecond(
 				PetConfig.Get(slot.petId),
@@ -276,7 +277,9 @@ LocalPlayer:GetAttributeChangedSignal("RiftRefIncome"):Connect(function()
 			slot.income.Text = text
 		end
 	end
-end)
+end
+LocalPlayer:GetAttributeChangedSignal("RiftRefIncome"):Connect(updateBonuses)
+LocalPlayer:GetAttributeChangedSignal("Sunblooms"):Connect(function() task.defer(updateBonuses) end)
 local lastTime = 0
 
 local function carried()

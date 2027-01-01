@@ -357,6 +357,7 @@ local function mountModel(parent, childName: string, p: number, p2)
 	local product = halfMagnitude / 0.2679491924311227 * p
 	local lookVector = (CFrame.Angles(0, math.rad(215), 0) * CFrame.Angles(math.rad(-12), 0, 0)).LookVector
 	camera.CFrame = CFrame.lookAt(-lookVector * product, Vector3.new(0, -size2.Y * 0.04, 0))
+	ViewportModelCache.Guard(parent, clone, childName, false, size2.Magnitude)
 	return camera, clone, product
 end
 local function unmount(vp)
@@ -401,7 +402,7 @@ local function makeCard(stringValue, p)
 		special.TextColor3 = Color3.fromRGB(255, 222, 115)
 		special.TextScaled = true
 	end
-	local growth = text(guiObject, "Growth", "", 11, UDim2.fromScale(.40, .54), UDim2.fromScale(.56, .16), 8)
+	local growth = text(guiObject, "Growth", "", 11, UDim2.fromScale(.28, .54), UDim2.fromScale(.68, .16), 8)
 	growth.TextColor3 = Color3.fromRGB(191, 255, 124)
 	growth.TextScaled = true
 	growth.TextXAlignment = Enum.TextXAlignment.Right
@@ -520,6 +521,21 @@ local function itemCard(name, tint)
 	nameplate.TextScaled = true
 	return item, nameplate
 end
+local bloomCard,bloomCaption=itemCard("Sunbloom",Color3.fromRGB(255,176,35))
+local flower=text(bloomCard,"Flower","✿",45,UDim2.fromScale(.14,.02),UDim2.fromScale(.72,.49),9)
+flower.TextColor3=Color3.fromRGB(255,240,100)
+flower.TextScaled=true
+local bonus=text(bloomCard,"Multiplier","1.35×",14,UDim2.fromScale(.08,.50),UDim2.fromScale(.84,.19),9)
+bonus.TextScaled=true
+bonus.TextColor3=Color3.fromRGB(185,255,109)
+bloomCard.Activated:Connect(function()
+	if flag or HotbarDrag.IsDragging() then return end
+	local ctrl=script.Parent:FindFirstChild("Orchard")
+	local show=ctrl and ctrl:FindFirstChild("Feed")
+	if not show then return end
+	script.AnimalsApi:Invoke("Close")
+	show:Fire("Bloom")
+end)
 local fruitCards = {}
 local function fruitCard(i, crop)
 	local card, caption = itemCard(crop.Fruit, Color3.fromHSV((i * .103 + .22) % 1, .60, .98))
@@ -552,7 +568,10 @@ local function fruitCard(i, crop)
 	end)
 	local function show(n)
 		amount.Text="×"..n
-		caption.Text=crop.Fruit
+		local giants=LocalPlayer:GetAttribute("GiantFruit"..i) or 0
+		caption.Text=if giants>0 then crop.Fruit.." • "..giants.." Giant" else crop.Fruit
+		local mastered=(LocalPlayer:GetAttribute("Harvests"..i) or 0)>=farm.Need(i)
+		xp.Text=(if mastered then "★ " else "").."+"..farm.Yield(i,nil,mastered).." XP"
 		mount()
 	end
 	return {card=card, show=show}
@@ -624,19 +643,19 @@ fn = function()
 				count += 1
 				local searchable = table.concat({ v3.Name or stringValue.Value, v3.Rarity or "",
 					stringValue:GetAttribute("Visual") or "", stringValue:GetAttribute("Size") or "",
-					if stringValue:GetAttribute("Locked") then "locked" else "" }, " ")
+					if stringValue:GetAttribute("Sunbloom") then "sunbloom" else "", if stringValue:GetAttribute("Locked") then "locked" else "" }, " ")
 				if pattern == "" or string.find(string.lower(searchable), pattern, 1, true) then
 					if not v5 then
 						v5 = makeCard(stringValue, v3)
 						valuesByKey[name] = v5
 					end
 					-- Cached cards must follow the best regular pet after a sale.
-					if PetConfig.IsRift(v3) then
+					if PetConfig.IsRift(v3) or stringValue:GetAttribute("Sunbloom") then
 						v5.income = stringValue:GetAttribute("Income") or PetConfig.GetDisplayMoneyPerSecond(v3, LocalPlayer, stringValue:GetAttribute("Bonus"))
 						v5.incomeLabel.Text = "$" .. NumberFormat.Abbreviate(v5.income) .. "/s"
 					end
 					local xp = stringValue:GetAttribute("GrowthXP") or 0
-					v5.growth.Text = if xp > 0 then string.format("%.2f×", farm.Scale(xp)) else ""
+					v5.growth.Text = (if stringValue:GetAttribute("Sunbloom") then "✿ " else "") .. (if xp > 0 then string.format("%.2f×", farm.Scale(xp)) else "")
 					v5.placed = set[name] == true
 					v5.locked = stringValue:GetAttribute("Locked") == true
 					v5.lock.Visible = v5.locked
@@ -681,6 +700,9 @@ fn = function()
 	heartCard.Visible = (category == "All" or category == "Items") and text5=="Backpack" and hearts>0 and ("starheart"):find(pattern,1,true)~=nil
 	heartCaption.Text = "Starheart ×"..hearts
 	if axeCard.Visible then axePreview() end
+	local blooms=LocalPlayer:GetAttribute("Sunblooms") or 0
+	bloomCard.Visible=text5=="Backpack" and (category=="All" or category=="Items") and blooms>0 and ("sunbloom"):find(pattern,1,true)~=nil
+	bloomCaption.Text="Sunbloom ×"..blooms
 	local hasFruit = false
 	for i, crop in farm.Crops do
 		local n = LocalPlayer:GetAttribute("Fruit"..i) or 0
@@ -693,7 +715,7 @@ fn = function()
 		end
 		if fruitCards[i] then fruitCards[i].card.Visible = visible end
 	end
-	text4.Visible = #list == 0 and not axeCard.Visible and not heartCard.Visible and not hasFruit
+	text4.Visible = #list == 0 and not axeCard.Visible and not heartCard.Visible and not bloomCard.Visible and not hasFruit
 	for key, tab in tabs do
 		tab.BackgroundColor3 = if category == key then Color3.fromRGB(28,139,220) else Color3.fromRGB(8,14,30)
 	end
@@ -704,7 +726,7 @@ fn = function()
 		text3.Text = category
 		text4.Text = if pattern ~= "" then "No matches." elseif category == "Tools"
 			then (if pinned then "Pickaxe on hotbar" else "Get a pickaxe at the Void Shop.")
-			else "Earn Starhearts in the Void."
+			else "Sunblooms from gold trees   •   Starhearts from the Void"
 	elseif pattern ~= "" and count > 0 then
 		text4.Text = "No matching animals."
 	elseif text5 ~= "Backpack" then
@@ -870,6 +892,7 @@ local function checkFull()
 	)
 end
 
+LocalPlayer:GetAttributeChangedSignal("Sunblooms"):Connect(onBarChanged)
 LocalPlayer:GetAttributeChangedSignal("Starhearts"):Connect(onBarChanged)
 LocalPlayer:GetAttributeChangedSignal("RiftPickaxe"):Connect(onBarChanged)
 heartCard.Activated:Connect(function()

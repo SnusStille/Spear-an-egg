@@ -1,6 +1,11 @@
 -- Run from the repository root with lune run scripts/check_farm.luau
 local fs, r, luau = require("@lune/fs"), require("@lune/roblox"), require("@lune/luau")
 local Farm = luau.load(fs.readFile("src/shared/Farm.luau"))()
+local Num = luau.load(fs.readFile("src/shared/NumberFormat.luau"))()
+for i, shown in { [22] = "8.2Qi", [25] = "800Sx", [27] = "6.7Oc", [28] = "200Oc" } do
+	assert(Num.Abbreviate(Farm.Crops[i].Power) == shown)
+end
+assert(Num.Abbreviate(8.199e18) == "8.19Qi")
 local kit = r.deserializeModel(fs.readFile("src/assets/Orchard.rbxm"))[1]
 assert(#Farm.Crops == 29 and #kit.Orchard:GetChildren() == 29 and #kit.FruitModels:GetChildren() == 29)
 local ids = {}
@@ -58,7 +63,14 @@ p = profile()
 local time = 0
 nodes = {}
 for i, row in Farm.Crops do
-	assert(p.Farm.Zone == i)
+	p.Power = row.Power
+	assert(Farm.Unlocked(p.Power) == i)
+	if i > 1 then
+		local weak = profile()
+		weak.Power = p.Power * 0.999
+		weak.Farm.Zone = 29
+		assert(Farm.Unlocked(weak.Power) == i - 1 and not Farm.Hit(weak, {}, i * 5, 0, true))
+	end
 	for n = 1, Farm.Need(i) do
 		local id = (i - 1) * 5 + (n - 1) % 5 + 1
 		time += Farm.Regrow
@@ -67,8 +79,8 @@ for i, row in Farm.Crops do
 			time += 1
 			result = assert(Farm.Hit(p, nodes, id, time, false))
 		end
-		assert(result.ready and (i == 29 or n ~= Farm.Need(i) or result.unlocked == i + 1))
-		assert(Farm.Feed(p, "a", i) or Farm.Feed(p, "b", i))
+		assert(result.ready and result.mastered == (n == Farm.Need(i)))
+		assert(Farm.Feed(p, "a", i) or Farm.Feed(p, "b", i) or p.Pets.b.GrowthXP == Farm.MaxXP)
 	end
 end
 assert(Farm.Scale(0) == 1 and Farm.Scale(100) > Farm.Scale(50))
@@ -102,3 +114,65 @@ assert(gain == 16 and used == 2 and p.Pets.a.GrowthXP == 8000 and p.Farm.Fruit["
 p.Farm.Fruit["1"] = 3
 assert(Farm.Feed(p, "b", 1, 10) == 36 and p.Farm.Fruit["1"] == 0 and p.Pets.b.GrowthXP == 36)
 print("PASS all 145 sun tree rotations, double yield, capacity edge, portions, invalid requests and XP conservation")
+
+-- UTC boundary, with the same five fruit types on either side.
+local fruit = profile()
+fruit.Power = 1e32
+local function take(zone, clock)
+	return assert(Farm.Hit(fruit, {}, zone * 5, clock, false, 1))
+end
+for n = 1, 5 do
+	local first = take(n, 86394 + n)
+	assert(first.stamps == n and (first.basket == true) == (n == 5))
+	assert(not take(n, 86394 + n).stamps)
+end
+assert(fruit.Farm.Blooms == 1 and not take(8, 86399).basket)
+assert(take(1, 86400).stamps == 1 and fruit.Farm.Blooms == 1)
+for n = 2, 5 do
+	take(n, 86400)
+end
+assert(fruit.Farm.Blooms == 2)
+print("PASS basket counts unique crops once per UTC day")
+
+local gold = profile()
+for k = 1, 50 do
+	local result = assert(Farm.Hit(gold, {}, Farm.SunTree(1, k * 60), k * 60, true, 0.02))
+	assert((result.bloom == true) == (k == 50))
+end
+assert(gold.Farm.Blooms == 1 and gold.Farm.Dry == 0)
+assert(Farm.Hit(gold, {}, Farm.SunTree(1, 600), 600, true, 0.0199).bloom and gold.Farm.Blooms == 2)
+assert(not Farm.ApplyBloom(gold, "other"))
+local granted = Farm.ApplyBloom(gold, "b")
+assert(granted.Income == 12 * 1.35 and granted.Locked and granted.Sunbloom)
+assert(not Farm.ApplyBloom(gold, "b") and gold.Farm.Blooms == 1 and not gold.Pets.a.Sunbloom)
+print("PASS low drop chance, dry protection, one consumable per UID, lock and income")
+
+for i, row in Farm.Crops do
+	local giant = Farm.GiantTree(i, 0)
+	assert(giant ~= Farm.SunTree(i, 0) and math.ceil(giant / 5) == i)
+	assert(Farm.GiantTree(i, 44.9) == giant and not Farm.GiantTree(i, 45) and Farm.GiantTree(i, 180))
+	assert(Farm.Unlocked(row.Power) == i)
+end
+local big = profile()
+local g = Farm.GiantTree(1, 1)
+assert(Farm.Hit(big, {}, g, 1, true, 1).giant and big.Farm.Giant["1"] == 1)
+big.Farm.Fruit["1"] = 5
+assert(not Farm.Feed(big, "a", 1, 5, 5, 60))
+assert(Farm.Feed(big, "a", 1, 5, 5, 72) == 72 and big.Farm.Giant["1"] == 0 and big.Farm.Fruit["1"] == 0)
+local favorite = Farm.Favorite("VoidDragon")
+assert(favorite >= 1 and favorite <= 29)
+big.Farm.Harvests[tostring(favorite)] = Farm.Need(favorite)
+big.Farm.Fruit[tostring(favorite)] = 10
+big.Farm.Giant[tostring(favorite)] = 4
+local amount = math.round(Farm.Crops[favorite].Feed * 1.5)
+assert(Farm.Feed(big, "a", favorite, 1) == amount * 2)
+big.Pets.a.GrowthXP = 7999
+local final, _, usedFruit = Farm.Feed(big, "a", favorite, 10)
+assert(
+	final == 1
+		and usedFruit == 1
+		and big.Farm.Giant[tostring(favorite)] == 2
+		and big.Farm.Fruit[tostring(favorite)] == 8
+)
+assert(Farm.Stage(8000) == "Legend" and Farm.Stage(0) == "Baby")
+print("PASS 29 spear gates, giants, favorite, mastery, portions, no hidden spending at cap")

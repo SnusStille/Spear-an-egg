@@ -56,6 +56,7 @@ local allowed, refreshed = true, false
 local mods = {
 	[f] = luau.load(fs.readFile("src/shared/Farm.luau"), { environment = { Vector3 = r.Vector3 } })(),
 	DataService = {
+		Callbacks = { OnPowerChanged = {} },
 		Achievements = { Sync = ignore },
 		Allow = function()
 			return allowed
@@ -146,7 +147,9 @@ allowed = true
 assert(call("Feed", "myPet", 1).ok and refreshed and profile.Pets.myPet.GrowthXP == 12 and player.FarmCount == 0)
 assert(not call("Feed", "myPet", 1).ok)
 print("PASS FarmService mounted, travel, actions, range, blocked ray, spear, cooldown, profile and feed authority")
-profile.Farm.Zone = 12
+profile.Power = mods[f].Crops[12].Power
+mods.DataService.Callbacks.OnPowerChanged[1](player)
+assert(profile.Farm.Zone == 12 and player.FarmZone == 12)
 for _, invalid in { 13, 29, 30, -1, 0, "1", 2.5, 0 / 0, math.huge, {} } do
 	assert(not call("Travel", invalid).ok)
 end
@@ -158,3 +161,18 @@ assert(not call("Feed", "myPet", 1, 5, 3).ok and profile.Farm.Fruit["1"] == 8 an
 local bulk = call("Feed", "myPet", 1, 5, 5)
 assert(bulk.used == 5 and bulk.gain == 60 and player.Fruit1 == 3 and player.FarmCount == 3)
 print("PASS unlocked travel destinations and server-side portions")
+
+profile.Pets.myPet.Income = 100
+profile.Farm.Blooms = 1
+assert(not call("Bloom", "myPet", true).ok and not call("Bloom", "foreign", "Apply").ok)
+assert(call("Bloom", "myPet", "Apply").income == 135 and player.Sunblooms == 0)
+assert(not call("Bloom", "myPet", "Apply").ok and profile.Pets.myPet.Income == 135)
+clock += 35
+for i = 1, 4 do
+	clock += 1
+	local response = call("Throw", i)
+	assert(response.ok and response.chain == i and (i ~= 4 or response.critical))
+end
+clock += 6
+assert(call("Throw", 5).chain == 1)
+print("PASS server Sunbloom application and combo timeout")

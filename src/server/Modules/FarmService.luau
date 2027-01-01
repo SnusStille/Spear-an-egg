@@ -8,20 +8,47 @@ local Farm = require(RS.Shared.Farm)
 local Service = {}
 local trees, states = {}, {}
 local ready = false
+local function syncBasket(player, farm)
+	local count = Farm.Basket(farm, workspace:GetServerTimeNow())
+	player:SetAttribute("BasketCount", count)
+	player:SetAttribute("BasketMask", farm.Basket.Mask)
+end
 local function sync(player, farm, index)
+	syncBasket(player, farm)
 	player:SetAttribute("FarmZone", farm.Zone)
 	player:SetAttribute("FarmProgress", farm.Progress)
 	player:SetAttribute("FarmCount", Farm.Count(farm.Fruit))
+	player:SetAttribute("Sunblooms", farm.Blooms or 0)
+	player:SetAttribute("BloomDry", farm.Dry or 0)
+	local function stamp(i)
+		player:SetAttribute("GiantFruit" .. i, (farm.Giant or {})[tostring(i)] or 0)
+		player:SetAttribute("Harvests" .. i, (farm.Harvests or {})[tostring(i)] or 0)
+	end
 	if index then
+		stamp(index)
 		player:SetAttribute("Fruit" .. index, farm.Fruit[tostring(index)] or 0)
 	else
 		for i in Farm.Crops do
+			stamp(i)
 			player:SetAttribute("Fruit" .. i, farm.Fruit[tostring(i)] or 0)
 		end
 	end
 end
 
+local function updatePower(player, data)
+	local level = Farm.Unlocked(data.Power)
+	local farm = data.Farm
+	if level ~= farm.Zone then
+		farm.Zone = level
+		farm.Progress = math.min((farm.Harvests or {})[tostring(level)] or 0, Farm.Need(level))
+		player:SetAttribute("FarmZone", level)
+		player:SetAttribute("FarmProgress", farm.Progress)
+		Data.Achievements.Sync(player, data)
+	end
+end
+
 function Service.Join(player, data)
+	updatePower(player, data)
 	states[player] = { nodes = {}, nextHit = 0 }
 	sync(player, data.Farm)
 end
@@ -38,7 +65,7 @@ local function inside(pos)
 		and pos.Y < 90
 end
 
-local function request(player, action, a, b, quantity, preview)
+local function request(player, action, a, b, quantity, preview, shownXP)
 	if not Data.Allow(player, "farm", 6, 9) then
 		return reject("Slow down.")
 	end
@@ -58,6 +85,7 @@ local function request(player, action, a, b, quantity, preview)
 		end
 	end
 	local farm = data.Farm
+	updatePower(player, data)
 	if action == "Travel" then
 		-- SECURITY: accept only an unlocked grove number, never a world position.
 		local zone = farm.Zone
@@ -82,11 +110,35 @@ local function request(player, action, a, b, quantity, preview)
 		player:SetAttribute("InFarm", true)
 		return { ok = true, zone = zone, at = at }
 	end
+	if action == "Bloom" then
+		-- SECURITY: require a specific owned pet, a matching confirmation
+		-- and a real item. The server alone sets income, lock and multiplier.
+		if type(a) ~= "string" or #a > 128 or b ~= "Apply" then
+			return reject("Choose a pet.")
+		end
+		local pet = Farm.ApplyBloom(data, a)
+		if not pet then
+			return reject("No Sunbloom left, or this pet already has one.")
+		end
+		player:SetAttribute("Sunblooms", farm.Blooms)
+		local inv = player:FindFirstChild("PetInventory")
+		local item = inv and inv:FindFirstChild(a)
+		if item then
+			item:SetAttribute("Sunbloom", true)
+			item:SetAttribute("Income", pet.Income)
+			item:SetAttribute("Locked", true)
+		end
+		local ok, err = pcall(Plot.RefreshGrowth, player, a)
+		if not ok then
+			warn("[Farm] Sunbloom refresh", err)
+		end
+		return { ok = true, left = farm.Blooms, income = pet.Income }
+	end
 	if action == "Feed" then
 		if type(a) ~= "string" or #a > 128 or type(b) ~= "number" or b % 1 ~= 0 or not Farm.Crops[b] then
 			return reject("Invalid selection.")
 		end
-		local gain, why, used = Farm.Feed(data, a, b, quantity, preview)
+		local gain, why, used = Farm.Feed(data, a, b, quantity, preview, shownXP)
 		if not gain then
 			return reject(why)
 		end
@@ -148,14 +200,17 @@ local function request(player, action, a, b, quantity, preview)
 	if blocked(target) and blocked(Farm.FruitPoint(target)) then
 		return reject("Find a clear shot.")
 	end
-	local result, why = Farm.Hit(data, state.nodes, a, now, math.random() < 0.1)
+	local chain = if now <= (state.chainUntil or 0) then (state.chain or 0) + 1 else 1
+	local result, why = Farm.Hit(data, state.nodes, a, now, chain % 4 == 0 or math.random() < 0.1, math.random())
 	if not result then
 		return reject(why)
 	end
+	state.chain, state.chainUntil = chain, now + Farm.ChainTime
+	result.chain = chain
 	state.nextHit = now + Farm.Cooldown
 	if result.ready then
 		sync(player, farm, result.zone)
-		if result.unlocked then
+		if result.mastered then
 			Data.Achievements.Sync(player, data)
 		end
 	end
@@ -304,13 +359,24 @@ function Service.Init()
 	rpc.Name = "Orchard"
 	rpc.OnServerInvoke = request
 	rpc.Parent = RS.Remotes
+	table.insert(Data.Callbacks.OnPowerChanged, function(player)
+		local data = Data.Get(player)
+		if data and states[player] then
+			updatePower(player, data)
+		end
+	end)
 	ready = true
 	Players.PlayerRemoving:Connect(function(player)
 		states[player] = nil
 	end)
 	task.spawn(function()
 		while task.wait(0.5) do
+			local today = math.floor(workspace:GetServerTimeNow() / 86400)
 			for player in states do
+				local data = Data.Get(player)
+				if data and data.Farm.Basket.Day < today then
+					syncBasket(player, data.Farm)
+				end
 				if player:GetAttribute("InFarm") then
 					local char = player.Character
 					local root = char and char:FindFirstChild("HumanoidRootPart")

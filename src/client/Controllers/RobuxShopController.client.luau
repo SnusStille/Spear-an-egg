@@ -5107,14 +5107,7 @@ do
 					return
 				end
 			end
-			-- Pre-update sealed rewards retain their original biome IDs.
-			local original = PetConfig.Get(reply.id)
-			if original then
-				for _, star in lastPick do star.Visible = false end
-				local full = mutations.FullName(original.DisplayName, reply.size, reply.visual)
-				status.Text = string.upper(original.Rarity) .. "!   " .. full
-				NoticeBanner.Show("SANTA SHOP", full .. " added to Inventory", "ok", 3)
-			end
+			status.Text = "Check your Inventory."
 		end
 		open.Activated:Connect(openOwnedEgg)
 		for i, item in ProductCatalog.SantaPacks do

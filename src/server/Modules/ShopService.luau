@@ -145,11 +145,14 @@ local function openSanta(player, data)
 	local queue = data.SantaEggs
 	local sealed = queue[#queue]
 	if not sealed then return { ok = false, reason = "No eggs" } end
-	-- TEST 13 saved plain IDs. Those outcomes remain unmodified.
-	local id = if type(sealed) == "table" then sealed.Id else sealed
+	-- SECURITY: an unknown sealed ID stays in the queue. Never reroll it.
+	local id = ProductCatalog.SantaReward(if type(sealed) == "table" then sealed.Id else sealed)
+	if not id then return { ok = false, reason = "Unrecognised egg. Your egg is still saved." } end
 	local size, visual = MutationConfig.Read(sealed)
 	local config = PetConfig.Get(id)
-	if not config then return { ok = false, reason = "Pet unavailable" } end
+	if not config or config.WorldId ~= "Winter" or ReplicatedStorage:GetAttribute("WinterReady") ~= true then
+		return { ok = false, reason = "Winter pets are loading. Your egg is still saved." }
+	end
 	-- No yielding between removing a sealed result and granting its pet.
 	table.remove(queue)
 	local pet, first = DataService.AddPet(player, id, size, visual, { Locked = true, Fresh = true })

@@ -70,6 +70,7 @@ end
 function kit.Button(_, o)
 	buttons[o.name] = o
 	return {
+		holder = {},
 		setColors = ignore,
 		setText = function(s)
 			o.text = s
@@ -96,6 +97,7 @@ local plr = {
 	Fruit1 = 1,
 }
 local mods = {
+	NumberFormat = { Abbreviate = tostring },
 	Farm = luau.load(fs.readFile("src/shared/Farm.luau"), { environment = { Vector3 = r.Vector3 } })(),
 	MenuMotion = { AnyOpen = ignore },
 	ViewportModelCache = { Figurine = ignore },
@@ -113,6 +115,9 @@ local function invoke(_, action, id, index, qty)
 	table.insert(actions, { action, id, index, qty })
 	if action == "Travel" then
 		return { ok = true, zone = 1 }
+	end
+	if action == "Bloom" then
+		return { ok = true, income = 135 }
 	end
 	return { ok = true, xp = 12, left = 0, gain = 12 }
 end
@@ -189,7 +194,7 @@ buttons.Close.onClick()
 assert(not seen.FeedPet.Enabled)
 print("PASS Farm travel, HUD and feeding window sizing on four screens, selected UID, depleted item and close")
 
-plr.InFarm, plr.FarmZone = true, 7
+plr.InFarm, plr.FarmZone, plr.Power = true, 7, 630
 events[1].Event.fire()
 assert(seen.GroveMap.Enabled and buttons.Travel7 and not buttons.Travel8)
 buttons.Next.onClick()
@@ -210,3 +215,16 @@ buttons.Portion5.onClick()
 buttons.Give.onClick()
 assert(actions[4][1] == "Feed" and actions[4][2] == "sameB" and actions[4][3] == 2 and actions[4][4] == 5)
 print("PASS grove browser pagination and travel, preferred pet, switch fruit and batch feed")
+
+buttons.Close.onClick()
+plr.Sunblooms = 1
+events[2].Event.fire("Bloom", "sameB")
+assert(buttons.Give.text == "APPLY   1.35×")
+buttons.Give.onClick()
+assert(buttons.Give.text:find("CONFIRM") and #actions == 4)
+seen.sameA.Activated.fire()
+assert(buttons.Give.text == "APPLY   1.35×")
+buttons.Give.onClick()
+buttons.Give.onClick()
+assert(actions[5][1] == "Bloom" and actions[5][2] == "sameA" and actions[5][3] == "Apply" and not seen.FeedPet.Enabled)
+print("PASS Sunbloom confirmation resets on pet change")

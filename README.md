@@ -9,9 +9,9 @@ is synced into Roblox Studio with [Rojo](https://rojo.space). The original
 binary place file (`Spear and Hatch.rbxl`) is kept in git history as the
 restorable source of truth — see [docs/RECOVERY.md](docs/RECOVERY.md).
 
-> **TEST 26** · [Full Roblox Studio place](releases/TEST-26/Spear-an-Egg-Stilledev-TEST-26.rbxl) · [Swedish test guide](releases/TEST-26/README.md) · [Previous release](releases/TEST-25/README.md)
+> **TEST 27** · [Full Roblox Studio place](releases/TEST-27/Spear-an-Egg-Stilledev-TEST-27.rbxl) · [Swedish test guide and Power requirements](releases/TEST-27/README.md) · [Previous release](releases/TEST-26/README.md)
 >
-> Use Farm next to Base to visit the orchard. Open Map to travel between unlocked groves. Aim at the golden tree for double fruit. Select Feed on a pet in Inventory to preview growth and serve up to ten fruits at once. The Primal Altar remains closed. Review the test guide before publication.
+> Train your spear at Base to unlock fruit. Use Farm and Map to visit a grove. Hit gold trees for a chance at Sunbloom, or collect five distinct fruits in a day. Choose a pet in Inventory to preview growth before feeding it. TEST 27 also corrects Santa Egg grants and upgrades winter pets. Read the [profile migration notes](docs/DATABASE.md) before publishing.
 
 ## Quickstart
 

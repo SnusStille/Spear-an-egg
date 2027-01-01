@@ -342,6 +342,17 @@ ProductCatalog.SantaPets = {
 	{ Id = "SantaKrampus", Name = "Krampus", Weight = 65 },
 	{ Id = "SantaCrystalDragon", Name = "Crystal Dragon", Weight = 5 },
 }
+-- Match each pre-TEST 22 sealed slot to its seasonal replacement.
+-- Apply this map only inside the paid egg queue, never to ordinary catches.
+local legacySlots = { Frostpeak_1=1, Frostpeak_2=2, Frostpeak_3=3, Frostpeak_4=4, Frostpeak_5=5, Abyss_6=6 }
+function ProductCatalog.SantaReward(id)
+	local index = legacySlots[id]
+	if index then return ProductCatalog.SantaPets[index].Id end
+	for _, pet in ProductCatalog.SantaPets do
+		if pet.Id == id then return id end
+	end
+	return nil
+end
 function ProductCatalog.SantaRoll(n)
 	if n < 1 or n > 1000 or n % 1 ~= 0 then return nil end
 	for _, pet in ProductCatalog.SantaPets do

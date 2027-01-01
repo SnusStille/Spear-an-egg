@@ -97,6 +97,8 @@ local function createPlacedMarker(plot, uid, ownerUserId, pet, x, z, r, fresh)
 	cfg:SetAttribute("PetId", pet.PetId)
 	cfg:SetAttribute("Visual", pet.Visual or "Normal")
 	cfg:SetAttribute("Starheart", pet.Starheart == true)
+	cfg:SetAttribute("Sunbloom",pet.Sunbloom==true)
+	cfg:SetAttribute("Income",pet.Income)
 	cfg:SetAttribute("GrowthXP", pet.GrowthXP or 0)
 	cfg:SetAttribute("Size", pet.Size or "Normal")
 	cfg:SetAttribute("X", x)
@@ -208,6 +210,7 @@ function PlotService.EquipCarriedPet(player, uid)
 	model:SetAttribute("Visual", pet.Visual or "Normal")
 	model:SetAttribute("Size", pet.Size or "Normal")
 	model:SetAttribute("Uid", uid)
+	model:SetAttribute("Sunbloom",pet.Sunbloom==true)
 
 	local root = model:FindFirstChild("RootPart") or model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart")
 	if not root then
@@ -455,6 +458,7 @@ local function forgeEligible(player, data, uid)
 		or data.PlacedPets[uid]
 		or player:GetAttribute("CarriedPetUid") == uid
 		or pet.Locked
+		or pet.Sunbloom
 		or pet.Starheart
 		or (pet.Bonus or 0) ~= 0
 		or (pet.Size or "Normal") ~= "Normal"

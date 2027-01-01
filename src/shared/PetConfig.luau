@@ -774,22 +774,22 @@ for i, spec in ipairs({
 	table.insert(PetConfig.Rescues, pet)
 end
 
--- Preserve the income and rarity of each original Santa roll. The six
--- seasonal IDs never occupy slots in the regular biome collection.
+-- Seasonal rewards have their own tier and income. Never inherit a
+-- lower gameplay tier or a model slot from an unrelated biome pet.
 PetConfig.WinterPets = {}
 for slot, spec in {
-	{ "SantaLobo", "Lobo", "Frostpeak_1" },
-	{ "SantaGolem", "Christmas Golem", "Frostpeak_2" },
-	{ "SantaTree", "Christmas Tree", "Frostpeak_3" },
-	{ "SantaCervoclop", "Cervoclop", "Frostpeak_4" },
-	{ "SantaKrampus", "Krampus", "Frostpeak_5" },
-	{ "SantaCrystalDragon", "Crystal Dragon", "Abyss_6" },
+	{ "SantaLobo", "Lobo", "Epic", 1.6e11 },
+	{ "SantaGolem", "Christmas Golem", "Legendary", 3.2e11 },
+	{ "SantaTree", "Christmas Tree", "Legendary", 4.8e11 },
+	{ "SantaCervoclop", "Cervoclop", "Mythic", 7.2e11 },
+	{ "SantaKrampus", "Krampus", "Mythic", 1.6e12 },
+	{ "SantaCrystalDragon", "Crystal Dragon", "Divine", 9e16 },
 } do
-	local pet = table.clone(dict[spec[3]])
-	pet.Id, pet.Model = spec[1], spec[1]
-	pet.Name, pet.DisplayName = spec[2], spec[2]
-	pet.WorldId, pet.Slot, pet.Limited = "Winter", slot, true
-	if pet.Id == "SantaCrystalDragon" then pet.Rarity, pet.Tier = "Divine", "Divine" end
+	local pet = {
+		Id = spec[1], Model = spec[1], Name = spec[2], DisplayName = spec[2],
+		Rarity = spec[3], Tier = spec[3], MoneyPerSecond = spec[4], Income = spec[4],
+		WorldId = "Winter", Slot = slot, Limited = true, Placeholder = false,
+	}
 	dict[pet.Id] = pet
 	table.insert(PetConfig.WinterPets, pet)
 end

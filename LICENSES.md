@@ -91,3 +91,7 @@ SkyRelics contains the Wyvern rig and Starfall Egg artwork reference from the ow
 ## TEST 26
 
 The orchard uses three short sound effect references from EggGame.Trees in the owner's supplied `Chop a Tree and Grow an Egg (1).rbxl`. FruitHit uses 9120809954, FruitPop uses 106984966606682 and FruitBonus uses 4612374393. Check publication rights and Roblox audio permissions for the destination experience in Studio.
+
+## TEST 27
+
+The owner's supplied `Chop a Tree and Grow an Egg (1).rbxl` provided the references for the elastic feeding animation in MealFx, the TreeDrops arcs and pickup motion, and the orchard effects. The leaf particles reference the Gold Mutation and green leaf textures 104213452980531 and 138965102259499. FruitThud uses Trees.Sounds.Thud 9113805612. The controller adapts the effects to spears, pet growth and the player's motion preferences. Check distribution rights and the destination experience's access to these textures and sound in Studio.

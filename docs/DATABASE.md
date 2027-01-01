@@ -22,36 +22,40 @@ supported way to reset/wedge-fix production data.
 In Studio, DataService runs fully in-memory (no DataStore access) —
 Studio can never touch production data.
 
-## Profile schema (`_schema = 10`)
+## Profile schema (`_schema = 11`)
 
-TEST 26 keeps the TEST 25 profile format and stores the three new title
-unlocks using existing achievement state (`Farm5`, `Farm29`, `Growth8K`).
-The server derives the golden tree from the current minute and grove.
-A double harvest uses at most two free bag slots and counts as one harvest
-towards the next grove. No additional persistence is required.
+TEST 27 derives `Farm.Zone` from the saved training Power. The server checks
+Power for travel and every harvest. `Progress` displays mastery at the highest
+open grove. Older cleared groves keep full mastery credit and the last
+grove keeps its partial progress. A previously accessible grove may require
+more training. Fruit, growth and earned titles stay on the profile.
 
-TEST 25 added a `Farm` table to each profile. The initial value is
-`{ Zone = 1, Progress = 0, Fruit = {} }`. Fruit counts use string crop
-indices "1" through "29" and a shared capacity of 200. Keep crop indices
-stable. `Pets[uid].GrowthXP` defaults to 0 and caps at 8000. Feeding changes
-display size independently of hatch size, mutations and earnings.
-The migration preserves all previous pet IDs, receipts and unlocks.
-Tree health, regrowth timers and the farm location last for one session.
+* `Farm.Fruit`, `Giant` and `Harvests` use stable string indices "1" to "29".
+  The bag holds 200 fruits. Giant counts are a subset of Fruit, consumed
+  first for double XP. Harvest counts determine permanent grove XP bonuses.
+* `Farm.Blooms` counts unspent Sunblooms. `Dry` counts consecutive golden
+  harvests without a drop. The 50th harvest guarantees one. A basket award
+  does not reset Dry. `Basket.Day` stores the UTC day and `Basket.Mask`
+  stores up to five distinct crop bits. The fifth bit awards one item.
+* `Pets[uid].GrowthXP` caps at 8000 and changes display size. Applying a
+  Sunbloom sets `Sunbloom` and `Locked` on that UID and multiplies Income
+  by 1.35 once. It can coexist with Starheart and hatch variants.
+* The v10 to v11 migration raises underpaid Winter pets to the configured
+  minimum for their existing size, finish and Starheart. Higher rates stay
+  intact. Legacy sealed Santa Egg IDs resolve to the original winning slot
+  on opening. Unknown results stay sealed. Already granted biome pets have
+  no reliable sale provenance and are left alone. Receipt IDs are retained.
 
-`ReplicatedStorage.Remotes.Orchard` is a RemoteFunction. The server chooses
-the Travel checkpoint, reports personal trees via Status and checks the
-equipped spear, position, reach, sight line, unlocked grove and cooldown on
-Throw. Travel also accepts an integer grove index up to the profile's
-highest unlocked grove. Feed selects a pet UID, crop index and portion
-of 1, 5 or 10 fruits. The server checks ownership, limits the portion to
-the available fruit and remaining growth, and calculates XP. A changed
-portion invalidates a client's preview before anything is spent. The forge
-remains in storage with its server actions disabled.
+`ReplicatedStorage.Remotes.Orchard` is a RemoteFunction. The server resolves
+Travel, Status, Throw, Feed and Bloom. Throw checks equipped spear, reach,
+line of sight, cooldown and Power. The hit chain and regrowth are per player
+and per session. Feed checks UID, fruit, requested portion (1, 5 or 10),
+remaining growth and previewed cost and gain. Bloom requires the pet UID
+and confirmation. The Primal Altar remains disabled.
 
-**Rollback warning** — TEST 24 refuses profiles saved with schema 10.
-Restart outdated servers after publishing. Keep the schema 10 reader and
-new fields in any rollback build.
-
+**Rollback warning** — TEST 26 refuses profiles saved with schema 11.
+Restart outdated servers after publishing. A rollback build must retain
+the schema 11 reader and fields.
 
 TEST 22 adds seasonal pet IDs. Sealed rewards keep their original IDs. Retain the schema 9 reader and seasonal catalog on rollback. Restart older servers after publication.
 

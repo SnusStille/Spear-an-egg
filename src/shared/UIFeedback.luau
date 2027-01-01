@@ -15,6 +15,7 @@ local eq = {
 local sounds = {
 	-- Short harvest effects from the supplied EggGame.Trees sound list.
 	FruitHit = { id = "rbxassetid://9120809954", at = 0.13, len = 0.4, vol = 0.47, pitch = 1.07, gap = 0.15 },
+	FruitThud = { id = "rbxassetid://9113805612", at = 0, len = 0.32, vol = 0.24, pitch = 1.6, gap = 0.12 },
 	FruitPop = { id = "rbxassetid://106984966606682", at = 0, len = 0.5, vol = 0.50, pitch = 1.04, gap = 0.09 },
 	FruitBonus = { id = "rbxassetid://4612374393", at = 0, len = 0.65, vol = 0.27, pitch = 1.12, gap = 0.2 },
 	Hover = { id = "rbxassetid://15675032796", at = 0, len = 0.45, vol = 0.5, pitch = 1.15, gap = 0 },

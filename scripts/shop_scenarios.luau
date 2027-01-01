@@ -225,7 +225,24 @@ check("rejoin preserves the hunt, pages and eggs", research.Pickaxe and research
 check("opening persisted on leave", #profile.SantaEggs==63 and profile.Pets[openedUid].PetId=="SantaCrystalDragon" and profile.Pets[openedUid].Visual=="Golden" and profile.Pets[openedUid].Size=="Big")
 table.insert(profile.SantaEggs,"Frostpeak_1")
 local legacy=santa("OpenSanta")
-check("TEST 13 outcomes preserved", legacy.ok and legacy.id=="Frostpeak_1" and legacy.size=="Normal" and legacy.visual=="Normal")
+check("TEST 13 sealed wolf converts by reward slot", legacy.ok and legacy.id=="SantaLobo" and legacy.size=="Normal" and legacy.visual=="Normal")
+for index, old in {"Frostpeak_1","Frostpeak_2","Frostpeak_3","Frostpeak_4","Frostpeak_5","Abyss_6"} do
+	local spec=mods.ProductCatalog.SantaPets[index]
+	local configPet=mods.PetConfig.Get(spec.Id)
+	check("Winter tier and model "..spec.Id,configPet.Tier==configPet.Rarity and configPet.Model==spec.Id and configPet.Name==spec.Name)
+	for _, id in {old,spec.Id} do
+		table.insert(profile.SantaEggs,{Id=id,S="Giant",V="Rainbow"})
+		local result=santa("OpenSanta","Abyss_6")
+		local delivered=profile.Pets["pet_"..issued]
+		check("Santa exact grant "..id,result.id==spec.Id and result.id==delivered.PetId and result.income==mods.MutationConfig.Apply(configPet.Income,"Giant","Rainbow") and delivered.Visual=="Rainbow" and delivered.Locked and delivered.Size=="Giant" and #profile.SantaEggs==63)
+	end
+end
+table.insert(profile.SantaEggs,"Meadow_2")
+check("unknown reward retained for support",not santa("OpenSanta").ok and #profile.SantaEggs==64)
+table.remove(profile.SantaEggs)
+config.WinterReady=false
+check("unavailable rig preserves egg",not santa("OpenSanta").ok and #profile.SantaEggs==63)
+config.WinterReady=true
 D.IsStudio=true
 local token
 function remote.PurchaseResult:FireClient(_, kind, info)

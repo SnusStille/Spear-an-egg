@@ -400,13 +400,17 @@ local function nextStep(data, data2)
 end
 
 local list = {}
+local function bonusFactor(marker)
+	return (if marker and marker:GetAttribute("Starheart") then 1.5 else 1)
+		* (if marker and marker:GetAttribute("Sunbloom") then require(Shared.Farm).BloomMultiplier else 1)
+end
 local function refreshRiftPlates(player)
 	for i = #list, 1, -1 do
 		local item = list[i]
 		if not item.label.Parent or not item.pet.anchor or not item.pet.anchor.Parent then
 			table.remove(list, i)
 		elseif player == nil or item.owner == player then
-			local displayMoneyPerSecond = PetConfig.GetDisplayMoneyPerSecond(item.pc, item.owner, item.bonus)
+			local displayMoneyPerSecond = PetConfig.GetDisplayMoneyPerSecond(item.pc, item.owner, item.bonus)*bonusFactor(item.pet.marker)
 			item.label.Text =
 				if displayMoneyPerSecond > 0 then "$" .. NumberFormat.Abbreviate(displayMoneyPerSecond) .. "/s" else ""
 		end
@@ -493,9 +497,13 @@ local function makeLabel(pet)
 		instanceDisplayMoneyPerSecond = 0
 	end
 	if marker and marker:GetAttribute("Starheart") then
-		instanceDisplayMoneyPerSecond *= 1.5
 		texts[1].Text = "★ " .. texts[1].Text
 	end
+	instanceDisplayMoneyPerSecond*=bonusFactor(marker)
+	if marker and not PetConfig.IsRift(pc) then
+		instanceDisplayMoneyPerSecond=marker:GetAttribute("Income") or instanceDisplayMoneyPerSecond
+	end
+	if marker and marker:GetAttribute("Sunbloom") then texts[1].Text="✿ "..texts[1].Text end
 	line(
 		if instanceDisplayMoneyPerSecond > 0 then "$" .. NumberFormat.Abbreviate(instanceDisplayMoneyPerSecond) .. "/s" else "",
 		0.65,
@@ -815,6 +823,25 @@ local function removePet(key)
 	state.model:Destroy()
 end
 
+-- The spinning gold leaves come from the supplied tree mutation effect.
+local function applyBloom(model)
+	local root=model.PrimaryPart
+	if not root or root:FindFirstChild("Sunbloom") or game:GetService("GuiService").ReducedMotionEnabled or LocalPlayer:GetAttribute("PerformanceMode") then return end
+	local fx=Instance.new("ParticleEmitter")
+	fx.Name="Sunbloom"
+	fx.Texture="rbxassetid://138965102259499"
+	fx.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(.1,1.02),NumberSequenceKeypoint.new(.55,.49),NumberSequenceKeypoint.new(1,0)})
+	fx.Color=ColorSequence.new(Color3.fromRGB(162,255,103),Color3.fromRGB(255,184,39))
+	fx.LightEmission=.55
+	fx.Speed=NumberRange.new(2.5,6.58)
+	fx.Acceleration=Vector3.new(0,-.89,0)
+	fx.RotSpeed=NumberRange.new(-95,95)
+	fx.SpreadAngle=Vector2.new(85,85)
+	fx.Rate=4
+	fx.Lifetime=NumberRange.new(1.3,2)
+	fx.Parent=root
+	fx:Emit(10)
+end
 local function applyGrowth(model, item)
 	local growth = require(Shared.Farm).Scale(item:GetAttribute("GrowthXP"))
 	if growth > 1 then
@@ -865,6 +892,7 @@ local function addPet(marker)
 		end)
 
 		VisualMutation.ApplyAsync(model, petId, marker)
+		if marker:GetAttribute("Sunbloom") then applyBloom(model) end
 		if marker:GetAttribute("Starheart") and model.PrimaryPart and not game:GetService("GuiService").ReducedMotionEnabled then
 			local spark = Instance.new("ParticleEmitter")
 			spark.Name = "Starheart"
@@ -2456,6 +2484,7 @@ local function watchChar(character)
 		if model.Name == "CarriedPet" and model:IsA("Model") then
 			local petId = model:GetAttribute("PetId")
 			VisualMutation.ApplyAsync(model, if type(petId) == "string" then petId else nil, model)
+			if model:GetAttribute("Sunbloom") then applyBloom(model) end
 		end
 	end
 	for _, child in ipairs(character:GetChildren()) do

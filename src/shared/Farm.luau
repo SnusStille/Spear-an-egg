@@ -43,6 +43,80 @@ Farm.End = 2979
 Farm.Axis = 800
 Farm.Y = 8
 
+-- Spear training milestones. Early groves fit the first machines, later
+-- ones follow the biome gates up to the final stretch of Shattered Reality.
+local gates = {
+	0,
+	12,
+	48,
+	90,
+	160,
+	320,
+	630,
+	2400,
+	9000,
+	180000,
+	4e6,
+	2e8,
+	9.5e9,
+	1e11,
+	1.1e12,
+	4.5e12,
+	1.8e13,
+	2e14,
+	2.4e15,
+	3.5e16,
+	5e17,
+	8.2e18,
+	5e20,
+	4e22,
+	8e23,
+	1.6e25,
+	6.7e27,
+	2e29,
+	6.7e30,
+}
+Farm.BloomChance = 0.02
+Farm.BloomGuarantee = 50
+Farm.BloomMultiplier = 1.35
+Farm.ChainTime = 4
+function Farm.Unlocked(power)
+	if type(power) ~= "number" or power ~= power or power == math.huge then
+		return 1
+	end
+	for i = #gates, 2, -1 do
+		if power >= gates[i] then
+			return i
+		end
+	end
+	return 1
+end
+
+function Farm.Stage(xp)
+	if xp >= Farm.MaxXP then
+		return "Legend"
+	end
+	if xp >= 4000 then
+		return "Guardian"
+	end
+	if xp >= 1500 then
+		return "Champion"
+	end
+	if xp >= 400 then
+		return "Junior"
+	end
+	return "Baby"
+end
+
+-- A species has a stable preference even after rejoining or being gifted.
+function Farm.Favorite(petId)
+	local value = 0
+	for i = 1, #petId do
+		value = (value * 31 + string.byte(petId, i)) % #Farm.Crops
+	end
+	return value + 1
+end
+
 function Farm.Zone(x)
 	return math.clamp(math.floor((x - 1411) / 56) + 2, 1, #Farm.Crops)
 end
@@ -64,6 +138,7 @@ function Farm.Need(i)
 end
 
 for i, row in Farm.Crops do
+	row.Power = gates[i]
 	row.Feed = math.round(12 * (row.XP / 7800) ^ 0.025 + (i - 1) * 2)
 	row.HP = 2 + math.floor(math.log10(row.Health / 225) / 12)
 end
@@ -83,17 +158,35 @@ function Farm.SunTree(zone, time)
 	return (zone - 1) * Farm.PerZone + slot + 1
 end
 
-function Farm.Portion(index, xp, available, requested)
+-- The giant fruit and the double harvest never compete on the same tree.
+function Farm.GiantTree(zone, time)
+	if math.floor(time) % 180 >= 45 then
+		return nil
+	end
+	local first = (zone - 1) * Farm.PerZone
+	return first + 1 + (Farm.SunTree(zone, time) - first + 1) % Farm.PerZone
+end
+
+function Farm.Yield(index, petId, mastered)
+	local bonus = (if mastered then 0.25 else 0) + (if petId and Farm.Favorite(petId) == index then 0.25 else 0)
+	return math.round(Farm.Crops[index].Feed * (1 + bonus))
+end
+
+function Farm.Portion(index, xp, available, requested, giant, perFruit)
 	local row = Farm.Crops[index]
 	if not row or (requested ~= 1 and requested ~= 5 and requested ~= 10) then
 		return 0, 0
 	end
 	local left = math.max(0, Farm.MaxXP - xp)
-	local used = math.min(available, math.ceil(left / row.Feed), requested)
-	return used, math.min(used * row.Feed, left)
+	local count = math.min(available, requested)
+	local units = perFruit or row.Feed
+	-- Serve giant portions first. Never spend the rest once full.
+	local large = math.min(giant or 0, count, math.ceil(left / (2 * units)))
+	local normal = math.min(count - large, math.ceil(math.max(0, left - 2 * large * units) / units))
+	return large + normal, math.min(left, (large * 2 + normal) * units), large
 end
 
-function Farm.Feed(profile, uid, index, quantity, preview)
+function Farm.Feed(profile, uid, index, quantity, preview, shownXP)
 	local pet = profile.Pets[uid]
 	local crop = Farm.Crops[index]
 	if not pet or not crop then
@@ -107,26 +200,72 @@ function Farm.Feed(profile, uid, index, quantity, preview)
 	if xp >= Farm.MaxXP then
 		return nil, "Already fully grown."
 	end
-	local used, gain = Farm.Portion(index, xp, bag[key], if quantity == nil then 1 else quantity)
+	local farm = profile.Farm
+	local large = farm.Giant and farm.Giant[key] or 0
+	local mastered = (farm.Harvests and farm.Harvests[key] or 0) >= Farm.Need(index)
+	local used, gain, eaten = Farm.Portion(
+		index,
+		xp,
+		bag[key],
+		if quantity == nil then 1 else quantity,
+		large,
+		Farm.Yield(index, pet.PetId, mastered)
+	)
 	if used == 0 then
 		return nil, "Choose 1, 5 or 10."
 	end
 	-- Only charge the portion the player saw, even if a harvest just arrived.
-	if preview ~= nil and preview ~= used then
+	if (preview ~= nil and preview ~= used) or (shownXP ~= nil and shownXP ~= gain) then
 		return nil, "Fruit count changed. Check the portion."
+	end
+	if eaten > 0 then
+		farm.Giant[key] -= eaten
 	end
 	bag[key] -= used
 	pet.GrowthXP = xp + gain
 	return gain, nil, used
 end
 
+-- A Sunbloom is consumed once and applies to exactly one server-owned UID.
+-- The two independent enhancements can coexist without replacing the hatch roll.
+function Farm.ApplyBloom(profile, uid)
+	local pet = profile.Pets[uid]
+	if not pet or pet.Sunbloom or (profile.Farm.Blooms or 0) < 1 then
+		return nil
+	end
+	local income = pet.Income
+	if type(income) ~= "number" or not (income > 0 and income < 1e299) then
+		return nil
+	end
+	profile.Farm.Blooms -= 1
+	pet.Sunbloom, pet.Locked, pet.Income = true, true, income * Farm.BloomMultiplier
+	return pet
+end
+
+-- A five-fruit basket resets at midnight UTC. Each distinct variety
+-- can leave one stamp, even if the player harvests it several times.
+function Farm.Basket(farm, time)
+	local day = math.floor(time / 86400)
+	if not farm.Basket or day > farm.Basket.Day then
+		farm.Basket = { Day = day, Mask = 0 }
+	end
+	local count = 0
+	for i = 1, #Farm.Crops do
+		if bit32.btest(farm.Basket.Mask, bit32.lshift(1, i - 1)) then
+			count += 1
+		end
+	end
+	return count
+end
+
 -- Per-player trees avoid last-hit stealing. Only the server calls this with
 -- a registered tree, server time and a server-generated critical roll.
-function Farm.Hit(profile, nodes, id, now, critical)
+function Farm.Hit(profile, nodes, id, now, critical, bloomRoll)
 	local i = math.ceil(id / Farm.PerZone)
 	local row, farm = Farm.Crops[i], profile.Farm
-	if not row or i > farm.Zone then
-		return nil, "Finish the previous grove first."
+	local level = Farm.Unlocked(profile.Power)
+	if not row or i > level then
+		return nil, "Train your spear to unlock this fruit."
 	end
 	local space = Farm.Capacity - Farm.Count(farm.Fruit)
 	if space <= 0 then
@@ -140,8 +279,8 @@ function Farm.Hit(profile, nodes, id, now, critical)
 		node = { hp = row.HP, ready = 0 }
 		nodes[id] = node
 	end
-	local power = math.max(0, tonumber(profile.Power) or 0)
-	local damage = math.min(node.hp, (1 + math.floor(math.log10(power + 1) / 14)) * (if critical then 2 else 1))
+	-- Every two extra unlocked groves add a point of damage on earlier trees.
+	local damage = math.min(node.hp, (1 + math.floor((level - i) / 2)) * (if critical then 2 else 1))
 	node.hp -= damage
 	local result = { ok = true, hp = node.hp, damage = damage, critical = critical, id = id, zone = i }
 	if node.hp == 0 then
@@ -150,12 +289,33 @@ function Farm.Hit(profile, nodes, id, now, critical)
 		result.amount = if id == Farm.SunTree(i, now) then math.min(2, space) else 1
 		farm.Fruit[key] = (farm.Fruit[key] or 0) + result.amount
 		result.ready = node.ready
-		if farm.Zone == i and i < #Farm.Crops then
-			farm.Progress += 1
-			if farm.Progress >= Farm.Need(i) then
-				farm.Zone += 1
-				farm.Progress = 0
-				result.unlocked = farm.Zone
+		farm.Giant = farm.Giant or {}
+		farm.Harvests = farm.Harvests or {}
+		if Farm.GiantTree(i, now) == id then
+			farm.Giant[key] = (farm.Giant[key] or 0) + result.amount
+			result.giant = true
+		end
+		local prior = farm.Harvests[key] or 0
+		farm.Harvests[key] = math.min(prior + 1, 1e9)
+		result.mastered = prior + 1 == Farm.Need(i)
+		farm.Progress = math.min(farm.Harvests[tostring(level)] or 0, Farm.Need(level))
+		local stamps = Farm.Basket(farm, now)
+		local bit = bit32.lshift(1, i - 1)
+		if stamps < 5 and not bit32.btest(farm.Basket.Mask, bit) then
+			farm.Basket.Mask = bit32.bor(farm.Basket.Mask, bit)
+			result.stamps = stamps + 1
+			if result.stamps == 5 then
+				farm.Blooms = (farm.Blooms or 0) + 1
+				result.basket = true
+			end
+		end
+		-- One roll per golden harvest, even for double yields.
+		if id == Farm.SunTree(i, now) then
+			farm.Dry = (farm.Dry or 0) + 1
+			if (bloomRoll and bloomRoll < Farm.BloomChance) or farm.Dry >= Farm.BloomGuarantee then
+				farm.Dry = 0
+				farm.Blooms = (farm.Blooms or 0) + 1
+				result.bloom = true
 			end
 		end
 	end

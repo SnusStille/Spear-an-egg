@@ -301,6 +301,19 @@ function ViewportModelCache.BindPortrait(viewport, source, override)
 			ViewportModelCache.Guard(viewport, m, source.Name, false, size.Magnitude)
 		end
 	end
+	-- The catalogue painting is a fallback. Show the real winter rig
+	-- when its body loads so the counter, reveal and backpack match.
+	local winterBody
+	if not override and source:GetAttribute("WinterRelic") == true then
+		local largest = 0
+		for _, part in source:GetDescendants() do
+			if part:IsA("MeshPart") and part.Transparency < .95 and part.MeshId ~= "" then
+				local size = part.Size
+				local volume = size.X * size.Y * size.Z
+				if volume > largest then largest, winterBody = volume, part.MeshId end
+			end
+		end
+	end
 	local asset = override or source:GetAttribute("Portrait")
 	if not asset or asset == "" then
 		return
@@ -325,7 +338,19 @@ function ViewportModelCache.BindPortrait(viewport, source, override)
 		image:Destroy()
 	end)
 	local function refresh()
-		viewport.ImageTransparency = if image.IsLoaded then 1 else 0
+		local useArt = image.IsLoaded
+		if winterBody and viewport:FindFirstChildWhichIsA("Model") then
+			local ok, status = pcall(ContentProvider.GetAssetFetchStatus, ContentProvider, winterBody)
+			if ok and status == Enum.AssetFetchStatus.Success then useArt = false end
+		end
+		image.ImageTransparency = if useArt then 0 else 1
+		viewport.ImageTransparency = if useArt then 1 else 0
+	end
+	if winterBody then
+		task.spawn(function()
+			pcall(function() ContentProvider:PreloadAsync({ winterBody }) end)
+			if viewport.Parent and image.Parent then refresh() end
+		end)
 	end
 	image:GetPropertyChangedSignal("IsLoaded"):Connect(refresh)
 	refresh()

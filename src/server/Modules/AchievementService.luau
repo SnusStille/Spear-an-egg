@@ -9,6 +9,7 @@ local PetConfig = require(Shared:WaitForChild("PetConfig"))
 local PlotConfig = require(Shared:WaitForChild("PlotConfig"))
 local EconomyConfig = require(Shared:WaitForChild("EconomyConfig"))
 local ZoneConfig = require(Shared:WaitForChild("ZoneConfig"))
+local farm = require(Shared:WaitForChild("Farm"))
 
 local AchievementService = {}
 
@@ -32,6 +33,14 @@ local function progress(data)
 			world = order
 		end
 	end
+	local mastered = 0
+	if data.Farm and data.Farm.Harvests then
+		for i in farm.Crops do
+			if (data.Farm.Harvests[tostring(i)] or 0) >= farm.Need(i) then
+				mastered += 1
+			end
+		end
+	end
 	local bestGrowth = 0
 	for _, pet in pairs(data.Pets or {}) do
 		if type(pet) == "table" then
@@ -43,6 +52,7 @@ local function progress(data)
 	return {
 		groves = (data.Farm and data.Farm.Zone) or 1,
 		growth = bestGrowth,
+		mastered = mastered,
 		throws = data.TotalThrows,
 		hatches = data.TotalHatches,
 		perfects = data.TotalPerfectThrows,

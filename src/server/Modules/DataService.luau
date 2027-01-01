@@ -11,6 +11,7 @@ local NumberFormat = require(Shared:WaitForChild("NumberFormat"))
 local PowerConfig = require(Shared:WaitForChild("PowerConfig"))
 local EconomyConfig = require(Shared:WaitForChild("EconomyConfig"))
 local PetConfig = require(Shared:WaitForChild("PetConfig"))
+local FarmConfig = require(Shared:WaitForChild("Farm"))
 local MutationConfig = require(Shared:WaitForChild("MutationConfig"))
 local SpearCatalog = require(Shared:WaitForChild("SpearCatalog"))
 local PlotConfig = require(Shared:WaitForChild("PlotConfig"))
@@ -27,7 +28,7 @@ local VipConfig = require(Shared:WaitForChild("VipConfig"))
 -- =====================================================================
 -- Schema: profile tables carry `_schema`. Bump SCHEMA_VERSION when the
 -- shape changes and teach migrateProfile() below to upgrade old saves.
-local SCHEMA_VERSION = 10
+local SCHEMA_VERSION = 11
 local Offline = require(Shared:WaitForChild("OfflineIncomeConfig"))
 local LOAD_MAX_ATTEMPTS = 4
 local SAVE_MAX_ATTEMPTS = 3
@@ -104,7 +105,7 @@ local function createDefaultData()
 		EquippedSpearId = SpearCatalog.Economy.StarterSpearId or "Master_Spear",
 		OwnedSpears = { [SpearCatalog.Economy.StarterSpearId or "Master_Spear"] = true },
 		UnlockedWorlds = { Meadow = true },
-		Farm = { Zone = 1, Progress = 0, Fruit = {} },
+		Farm = { Zone = 1, Progress = 0, Fruit = {}, Giant = {}, Harvests = {}, Blooms = 0, Dry = 0, Basket = { Day=0, Mask=0 } },
 		Pets = {},
 		PlacedPets = {},
 		DiscoveredPets = {},
@@ -415,6 +416,7 @@ function DataService.CreatePetInstance(player, uid, pet)
 	sv:SetAttribute("Size", pet.Size or "Normal")
 	sv:SetAttribute("Visual", pet.Visual or "Normal")
 	sv:SetAttribute("Starheart", pet.Starheart == true)
+	sv:SetAttribute("Sunbloom", pet.Sunbloom == true)
 	sv:SetAttribute("Locked", pet.Locked == true)
 	sv:SetAttribute("Income", tonumber(pet.Income) or 0)
 	sv:SetAttribute("Bonus", tonumber(pet.Bonus) or 0)
@@ -443,6 +445,7 @@ local function refreshExclusiveIncome(player, data)
 	local inventory = player:FindFirstChild("PetInventory")
 	for uid, pet in pairs(exclusive) do
 		local income = PetConfig.RiftIncome(pet.PetId, best, pet.Bonus) * (if pet.Starheart then 1.5 else 1)
+			* (if pet.Sunbloom then FarmConfig.BloomMultiplier else 1)
 		if pet.Income ~= income then
 			pet.Income = income
 			local value = inventory and inventory:FindFirstChild(uid)
@@ -726,7 +729,37 @@ local function migrateProfile(data, fromVersion)
 			if n > 0 then fruit[key], left = n, left - n end
 		end
 	end
-	data.Farm = {Zone = bounded(old.Zone, 1, 29), Progress = bounded(old.Progress, 0, 9), Fruit = fruit}
+	-- v10 -> v11. Completed harvest gates count towards grove mastery.
+	-- A giant count is a subset of Fruit, never extra inventory space.
+	local farm = FarmConfig
+	local giant, harvests = {}, {}
+	local previous = bounded(old.Zone, 1, 29)
+	for i=1,29 do
+		local key = tostring(i)
+		local n = bounded(type(old.Giant)=="table" and old.Giant[key], 0, fruit[key] or 0)
+		if n>0 then giant[key] = n end
+		local count = bounded(type(old.Harvests)=="table" and old.Harvests[key],0,1e9)
+		if fromVersion<11 then
+			if i<previous then count=farm.Need(i)
+			elseif i==previous then count=bounded(old.Progress,0,farm.Need(i)) end
+		end
+		if count>0 then harvests[key]=count end
+	end
+	local basket = if type(old.Basket)=="table" then old.Basket else {}
+	local today=math.floor(os.time()/86400)
+	local zone = farm.Unlocked(data.Power)
+	data.Farm = {Zone=zone, Progress=math.min(harvests[tostring(zone)] or 0,farm.Need(zone)), Fruit=fruit,
+		Basket={Day=today,Mask=if basket.Day==today then bounded(basket.Mask,0,2^29-1) else 0},
+		Giant=giant, Harvests=harvests, Blooms=bounded(old.Blooms,0,1e9), Dry=bounded(old.Dry,0,farm.BloomGuarantee-1)}
+	if fromVersion<11 then
+		for _, pet in pairs(data.Pets) do
+			local spec = type(pet)=="table" and PetConfig.Get(pet.PetId)
+			if spec and spec.WorldId=="Winter" then
+				local updated=MutationConfig.Apply(PetConfig.GetMoneyPerSecond(spec),pet.Size,pet.Visual)
+				pet.Income=math.max(tonumber(pet.Income) or 0,updated*(if pet.Starheart then 1.5 else 1))
+			end
+		end
+	end
 	for _, pet in pairs(data.Pets) do
 		if type(pet) == "table" and pet.GrowthXP ~= nil then
 			pet.GrowthXP = bounded(pet.GrowthXP, 0, 8000)
