@@ -789,6 +789,7 @@ for slot, spec in {
 	pet.Id, pet.Model = spec[1], spec[1]
 	pet.Name, pet.DisplayName = spec[2], spec[2]
 	pet.WorldId, pet.Slot, pet.Limited = "Winter", slot, true
+	if pet.Id == "SantaCrystalDragon" then pet.Rarity, pet.Tier = "Divine", "Divine" end
 	dict[pet.Id] = pet
 	table.insert(PetConfig.WinterPets, pet)
 end

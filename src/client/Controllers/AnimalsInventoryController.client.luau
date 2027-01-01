@@ -195,6 +195,20 @@ local function showActions(name, p)
 	v2 = name
 	flag2 = false
 	rows(value.name, {
+		{ "View in 3D", function()
+			local pet = PetConfig.Get(value.petId)
+			if not pet then return end
+			hidePopup()
+			local bag = LocalPlayer:FindFirstChild("PetInventory")
+			local entry = bag and bag:FindFirstChild(name)
+			require(Shared:WaitForChild("CreatureViewer")).Open({
+				preview = true, petId = pet.Id, name = pet.DisplayName, rarity = pet.Rarity,
+				backLabel = "INVENTORY", nowTitle = "LOCATION", now = if value.placed then "On plot" else "Backpack",
+				visual = entry and entry:GetAttribute("Visual"),
+				withTitle = "INCOME", with = "$" .. NumberFormat.Abbreviate(value.income) .. "/s",
+				note = "Drag to rotate. Scroll or pinch to zoom.",
+			})
+		end },
 		{
 			value.placed and "Pick up" or "Equip",
 			function()

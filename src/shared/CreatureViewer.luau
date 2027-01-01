@@ -3,7 +3,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
-local Workspace = game:GetService("Workspace")
 local GuiService = game:GetService("GuiService")
 local parent = script.Parent
 local UIKit = require(parent:WaitForChild("UIKit"))
@@ -30,20 +29,67 @@ local function tw(instance, duration, goal, p, p2)
 	tween:Play()
 	return tween
 end
-local function part(parent, items)
-	local part2 = Instance.new("Part")
-	part2.Anchored = true
-	part2.CanCollide = false
-	part2.CanQuery = false
-	part2.CanTouch = false
-	part2.CastShadow = false
-	part2.TopSurface, part2.BottomSurface, part2.Material = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth, Enum.Material.SmoothPlastic
-	for k, item in pairs(items) do
-		part2[k] = item
+local function discovered(id)
+	local book = LocalPlayer:FindFirstChild("DiscoveredPets")
+	local entry = book and book:FindFirstChild(id)
+	if entry and (not entry:IsA("BoolValue") or entry.Value) then
+		return true
 	end
-	part2.Parent = parent
-	return part2
+	local bag = LocalPlayer:FindFirstChild("PetInventory")
+	if bag then
+		for _, pet in bag:GetChildren() do
+			if pet:IsA("StringValue") and pet.Value == id then
+				return true
+			end
+		end
+	end
+	return false
 end
+
+-- Keep changes on the clone. The next hatch, placement and shop card
+-- must still use the full colour model.
+local function stage(model, locked)
+	local clone = model:Clone()
+	local animated = PetAnimator.IsAnimated(clone)
+	for _, p in clone:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = not animated or p == clone.PrimaryPart
+			p.CanCollide, p.CanTouch, p.CanQuery = false, false, false
+			if locked then
+				local c = p.Color
+				local value = 0.21 + 0.65 * (0.25 * c.R + 0.6 * c.G + 0.15 * c.B)
+				p.Color = Color3.new(value, value, value)
+				p.Material = Enum.Material.SmoothPlastic
+				p.MaterialVariant = ""
+				p.Reflectance = 0
+				if p:IsA("MeshPart") then
+					p.TextureID = ""
+				end
+				if p:IsA("PartOperation") then
+					p.UsePartColor = true
+				end
+			end
+		elseif locked and p:IsA("SpecialMesh") then
+			p.TextureId = ""
+			p.VertexColor = Vector3.one
+		elseif
+			p:IsA("BaseScript")
+			or p:IsA("Beam")
+			or p:IsA("Trail")
+			or p:IsA("Sound")
+			or p:IsA("ParticleEmitter")
+			or p:IsA("Highlight")
+			or p:IsA("LayerCollector")
+			or (locked and (p:IsA("Decal") or p:IsA("SurfaceAppearance")))
+		then
+			p:Destroy()
+		end
+	end
+	local bounds, size = clone:GetBoundingBox()
+	clone:PivotTo(clone:GetPivot() - bounds.Position)
+	return clone, size
+end
+
 local function text(p, text2, textSize, zIndex, options, thickness)
 	local object = new("TextLabel", {
 		BackgroundTransparency = 1,
@@ -65,144 +111,58 @@ function CreatureViewer.IsOpen(): boolean
 end
 function CreatureViewer.Close(flag)
 	local previousState = currentState
-	if not previousState then return end
+	if not previousState then
+		return
+	end
 	currentState = nil
-	pcall(function() require(script.Parent:WaitForChild("PadKit")).OwnClosed = os.clock() end)
+	pcall(function()
+		require(script.Parent:WaitForChild("PadKit")).OwnClosed = os.clock()
+	end)
 	for _, conn in ipairs(previousState.conns) do
 		conn:Disconnect()
 	end
-	local currentCamera = Workspace.CurrentCamera
-	if previousState.black then previousState.black.BackgroundTransparency = 0 end
-	pcall(PetAnimator.Destroy, previousState.handle)
-	previousState.folder:Destroy()
-	currentCamera.CameraType, currentCamera.FieldOfView, currentCamera.CFrame = previousState.camType, previousState.fov, previousState.camCF
-	for k, v in pairs(previousState.hidden) do
-		if k.Parent and v then k.Enabled = true end
-	end
-	for k, enabled in pairs(previousState.fx) do
-		if k.Parent then k.Enabled = enabled end
+	if previousState.handle then
+		pcall(PetAnimator.Destroy, previousState.handle)
 	end
 	previousState.gui:Destroy()
-	if previousState.o.onClose and not flag then task.spawn(previousState.o.onClose) end
+	if previousState.o.onClose and not flag then
+		task.spawn(previousState.o.onClose)
+	end
 end
 
 function CreatureViewer.Open(data): boolean
-	if currentState then CreatureViewer.Close(true) end
+	if currentState then
+		CreatureViewer.Close(true)
+	end
 	local pets = ReplicatedStorage:WaitForChild("Assets"):FindFirstChild("Pets")
 	local model = pets and pets:FindFirstChild(data.petId)
-	if not model or not model:IsA("Model") then return false end
-	local currentCamera = Workspace.CurrentCamera
+	if not model or not model:IsA("Model") then
+		return false
+	end
 	local look = data.look or {}
 	local edge = look.edge or fromRGB(200, 150, 255)
 	local glow = look.glow or fromRGB(170, 90, 255)
 	local reducedMotionEnabled = GuiService.ReducedMotionEnabled
-	local state = {
-		o = data,
-		conns = {},
-		hidden = {},
-		fx = {},
-		camType = currentCamera.CameraType,
-		fov = currentCamera.FieldOfView,
-		camCF = currentCamera.CFrame,
-	}
+	local locked = not discovered(data.petId)
+	local clone, span = stage(model, locked)
+	if span.Magnitude < 0.001 then
+		clone:Destroy()
+		return false
+	end
+	local gui = new("ScreenGui", {
+		Name = "CreatureViewer",
+		ResetOnSpawn = false,
+		IgnoreGuiInset = true,
+		DisplayOrder = 400,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	}, LocalPlayer:WaitForChild("PlayerGui"))
+	local state = { o = data, conns = {}, gui = gui }
 	currentState = state
-
-	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
-	for _, screenGui in ipairs(playerGui:GetChildren()) do
-		if screenGui:IsA("ScreenGui") and screenGui.Enabled then
-			state.hidden[screenGui] = true
-			screenGui.Enabled = false
-		end
-	end
-	for _, child in ipairs(game:GetService("Lighting"):GetChildren()) do
-		if child:IsA("BlurEffect") or child:IsA("DepthOfFieldEffect") then
-			state.fx[child] = child.Enabled
-			child.Enabled = false
-		end
-	end
-
-	local creatureViewer = Instance.new("Folder")
-	creatureViewer.Name = "CreatureViewer"
-	creatureViewer.Parent = Workspace
-	state.folder = creatureViewer
-	local clone = model:Clone()
-	for _, part2 in ipairs(clone:GetDescendants()) do
-		if part2:IsA("BasePart") then
-			part2.CanCollide, part2.CanQuery, part2.CanTouch = false, false, false
-			if part2 == clone.PrimaryPart or part2.Name == "RootPart" then part2.Anchored = true end
-		end
-	end
-	clone:PivotTo(CFrame.new(Vector3.new(0, 2400, 900)) * CFrame.Angles(0, math.pi, 0))
-	clone.Parent = creatureViewer
-	local revealSize = clone:GetAttribute("RevealSize")
-	local revealCenter = clone:GetAttribute("RevealCenter")
-	local cframe, vector = clone:GetBoundingBox()
-	if typeof(revealSize) == "Vector3" and typeof(revealCenter) == "Vector3" then
-		vector = revealSize
-		cframe = CFrame.new(clone:GetPivot() * revealCenter)
-	end
-	local y = vector.Y
-	local y2 = cframe.Position.Y - y / 2
-	local max = math.max(vector.X, vector.Z)
-	local max2 = math.max(max * 0.75, y * 0.42)
-	part(creatureViewer, {
-		Name = "Podium",
-		Shape = Enum.PartType.Cylinder,
-		Size = newVector3(y * 0.05, max2 * 2, max2 * 2),
-		CFrame = CFrame.new(0, y2 - y * 0.025, 900) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = fromRGB(40, 24, 72),
-	})
-	part(creatureViewer, {
-		Name = "Rim",
-		Shape = Enum.PartType.Cylinder,
-		Size = newVector3(y * 0.022, max2 * 2.05, max2 * 2.05),
-		CFrame = CFrame.new(0, y2 - y * 0.03, 900) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = edge,
-		Material = Enum.Material.Neon,
-	})
-	part(creatureViewer, {
-		Name = "Base",
-		Shape = Enum.PartType.Cylinder,
-		Size = newVector3(y * 0.12, max2 * 2.3, max2 * 2.3),
-		CFrame = CFrame.new(0, y2 - y * 0.11, 900) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = fromRGB(22, 13, 42),
-	})
-
-	local function lamp(position, color, brightness)
-		local part2 = part(creatureViewer, {
-			Name = "Lamp",
-			Size = Vector3.new(0.2, 0.2, 0.2),
-			Transparency = 1,
-			Position = position,
-		})
-		local pointLight = Instance.new("PointLight")
-		pointLight.Color = color
-		pointLight.Range = 60
-		pointLight.Brightness = brightness
-		pointLight.Shadows = false
-		pointLight.Parent = part2
-	end
-	for _, v in ipairs({ 0.2, 0.55, 0.95 }) do
-		local y3 = y2 + y * v
-		lamp(newVector3(0 - max * 0.8, y3, max * 0.95 + 900), fromRGB(255, 244, 230), 1.15)
-		lamp(newVector3(max * 0.95 + 0, y3, max * 0.6 + 900), glow:Lerp(white, 0.45), 0.8)
-		lamp(newVector3(0, y3, 900 - max * 1.1), edge, 1.4)
-	end
-
-	local part2 = part(creatureViewer, { Name = "Backdrop", Size = Vector3.new(8, 8, 1), Color = fromRGB(10, 5, 20) })
-	local object = new("SurfaceGui", {
-		Face = Enum.NormalId.Back,
-		SizingMode = Enum.SurfaceGuiSizingMode.FixedSize,
-		CanvasSize = Vector2.new(1600, 900),
-		LightInfluence = 0,
-		Brightness = 1,
-		ClipsDescendants = true,
-	}, part2)
-	local object2 = new(
-		"Frame",
-		{ Size = UDim2.fromScale(1, 1), BackgroundColor3 = white, BorderSizePixel = 0 },
-		object
-	)
+	local object2 = new("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = white,
+		BorderSizePixel = 0,
+	}, gui)
 	new("UIGradient", {
 		Rotation = 90,
 		Color = ColorSequence.new({
@@ -231,23 +191,33 @@ function CreatureViewer.Open(data): boolean
 		Size = UDim2.fromOffset(1500, 1500),
 		ZIndex = 2,
 	}, object2)
-	state.handle = PetAnimator.New(clone)
-
-	local gui = new("ScreenGui", {
-		Name = "CreatureViewer",
-		ResetOnSpawn = false,
-		IgnoreGuiInset = true,
-		DisplayOrder = 80,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, playerGui)
-	state.gui = gui
+	local viewport = new("ViewportFrame", {
+		Name = "Turntable",
+		BackgroundTransparency = 1,
+		ZIndex = 2,
+		Ambient = if locked then fromRGB(150, 150, 150) else fromRGB(180, 183, 211),
+		LightColor = if locked then white else fromRGB(255, 244, 227),
+		LightDirection = Vector3.new(0.45, -0.75, 0.72),
+		Size = UDim2.fromScale(0.6, 0.9),
+	}, gui)
+	local camera = new("Camera", { FieldOfView = 36 }, viewport)
+	viewport.CurrentCamera = camera
+	local world = new("WorldModel", {}, viewport)
+	clone.Parent = world
+	if not locked and data.visual then
+		require(parent:WaitForChild("VisualMutation")).ApplyAsync(clone, data.petId, data.visual)
+	end
+	local ok, handle = pcall(PetAnimator.New, clone)
+	if ok then
+		state.handle = handle
+	end
 	local instance = new("TextButton", {
 		Name = "Turn",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		Text = "",
 		AutoButtonColor = false,
-		ZIndex = 1,
+		ZIndex = 3,
 	}, gui)
 	instance:SetAttribute("NoUIFeedback", true)
 	local object4 = new("Frame", {
@@ -288,7 +258,9 @@ function CreatureViewer.Open(data): boolean
 		position = UDim2.fromScale(0.5, 0.5),
 		z = 21,
 		px = 54,
-		onClick = function() CreatureViewer.Close() end,
+		onClick = function()
+			CreatureViewer.Close()
+		end,
 	})
 	local instance2 = text(
 		gui,
@@ -389,30 +361,43 @@ function CreatureViewer.Open(data): boolean
 		)
 		text(object11, data.badge, 30, 9, { Size = UDim2.fromScale(1, 1) }, 3)
 	end
-	text(object5, data.note or "", 17, 6, {
-		Position = UDim2.fromOffset(2, 300),
-		Size = UDim2.fromOffset(396, 42),
-		TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		TextColor3 = fromRGB(222, 208, 246),
-	}, 2)
+	text(
+		object5,
+		if locked then "Undiscovered • Collect this pet to reveal its colours." else data.note or "",
+		17,
+		6,
+		{
+			Position = UDim2.fromOffset(2, 300),
+			Size = UDim2.fromOffset(396, 42),
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			TextColor3 = fromRGB(222, 208, 246),
+		},
+		2
+	)
 
 	local resetView
 	local debounce = false
 	local function show()
-		if data.preview then
-			if resetView then resetView() end
+		if data.preview or not state.handle then
+			if resetView then
+				resetView()
+			end
 			return
 		end
-		if debounce or currentState ~= state then return end
+		if debounce or currentState ~= state then
+			return
+		end
 		debounce = true
 		local v = state.handle and PetAnimator.Play(state.handle, "Special", 0.2)
-		task.delay(if v and v.Length > 0 then v.Length + 0.3 else 2.5, function() debounce = false end)
+		task.delay(if v and v.Length > 0 then v.Length + 0.3 else 2.5, function()
+			debounce = false
+		end)
 	end
 	UIKit.Button(object5, {
 		name = "Move",
-		text = if data.preview then "RESET VIEW" else "SHOW ITS MOVE",
+		text = if data.preview or not state.handle then "RESET VIEW" else "SHOW ITS MOVE",
 		textSize = 26,
 		colors = UIKit.C.Purple,
 		size = UDim2.fromOffset(400, 56),
@@ -423,11 +408,22 @@ function CreatureViewer.Open(data): boolean
 
 	local button = UIKit.Button(object5, {
 		name = if data.preview then "Back" else "Buy",
-		text = if data.preview then "BACK TO SHOP" else tostring(if data.price then LivePrice.Display(data.price) else ""),
-		textSize = 38, icon = if data.preview then nil else ShopFxAssets.Robux,
-		iconPx = 42, colors = UIKit.C.Green, size = UDim2.fromOffset(400, 72), position = UDim2.fromOffset(0, 418), z = 7,
+		text = if data.preview
+			then (data.backLabel or "BACK TO SHOP")
+			else tostring(if data.price then LivePrice.Display(data.price) else ""),
+		textSize = 38,
+		icon = if data.preview then nil else ShopFxAssets.Robux,
+		iconPx = 42,
+		colors = UIKit.C.Green,
+		size = UDim2.fromOffset(400, 72),
+		position = UDim2.fromOffset(0, 418),
+		z = 7,
 		onClick = function()
-			if data.preview then CreatureViewer.Close() elseif data.onBuy then data.onBuy() end
+			if data.preview then
+				CreatureViewer.Close()
+			elseif data.onBuy then
+				data.onBuy()
+			end
 		end,
 	})
 	if data.price then
@@ -438,14 +434,18 @@ function CreatureViewer.Open(data): boolean
 				button.setText(if shown == "OFF" then "NOT FOR SALE" else tostring(shown))
 				button.setColors(if forSale then UIKit.C.Green else UIKit.C.Grey)
 				local icon = button.face:FindFirstChild("Icon")
-				if icon then icon.Visible = forSale end
+				if icon then
+					icon.Visible = forSale
+				end
 				button.label.Position = UDim2.fromOffset(if forSale then 52 else 0, 0)
 				button.label.Size = UDim2.new(1, if forSale then -52 else 0, 1, 0)
 				return true
 			end
 			return false
 		end)
-		if unbind then object5.Destroying:Once(unbind) end
+		if unbind then
+			object5.Destroying:Once(unbind)
+		end
 	end
 	state.black = new("Frame", {
 		Size = UDim2.fromScale(1, 1),
@@ -465,74 +465,117 @@ function CreatureViewer.Open(data): boolean
 		angle, angle2, v, sum, v2, elapsed = 0.35, 0.05, 0, 1, 1, 0
 	end
 	local currentInput, position, v3
-	table.insert(state.conns, instance.InputBegan:Connect(function(input)
-		if
-			input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch
-		then
-			local inputPosition = input.Position
-			currentInput = input
-			position = inputPosition
-			v = 0
-			tw(instance2, 0.4, { TextTransparency = 1 })
-			local uiStroke = instance2:FindFirstChildOfClass("UIStroke")
-			if uiStroke then
-				tw(uiStroke, 0.4, { Transparency = 1 })
+	table.insert(
+		state.conns,
+		instance.InputBegan:Connect(function(input)
+			if
+				input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch
+			then
+				local inputPosition = input.Position
+				currentInput = input
+				position = inputPosition
+				v = 0
+				tw(instance2, 0.4, { TextTransparency = 1 })
+				local uiStroke = instance2:FindFirstChildOfClass("UIStroke")
+				if uiStroke then
+					tw(uiStroke, 0.4, { Transparency = 1 })
+				end
 			end
-		end
-	end))
-	table.insert(state.conns, UserInputService.InputChanged:Connect(function(input)
-		if
-			currentInput
-			and (
-				input == currentInput
-				or currentInput.UserInputType == Enum.UserInputType.MouseButton1
-					and input.UserInputType == Enum.UserInputType.MouseMovement
-			)
-		then
-			local offset = input.Position - position
-			position = input.Position
-			local v4 = 5.2 / math.max(400, currentCamera.ViewportSize.Y)
-			angle -= offset.X * v4
-			v = -offset.X * v4 * 40
-			angle2 = math.clamp(angle2 + offset.Y * v4 * 0.5, -0.12, 0.6)
-			elapsed = 0
-		elseif input.UserInputType == Enum.UserInputType.MouseWheel then
-			v2 = math.clamp(v2 - input.Position.Z * 0.1, 0.55, 1.25)
-		end
-	end))
-	table.insert(state.conns, UserInputService.InputEnded:Connect(function(input)
-		if currentInput and (input == currentInput or input.UserInputType == currentInput.UserInputType) then
-			currentInput = nil
-		end
-	end))
-	table.insert(state.conns, UserInputService.TouchPinch:Connect(function(_, scale, _, state)
-		if state == Enum.UserInputState.Begin then v3 = v2 end
-		if v3 and scale > 0 then v2 = math.clamp(v3 / scale, 0.55, 1.25) end
-	end))
-	table.insert(state.conns, UserInputService.InputBegan:Connect(function(input)
-		if input.KeyCode == Enum.KeyCode.ButtonB or input.KeyCode == Enum.KeyCode.Escape then
-			CreatureViewer.Close()
-		elseif input.KeyCode == Enum.KeyCode.ButtonX then
-			show()
-		end
-	end))
-	table.insert(state.conns, LocalPlayer:GetAttributeChangedSignal("IsThrowing"):Connect(function()
-		if LocalPlayer:GetAttribute("IsThrowing") == true then CreatureViewer.Close(true) end
-	end))
-	table.insert(state.conns, LocalPlayer.CharacterAdded:Connect(function()
-		CreatureViewer.Close(true)
-	end))
-	local vector3 = newVector3(0, y2 + y * 0.5, 900)
+		end)
+	)
+	table.insert(
+		state.conns,
+		UserInputService.InputChanged:Connect(function(input)
+			if
+				currentInput
+				and (
+					input == currentInput
+					or currentInput.UserInputType == Enum.UserInputType.MouseButton1
+						and input.UserInputType == Enum.UserInputType.MouseMovement
+				)
+			then
+				local offset = input.Position - position
+				position = input.Position
+				local v4 = 5.2 / math.max(400, gui.AbsoluteSize.Y)
+				angle -= offset.X * v4
+				v = -offset.X * v4 * 40
+				angle2 = math.clamp(angle2 + offset.Y * v4 * 0.5, -0.12, 0.6)
+				elapsed = 0
+			elseif input.UserInputType == Enum.UserInputType.MouseWheel then
+				v2 = math.clamp(v2 - input.Position.Z * 0.1, 0.55, 1.25)
+			end
+		end)
+	)
+	table.insert(
+		state.conns,
+		UserInputService.InputEnded:Connect(function(input)
+			if currentInput and (input == currentInput or input.UserInputType == currentInput.UserInputType) then
+				currentInput = nil
+			end
+		end)
+	)
+	table.insert(
+		state.conns,
+		UserInputService.TouchPinch:Connect(function(_, scale, _, state)
+			if state == Enum.UserInputState.Begin then
+				v3 = v2
+			end
+			if v3 and scale > 0 then
+				v2 = math.clamp(v3 / scale, 0.55, 1.25)
+			end
+		end)
+	)
+	table.insert(
+		state.conns,
+		UserInputService.InputBegan:Connect(function(input)
+			if input.KeyCode == Enum.KeyCode.ButtonB or input.KeyCode == Enum.KeyCode.Escape then
+				CreatureViewer.Close()
+			elseif input.KeyCode == Enum.KeyCode.ButtonX then
+				show()
+			end
+		end)
+	)
+	table.insert(
+		state.conns,
+		LocalPlayer:GetAttributeChangedSignal("IsThrowing"):Connect(function()
+			if LocalPlayer:GetAttribute("IsThrowing") == true then
+				CreatureViewer.Close(true)
+			end
+		end)
+	)
+	table.insert(
+		state.conns,
+		LocalPlayer.CharacterAdded:Connect(function()
+			CreatureViewer.Close(true)
+		end)
+	)
 	local startTime = os.clock()
-	currentCamera.CameraType = Enum.CameraType.Scriptable
-	table.insert(state.conns, RunService.RenderStepped:Connect(function(dt)
-		if currentState ~= state then return end
-		local viewportSize = currentCamera.ViewportSize
-		local scale = math.clamp(math.min((viewportSize.Y - 40) / 600, viewportSize.X * 0.42 / 400), 0.42, 1.15)
-		local scale2 = math.clamp(scale, 0.75, 1)
+	local function render(dt)
+		if currentState ~= state then
+			return
+		end
+		local viewportSize = gui.AbsoluteSize
+		local w, h = viewportSize.X, viewportSize.Y
+		if w <= 0 or h <= 0 then
+			return
+		end
+		local tall = w < h * 0.92
+		local scale = if tall
+			then math.min((w - 32) / 400, h * 0.49 / 500, 1)
+			else math.min((h - 55) / 606, w * 0.42 / 400, 1.15)
+		scale = math.max(0.3, scale)
 		object6.Scale = scale
-		object8.Scale = scale2
+		object8.Scale = math.clamp(scale, 0.7, 1)
+		object5.AnchorPoint = if tall then Vector2.new(0.5, 1) else Vector2.new(1, 0.5)
+		object5.Position = if tall then UDim2.new(0.5, 0, 1, -14) else UDim2.new(1, -22, 0.5, 23)
+		object4.Visible = not tall
+		local width = if tall then w else math.max(1, w - 400 * scale - 36)
+		local height = math.max(1, h - (if tall then scale * 500 + 88 else 58))
+		viewport.Position = UDim2.fromOffset(0, 20)
+		viewport.Size = UDim2.fromOffset(width, height)
+		instance2.Position = UDim2.fromOffset(width * 0.5, height + 49)
+		object3.Position = UDim2.fromOffset(width * 0.5, height * 0.5 + 20)
 		local gamepadState = UserInputService.GamepadEnabled
 			and UserInputService:GetGamepadState(Enum.UserInputType.Gamepad1)
 		if gamepadState then
@@ -552,29 +595,22 @@ function CreatureViewer.Open(data): boolean
 			end
 		end
 		sum += (v2 - sum) * (1 - math.exp(-dt * 9))
-		currentCamera.FieldOfView = 42
-		local ratio = viewportSize.X / math.max(1, viewportSize.Y)
-
-		local product = math.max(y * 0.62 / 0.3838640350354158, max * 0.62 / (0.3838640350354158 * ratio * 0.6))
-			* sum
-			* (math.exp(-(os.clock() - startTime) * 3) * 0.12 + 1)
-		local vector3_2 = newVector3(
-			math.sin(angle) * math.cos(angle2),
-			math.sin(angle2),
-			math.cos(angle) * math.cos(angle2)
-		)
-		local position = vector3 + vector3_2 * product
-		local cframe = CFrame.lookAt(position, vector3)
-		local v4 = product * 0.3838640350354158 * ratio * 0.33
-		currentCamera.CFrame = cframe + cframe.RightVector * v4
-		currentCamera.Focus = CFrame.new(vector3)
-		local sum2 = product + math.max(max, max2) * 1.7
-		part2.Size = newVector3(sum2 * 0.3838640350354158 * ratio * 2.3, sum2 * 0.3838640350354158 * 2.3, 1)
-		part2.CFrame = currentCamera.CFrame * CFrame.new(0, 0, -sum2)
-		if not reducedMotionEnabled then object3.Rotation = (os.clock() - startTime) * 5 end
-	end))
+		-- Fit the entire turntable, including wide wings and offset pivots.
+		local halfAngle = math.atan(math.tan(math.rad(18)) * math.min(1, width / height))
+		local distance = math.max(0.65, span.Magnitude * 0.518 * sum / math.sin(halfAngle))
+		local direction =
+			newVector3(-math.sin(angle) * math.cos(angle2), math.sin(angle2), -math.cos(angle) * math.cos(angle2))
+		camera.CFrame = CFrame.lookAt(direction * distance, Vector3.zero)
+		if not reducedMotionEnabled then
+			object3.Rotation = (os.clock() - startTime) * 5
+		end
+	end
+	render(0)
+	table.insert(state.conns, RunService.RenderStepped:Connect(render))
 	UIFeedback.Play("Popup")
-	task.delay(1.1, show)
+	if not data.preview and state.handle then
+		task.delay(1.1, show)
+	end
 	return true
 end
 

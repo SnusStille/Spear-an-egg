@@ -605,6 +605,22 @@ do
 					status = label(foot, 1, 1, 144, 32, 18, white, ""),
 				}
 				cards[i] = c
+				if not spec.Hearts then
+					local inspect = new("TextButton", cell, {
+						Name = "InspectReward", Text = "", ZIndex = 8,
+						BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1),
+					})
+					inspect.Activated:Connect(function()
+						if pending or not shop.Visible then return end
+						require(Storage.Shared:WaitForChild("CreatureViewer")).Open({
+							preview = true, petId = spec.Id, name = spec.DisplayName,
+							rarity = spec.Rarity, look = { edge = spec.Tint },
+							nowTitle = "DRAGON WINS", now = (progress.wins or 0) .. " / " .. spec.Goal,
+							withTitle = "BASE INCOME", with = Pets.GetDisplayIncomeText(spec),
+							note = "Drag to rotate. Scroll or pinch to zoom.",
+						})
+					end)
+				end
 			end
 			if not c.picture then
 				if spec.Hearts then
@@ -659,6 +675,21 @@ do
 	local forward = button(choiceBox, 427, 67, 56, 52, violet, "›")
 	local use, applyText, applyStyle = button(choiceBox, 24, 237, 449, 47, gold, "APPLY")
 	local pets, index, portrait = {}, 1, nil
+	local inspect = new("TextButton",choiceBox,{
+		Name="InspectSelected", Text="", BackgroundTransparency=1, Position=pos(76,35), Size=pos(345,123), ZIndex=6,
+	})
+	inspect.Activated:Connect(function()
+		local item = pets[index]
+		if not item or pending or not shop.Visible then return end
+		local pet = Pets.Get(item.id)
+		if not pet then return end
+		require(Storage.Shared:WaitForChild("CreatureViewer")).Open({
+			preview=true, petId=item.id, name=pet.DisplayName, rarity=pet.Rarity,
+			visual=item.visual, nowTitle="CURRENT INCOME", now=Numbers.Money(item.rate).."/s",
+			withTitle="WITH STARHEART", with=Numbers.Money(item.rate * 1.5).."/s",
+			note="Drag to rotate. Scroll or pinch to zoom.",
+		})
+	end)
 	local function draw()
 		local item = pets[index]
 		local quantity = progress.hearts or 0
@@ -885,6 +916,27 @@ for i = 1, 9 do
 	})
 end
 local health = label(meter, 0, 0, 390, 25, 19, white, "")
+-- A hit may arrive before its replicated attributes. Use the latest server
+-- revision in the current fight and never roll HP backwards on late packets.
+function extra.hp()
+	local snap = extra.snapshot
+	if snap and snap.ends == remote:GetAttribute("Ends") and snap.serial > (remote:GetAttribute("BossSerial") or 0) then
+		return snap.hp, snap.max
+	end
+	return remote:GetAttribute("HP") or 0, remote:GetAttribute("MaxHP") or 0
+end
+function extra.paintHP(hp, cap)
+	local fraction = math.clamp(hp / math.max(1, cap), 0, 1)
+	fill.Size = UDim2.fromScale(fraction, 1)
+	fill.BackgroundColor3 = if fraction <= 1 / 3 then rgb(255, 156, 111) else white
+	health.Text = ("%d / %d HP"):format(hp, cap)
+end
+remote:GetAttributeChangedSignal("HP"):Connect(function()
+	if gui.Enabled then
+		extra.paintHP(extra.hp())
+	end
+end)
+
 local recap = panel(gui, 0, 0, 440, 92, violet)
 recap.AnchorPoint = Vector2.new(0.5, 0)
 recap.Position = UDim2.new(0.5, 0, 0, 8)
@@ -894,6 +946,7 @@ local recapScale = new("UIScale", recap, {})
 local resultName = label(recap, 8, 5, 424, 27, 21, gold, "")
 local resultStats = label(recap, 8, 35, 424, 22, 17, white, "")
 local resultReward = label(recap, 8, 60, 424, 23, 17, mint, "")
+local bestPlayer = label(recap, 8, 86, 424, 22, 16, gold, "")
 local recapUntil = 0
 local function showResult(report)
 	resultName.Text = if report.won then "VOID DRAGON DEFEATED" else "THE DRAGON ESCAPED"
@@ -907,7 +960,13 @@ local function showResult(report)
         elseif not report.won then "Next hunt on the hour or half hour"
 		elseif not report.inRange then "Too far away at victory. Stay near the star."
 		else "Win already recorded this cycle"
-	recapUntil = now() + 5.5
+	if report.heart then resultReward.Text ..= "   •   +1 STARHEART" end
+	bestPlayer.Visible = report.mvp ~= nil
+	recap.Size = pos(440,if report.mvp then 119 else 92)
+	if report.mvp then
+		bestPlayer.Text = ("★  MVP   %s   •   %d DAMAGE"):format(report.mvp,report.best)
+	end
+	recapUntil = now() + 6.5
 end
 local markedUntil = 0
 local lastRoar = 0
@@ -989,7 +1048,7 @@ end
 
 -- Only confirmed strikes from the server create a local impact.
 local lastStrike, streak, lastGrowl, recoil = -10, 0, -20, 0
-local function numberBurst(at, damage, critical)
+local function numberBurst(at, damage, critical, action)
 	local t = now()
 	streak = if t - lastStrike < 2.25 then streak + 1 else 1
 	lastStrike = t
@@ -1004,7 +1063,7 @@ local function numberBurst(at, damage, critical)
 	local line = label(tag, 0, 26, 270, 66, if critical then 55 else 43, white,
 		(if critical then "✦ " else "") .. "−" .. damage)
 	local badge = label(tag, 0, 1, 270, 27, 21, tint,
-		(if critical then "CRITICAL" else "HIT") .. (if streak > 1 then "  •  " .. streak .. " IN A ROW" else ""))
+		(action or (if critical then "CRITICAL" else "HIT")) .. (if streak > 1 then "  •  " .. streak .. " IN A ROW" else ""))
 	line:FindFirstChildOfClass("UIStroke").Thickness = 3
 	huntSound("9120629501", if critical then 1.72 else 1.04 + math.min(streak, 8)*0.054, if critical then 0.38 else 0.2)
 	if t - lastGrowl >= 8 and (critical or streak % 5 == 0) then
@@ -1088,7 +1147,7 @@ local function fly(shooter, origin, damage, critical, blocked)
 	end
 	spear.Parent = start
 	Debris:AddItem(spear, 1.4)
-	local seconds = math.clamp((target - from).Magnitude / 119, 0.32, 0.72)
+	local seconds = math.clamp((target - from).Magnitude / 305, 0.14, 0.29)
 	local elapsed = 0
 	local side = (target - from):Cross(Vector3.yAxis)
 	if side.Magnitude > 0.01 then
@@ -1112,9 +1171,6 @@ local function fly(shooter, origin, damage, critical, blocked)
 	spear:Destroy()
 	if fx == start then
 		spark(target, tint, if critical then 15 else 8)
-		if shooter == me then
-			numberBurst(target, damage, critical)
-		end
 	end
 end
 local function burst(at, group, loop)
@@ -1208,7 +1264,7 @@ local function meteor(at, deadline, radius)
 	local tongue = king and king:FindFirstChild("Tongue2", true)
 	local origin
 	local release = start + (deadline - start) * 0.42
-	while visit == fx and king and orb.Parent and now() < deadline do
+	while visit == fx and king and orb.Parent and now() < deadline and (remote:GetAttribute("LandsAt") or 0) == 0 do
 		local t = now()
 		if t < release then
 			local charge = math.clamp((t - start) / (release - start), 0, 1)
@@ -1241,7 +1297,7 @@ local function meteor(at, deadline, radius)
 		flame.Size = orb.Size * (1.55 + 0.10 * math.sin(27 * t))
 		Run.RenderStepped:Wait()
 	end
-	if visit ~= fx or not king or not orb.Parent then
+	if visit ~= fx or not king or not orb.Parent or (remote:GetAttribute("LandsAt") or 0) > 0 then
 		orb:Destroy()
 		mark:Destroy()
 		fillZone:Destroy()
@@ -1381,11 +1437,206 @@ local function guideStille(point)
 	end
 	guide = target
 end
+-- Use the same contact callbacks, weapon stances and finishing moves as Giant Egg.
+-- Only the owner sends an input. Damage, chain count and range live on the server.
+function extra.melee(fighter, heart, crush, deadline)
+	local char = fighter.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+	local sent = false
+	local function contact()
+		if
+			sent
+			or fighter ~= me
+			or not gui.Enabled
+			or me.Character ~= char
+			or remote:GetAttribute("Ends") ~= deadline
+			or (remote:GetAttribute("HP") or 0) <= 0
+		then
+			return
+		end
+		sent = true
+		remote:FireServer("Clash", deadline)
+	end
+	-- An unsupported rig or missing contact marker should never strand a round.
+	local ok, played = pcall(function()
+		local module = script.Parent.ThrowModules.TrainCombat
+		local combat, moves = require(module), require(module.Moves)
+		local weapon = combat.Weapon(char)
+		if not weapon then
+			return false
+		end
+		local entry = moves.Stance[weapon.class]
+		local reach = entry.reach * root.Size.Y / 2 + entry.lead * weapon.unit
+		local function direction()
+			local diff = heart - root.Position
+			local flat = Vector3.new(diff.X, 0, diff.Z)
+			return if flat.Magnitude > 0.1 then flat.Unit else Vector3.zAxis
+		end
+		local function tip(up, side)
+			local fwd = direction()
+			return root.Position
+				+ fwd * reach
+				+ Vector3.yAxis * (1 + (up or 0) * 1.25)
+				+ fwd:Cross(Vector3.yAxis) * ((side or 0) * 1.1)
+		end
+		local state = {
+			weapon = weapon,
+			class = weapon.class,
+			center = heart,
+			out = -direction(),
+			outw = -direction(),
+			tip = tip,
+			roam = false,
+			follow = true,
+			quiet = fighter ~= me,
+			color = violet,
+			light = mint,
+			interval = if weapon.class == "heavy" then 0.57 else 0.44,
+			onContact = contact,
+		}
+		extra.combat = combat
+		extra.fighters[char] = true
+		if crush then
+			-- One finishing jump in place. The Giant Egg orbit would cross the sword.
+			local ends = { wyrm = "wyrmFall", standard = "surgeEnd", dual = "twinEnd", heavy = "overhead" }
+			state.plan = function()
+				return { { a = 0, t = 0.46, hop = 3.7, move = ends[weapon.set] or ends[weapon.class] or "surgeEnd" } }
+			end
+			state.side = function()
+				return { ang = 0, tip = tip }
+			end
+			state.colorOf = function()
+				return gold, white
+			end
+			state.onHit = contact
+			return combat.Surge(char, state)
+		end
+		return combat.Attack(char, state)
+	end)
+	if not ok or not played then
+		contact()
+	elseif fighter == me then
+		task.delay(if crush then 0.56 else 0.38, contact)
+	end
+end
+
+extra.fighters = {}
+function extra.clearCore()
+	if extra.core then
+		extra.core:Destroy()
+		extra.core, extra.hint, extra.facets = nil, nil, nil
+	end
+	for char in extra.fighters do
+		pcall(extra.combat.Kill, char)
+	end
+	table.clear(extra.fighters)
+	extra.combo, extra.landing, extra.snapshot = 0, nil, nil
+end
+
+-- Layered rim, white centre and falling sparks inspired by Tree's TitanFight.
+function extra.impact(at, crush, link)
+	if not fx then
+		return
+	end
+	local tint = if crush then gold elseif link then mint else violet
+	spark(at, tint, if crush then 12 else 5)
+	huntSound("9120629501", if crush then 0.78 else 1.48, if crush then 0.46 else 0.19)
+	if Gui.ReducedMotionEnabled then
+		return
+	end
+	local pin = inert("TitanFlash", at, fx, tint)
+	pin.Transparency = 1
+	local facing = workspace.CurrentCamera
+	if facing then
+		pin.CFrame = CFrame.lookAt(at, facing.CFrame.Position)
+	end
+	local angle = NumberRange.new(math.random(0, 89))
+	for i, colour in { tint, white } do
+		local size = if i == 1 then 8 else 4
+		local star = new("ParticleEmitter", pin, {
+			Name = if i == 1 then "Rim" else "Core",
+			Texture = ShopFx.Sparkle,
+			Enabled = false,
+			Speed = NumberRange.new(0),
+			Lifetime = NumberRange.new(0.21),
+			LightEmission = 1,
+			Size = NumberSequence.new(if crush then size * 1.6 else size, 0),
+			Rotation = angle,
+			Color = ColorSequence.new(colour),
+			ZOffset = i,
+		})
+		star:Emit(1)
+	end
+	local chips = new("ParticleEmitter", pin, {
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Enabled = false,
+		Speed = NumberRange.new(14, 32),
+		Lifetime = NumberRange.new(0.2, 0.48),
+		Drag = 3,
+		EmissionDirection = Enum.NormalId.Front,
+		SpreadAngle = Vector2.new(75, 75),
+		Acceleration = Vector3.new(0, -62, 0),
+		LightEmission = 1,
+		Size = NumberSequence.new(1.4, 0),
+		Color = ColorSequence.new(white, tint),
+	})
+	chips:Emit(if crush then 22 else 9)
+	Debris:AddItem(pin, 0.65)
+end
+
+function extra.expose(heart, t, near)
+	if not fx then
+		return
+	end
+	if not extra.core then
+		local core = inert("StarfallHeart", heart, fx, gold)
+		extra.core = core
+		core.Transparency = 1
+		-- An upright cut-gem heart, two luminous lobes and a gold edge.
+		extra.facets = {}
+		for i, offset in { Vector3.zero, Vector3.new(-0.8, 0.78, 0), Vector3.new(0.8, 0.78, 0) } do
+			local width = if i == 1 then 2.45 else 1.62
+			local piece = inert("Facet", heart, core, gold)
+			local jewel = inert("Ruby", heart, core, rgb(255, 73, 125))
+			piece.Size = Vector3.new(width, width, 1.35)
+			jewel.Size = Vector3.new(width - 0.29, width - 0.29, 1.51)
+			table.insert(extra.facets, { piece, jewel, CFrame.new(offset) * CFrame.Angles(0, 0, math.pi / 4) })
+		end
+		new("PointLight", core, { Color = gold, Range = 15, Brightness = 2 })
+		local tag = new("BillboardGui", core, {
+			Name = "Break",
+			AlwaysOnTop = true,
+			Adornee = core,
+			Size = pos(200, 40),
+			MaxDistance = 135,
+			StudsOffsetWorldSpace = Vector3.new(0, 4.7, 0),
+		})
+		extra.hint = label(tag, 0, 0, 200, 40, 19, gold, "")
+		burst(heart, "Shards")
+		huntSound("511715134", 0.67, 0.43)
+	end
+	local beat = if Gui.ReducedMotionEnabled then 0 else math.sin(t * 5.2)
+	local pose = CFrame.new(heart + Vector3.yAxis * (0.15 * beat)) * CFrame.Angles(0, 0.35 * beat, 0)
+	local charged = extra.combo % 5 == 4
+	for _, pair in extra.facets do
+		pair[1].CFrame = pose * pair[3]
+		pair[2].CFrame = pair[1].CFrame
+		pair[2].Color = if charged then white else rgb(255, 63, 128)
+	end
+	extra.hint.Text = if not near
+		then "GET CLOSER"
+		elseif extra.combo % 5 == 4 then "✦ FINISHER ✦"
+		else "TAP TO STRIKE"
+end
+
 local function strike()
 	if
 		not gui.Enabled
 		or shade.Visible
-		or (me:FindFirstChild("PlayerGui") and me.PlayerGui:FindFirstChild("ShopHatch"))
+		or (me:FindFirstChild("PlayerGui") and (me.PlayerGui:FindFirstChild("ShopHatch") or me.PlayerGui:FindFirstChild("CreatureViewer")))
 		or Gui.MenuIsOpen
 		or Input:GetFocusedTextBox()
 		or me:GetAttribute("RealmReturning")
@@ -1400,11 +1651,20 @@ local function strike()
 	if now() < nextThrow or now() < stunned then
 		return
 	end
-	nextThrow = now() + 0.9
 	if (me:GetAttribute("CarriedPetUid") or "") ~= "" or me:GetAttribute("SpearHandlingState") == "Back" then
 		tell("EQUIP YOUR SPEAR", "Select your spear in slot 1.")
 		return
 	end
+	local lands = remote:GetAttribute("LandsAt") or 0
+	if lands > 0 then
+		local heart = remote:GetAttribute("Heart")
+		if now()<lands or not heart or (root.Position-heart).Magnitude>14.5 then return end
+		local crush = (extra.combo or 0)%5==4
+		nextThrow = now() + (if crush then .84 else .5)
+		extra.melee(me,heart,crush,remote:GetAttribute("Ends"))
+		return
+	end
+	nextThrow = now() + .9
 	remote:FireServer("Strike")
 end
 Input.InputBegan:Connect(function(input, used)
@@ -1475,27 +1735,6 @@ local function fall(model, bones, center)
 		Run.RenderStepped:Wait()
 	end
 	model:Destroy()
-end
-
-local fledgling
-local function guardian(mira, t)
-	if not mira or not fx or not progress or (not progress.dragon and (progress.wins or 0) < Pets.DragonGoal) then
-		return
-	end
-	if not fledgling then
-		local model = assets.Pets:FindFirstChild("VoidDragon")
-		if not model then
-			return
-		end
-		fledgling = model:Clone()
-		decorate(fledgling)
-		fledgling.Name = "Afterglow"
-		fledgling:ScaleTo(0.15)
-		fledgling.Parent = fx
-	end
-	local phase = if Gui.ReducedMotionEnabled then 0 else t * 1.45
-	local at = mira + Vector3.new(3.9, 3.8 + 0.38 * math.sin(phase), 0.5)
-	fledgling:PivotTo(CFrame.new(at) * CFrame.Angles(0.07 * math.sin(phase), -1.5 + 0.32 * math.sin(phase * 0.5), 0))
 end
 
 -- Nightwing banks across the arena. Animate the two wing chains in
@@ -1576,7 +1815,6 @@ local function update()
 		end
 	end
 	local mira = remote:GetAttribute("Merchant")
-	guardian(mira, t)
 	if shop.Visible then
 		lightShop(t)
 	end
@@ -1594,7 +1832,14 @@ local function update()
 		guide:Destroy()
 		guide = nil
 	end
-	local hp = remote:GetAttribute("HP") or 0
+	-- Keep the live rig until the replicated end state explains whether it
+	-- should fall or escape. The fatal impact already painted zero HP.
+	if extra.snapshot and extra.snapshot.hp==0 and extra.snapshot.ends==remote:GetAttribute("Ends")
+		and (remote:GetAttribute("HP") or 0)>0 then return end
+	local hp,cap = extra.hp()
+	local lands = remote:GetAttribute("LandsAt") or 0
+	local heart = remote:GetAttribute("Heart")
+	local finale = lands>0 and hp>0 and heart~=nil
 	extra.wing(center, t, hp)
 	recap.Visible = t < recapUntil and not shade.Visible and hp <= 0
 	local deadline = remote:GetAttribute(if hp > 0 then "Ends" else "NextSpawn") or 0
@@ -1603,7 +1848,13 @@ local function update()
 	local remaining = math.max(0, math.ceil(deadline - t))
 	timer.Text = ("%02d:%02d"):format(remaining // 60, remaining % 60)
 	timer.TextColor3 = if remaining <= 15 then gold else white
-	dragonTitle.Text = if hp > 0 then "VOID DRAGON" else "VOID DRAGON IN"
+	dragonTitle.Text = if finale then (if t < lands then "DRAGON LANDING" else "BREAK THE HEART")
+		elseif hp>0 then "VOID DRAGON" else "VOID DRAGON IN"
+	if finale and t >= lands then
+		extra.expose(heart,t,(root.Position-heart).Magnitude<=14.5)
+	elseif not finale and (extra.core or extra.landing) then
+		extra.clearCore()
+	end
     if hp <= 0 then
 		trailing = 1
         if king then
@@ -1629,14 +1880,14 @@ local function update()
 	end
 	local pulse = (remote:GetAttribute("Pulse") or 0) - t
 	local slam = remote:GetAttribute("Attack") == "Meteor"
-	local warning = pulse <= (if slam then 2 else 1.6)
+	local warning = not finale and pulse <= (if slam then 2 else 1.6)
 	if not king then
 		showDragon(center)
 	end
 	if king then
 		local phase = t * 0.78
 		local ease = if Gui.ReducedMotionEnabled then 0.18 else 1
-		local sky = hp * 3 <= (remote:GetAttribute("MaxHP") or 0)
+		local sky = not finale and hp * 3 <= cap
 		-- The authored root sits at the soles. Keep it on the clear side of
 		-- the central sword until take-off, then tuck the limbs and beat wings.
 		if warning and slam and t - lastGrowl > 11 and (root.Position-center).Magnitude < 160 then
@@ -1648,7 +1899,15 @@ local function update()
 			huntSound("511715134", 1.14, 0.41)
 			burst(center + ground, "Shards")
 		end
-		lift = math.min(1, lift + (if sky then 0.022 else 0))
+		if finale then
+			if extra.landing~=lands then
+				extra.landing,extra.liftStart,extra.combo=lands,lift,0
+				aimPoint,markedUntil=nil,0
+			end
+			lift=extra.liftStart*math.clamp((lands-t)/1.65,0,1)
+		else
+			lift = math.min(1, lift + (if sky then 0.022 else 0))
+		end
 		local a = lift * lift * (3 - 2 * lift)
 		local windup = if warning then math.sin(math.clamp(1 - pulse / 2, 0, 1) * math.pi) else 0
 		local high = Vector3.new(
@@ -1657,15 +1916,19 @@ local function update()
 			-24 + math.cos(phase) * 8 * ease
 		)
 		local at = center + ground:Lerp(high, a)
-		local look = if aimPoint and markedUntil > t then aimPoint else root.Position
+		local look = if finale then heart elseif aimPoint and markedUntil > t then aimPoint else root.Position
 		local target = Vector3.new(look.X, at.Y, look.Z)
 		if (target - at).Magnitude > 1 then
 			local goal = CFrame.lookAt(at, target)
 				* CFrame.Angles(-a * (0.17 + 0.28 * windup) * ease, 0, a * math.cos(phase) * 0.16 * ease)
-			king:PivotTo(king:GetPivot():Lerp(goal, 0.2))
+			if finale then
+				local bow=math.clamp(1-(lands-t)/.55,0,1)
+				goal*=CFrame.Angles(-.27*bow,0,0)
+			end
+			king:PivotTo(king:GetPivot():Lerp(goal,if finale then .38 else .2))
 		end
 		local casting = if slam and warning then math.max(0, 1 - math.abs(pulse - 1.08) * 3.3) else 0
-		playIdle(t, a, windup, casting)
+		playIdle(t, a, if finale then .55 else windup, casting)
 		if glow then
 			glow.Position = at + Vector3.yAxis
 		end
@@ -1704,13 +1967,11 @@ local function update()
 	if not bar.Visible then
 		return
 	end
-	local cap = math.max(1, remote:GetAttribute("MaxHP") or 0)
-	local fraction = math.min(hp / cap, 1)
-	trailing = math.max(fraction, trailing - 0.006)
-	trailHP.Size = UDim2.fromScale(trailing, 1)
-	fill.Size = UDim2.fromScale(fraction, 1)
-	fill.BackgroundColor3 = if fraction <= 1 / 3 then rgb(255, 156, 111) else white
-	health.Text = ("%d / %d HP"):format(hp, cap)
+	extra.paintHP(hp,cap)
+	local fraction=math.min(1,hp/math.max(1,cap))
+	trailing=math.max(fraction,trailing-.024)
+	trailHP.Size=UDim2.fromScale(trailing,1)
+	trailHP.BackgroundTransparency=.45
 end
 local swing
 local function stopSwing()
@@ -1845,7 +2106,7 @@ do
 end
 
 local lastRise = 0
-remote.OnClientEvent:Connect(function(kind, a, b, c, d, e)
+remote.OnClientEvent:Connect(function(kind, a, b, c, d, e, snapshot)
 	if kind == "DragonRise" then
 		if a > lastRise and a > now() then
 			lastRise = a
@@ -1899,6 +2160,12 @@ remote.OnClientEvent:Connect(function(kind, a, b, c, d, e)
 				text = "I saw a shadow catch a spear. Nine seconds later the dragon’s wounds had closed. Shatter Nightwing’s shield to turn the tide. Land ten hits on the dragon, dodge two meteors and win without being hit for a bonus Void Egg.    — Stille",
 			})
 		end
+		if progress.milestones and progress.milestones.Heartbreaker then
+			table.insert(book,{
+				day="54  •  HEARTBREAKER",
+				text="The gold light that fell from its chest is warm. It beats faster when two spears strike in turn. Keep the fragment. It will give one of your companions a second heart.    — Stille",
+			})
+		end
 		open(shop)
 		setMode()
 	elseif kind == "Note" then
@@ -1923,8 +2190,35 @@ remote.OnClientEvent:Connect(function(kind, a, b, c, d, e)
 			("CRYSTAL   %d / 20"):format(b),
 			if b >= 20 then "Return to Stille to forge an egg." else "Mine another vein or let this one recharge."
 		)
-	elseif kind == "Spear" then
-		task.spawn(fly, a, b, c, d, e)
+	elseif kind=="SecondWind" then
+		tell(if a>0 then "SECOND WIND   +"..a.." HP" else "DRAGON LANDING","Get close to the gold heart. Tap to strike with your spear!")
+	elseif kind == "Spear" or kind == "Clash" then
+		if snapshot and snapshot.ends==remote:GetAttribute("Ends") then
+			if not extra.snapshot or snapshot.ends~=extra.snapshot.ends or snapshot.serial>extra.snapshot.serial then
+				extra.snapshot=snapshot
+				extra.paintHP(extra.hp())
+			end
+		end
+		local center=remote:GetAttribute("Arena")
+		if not fx or not center then return end
+		if kind=="Clash" then
+			local at=remote:GetAttribute("Heart")
+			if not at then return end
+			if a==me then
+				extra.combo=snapshot.combo
+				local tag = if d then "STAR CRUSH" elseif snapshot.link then "LINK +60" else "STRIKE"
+				numberBurst(at,c,d,tag)
+			elseif snapshot.hp>0 then
+				task.spawn(extra.melee,a,at,d,snapshot.ends)
+			end
+			task.spawn(extra.impact,at,d,snapshot.link)
+		else
+			if a==me then
+				local at=if e and extra.intercept then extra.intercept else dragonTarget(center)
+				numberBurst(at,c,d,if e then "SHIELD" else nil)
+			end
+			task.spawn(fly,a,b,c,d,e)
+		end
 	elseif kind == "DragonPet" then
 		feedback.Play("LevelUp")
 		tell(if b==1 then "FIRST VICTORY" else tostring(b) .. " VICTORIES", a .. " added to Inventory!")
@@ -2073,6 +2367,7 @@ local function mirrorMerchant(visit)
 	end
 end
 local function sync()
+	extra.clearCore()
 	stopSwing()
 	aimPoint = nil
 	if render then
@@ -2088,7 +2383,6 @@ local function sync()
 	bar.Visible = false
 	recap.Visible = false
 	recapUntil = 0
-	fledgling = nil
 	extra.ward, extra.helper, extra.joints, extra.intercept, extra.shieldLabel = nil, nil, nil, nil, nil
 	stunned, nextThrow, pulseAt = 0, 0, 0
 	markedUntil = 0

@@ -107,6 +107,8 @@ function Realm.NewFight(now, participants)
 		hits = {},
 		damage = {},
 		crits = {},
+		melee = {},
+		serial = 0,
 		nextHit = {},
 		counter = {},
 		wounded = {},
@@ -140,7 +142,7 @@ function Realm.Ward(fight, now)
 		fight.guard = 0
 		return true
 	end
-	if fight.guardEnd or fight.hp > fight.max * 0.7 or fight.hp * 3 <= fight.max or now + 10 >= fight.ends then
+	if fight.lands or fight.guardEnd or fight.hp > fight.max * 0.7 or fight.hp * 3 <= fight.max or now + 10 >= fight.ends then
 		return false
 	end
 	fight.guardEnd = now + 9
@@ -153,7 +155,7 @@ function Realm.Flawless(round, player, hits)
 end
 
 function Realm.Strike(fight, player, now)
-	if fight.hp <= 0 or now >= fight.ends or now < (fight.nextHit[player] or 0) then
+	if fight.lands or fight.hp <= 0 or now >= fight.ends or now < (fight.nextHit[player] or 0) then
 		return
 	end
 	local critical = now < (fight.exposed or 0)
@@ -169,13 +171,52 @@ function Realm.Strike(fight, player, now)
 		return absorbed, critical, true
 	end
 	fight.hits[player] = (fight.hits[player] or 0) + 1
-	local applied = math.min(damage, fight.hp)
+	-- A spear may break the armour but cannot skip the grounded finale.
+	local floorHP = math.ceil(fight.max * 0.12)
+	local applied = math.min(damage, fight.hp - floorHP)
 	fight.damage[player] = (fight.damage[player] or 0) + applied
 	if critical then
 		fight.crits[player] = (fight.crits[player] or 0) + 1
 	end
 	fight.hp -= applied
+	if fight.hp <= floorHP then
+		fight.lands = now + 1.65
+		fight.attack, fight.pulse, fight.marks = "Land", 0, nil
+		fight.exposed, fight.skyPulse = 0, false
+	end
 	return applied, critical
+end
+
+-- The red core sits at the dragon's chest when it bows toward the sword.
+-- Keep it at the same world location for all players.
+function Realm.Heart(center)
+	return center + Vector3.new(12, 4, -15)
+end
+
+function Realm.Clash(fight, player, now, distance)
+	if
+		not fight.lands
+		or now < fight.lands
+		or now >= fight.ends
+		or fight.hp <= 0
+		or not (distance <= 15)
+		or now < (fight.nextHit[player] or 0)
+	then
+		return
+	end
+	local count = (fight.melee[player] or 0) + 1
+	local crush = count % 5 == 0
+	local link = fight.lastBlade ~= nil and fight.lastBlade ~= player and now - fight.lastBlow <= 1.25
+	local damage = math.min(fight.hp, (if crush then 480 else 180) + (if link then 60 else 0))
+	fight.melee[player], fight.lastBlade, fight.lastBlow = count, player, now
+	fight.nextHit[player] = now + (if crush then 0.58 else 0.37)
+	fight.hp -= damage
+	fight.damage[player] = (fight.damage[player] or 0) + damage
+	fight.hits[player] = (fight.hits[player] or 0) + 1
+	if crush then
+		fight.crits[player] = (fight.crits[player] or 0) + 1
+	end
+	return damage, crush, link, count
 end
 
 function Realm.Pulse(fight, player, now, height)
@@ -461,14 +502,15 @@ function Realm.PlaceMerchant(origin)
 	local sign = Instance.new("BillboardGui")
 	sign.Name = "VoidShop"
 	sign.Size = UDim2.fromOffset(192, 56)
-	sign.StudsOffsetWorldSpace = Vector3.new(0, 4.7, 0)
+	sign.StudsOffsetWorldSpace = Vector3.new(0, 7.3, 0)
 	sign.MaxDistance = 85
 	sign.AlwaysOnTop = true
 	sign.Parent = face
 	local title = Instance.new("TextLabel")
 	title.BackgroundTransparency = 1
 	title.Size = UDim2.fromScale(1, 1)
-	title.Text = "VOID SHOP\nStille"
+	title.RichText = true
+	title.Text = 'VOID SHOP\n<font size="16" color="#FFDB84">Stille</font>'
 	title.Font = Enum.Font.FredokaOne
 	title.TextSize = 20
 	title.TextColor3 = Color3.fromRGB(180, 234, 255)
@@ -479,26 +521,27 @@ function Realm.PlaceMerchant(origin)
 	-- The client supplies its own mirror avatar. Keep the prompt independent
 	-- of cosmetic loading, so a failed avatar never blocks the store.
 	local cf = Realm.MerchantPose(origin)
-	local function timber(at, size, color, glow)
-		local piece = Instance.new("Part")
-		piece.Name = "Stall"
-		piece.Anchored, piece.CanCollide, piece.CanTouch, piece.CanQuery = true, false, false, false
-		piece.Material = if glow then Enum.Material.Neon else Enum.Material.Wood
-		piece.Size, piece.Color, piece.CFrame = size, color, cf * at
-		piece.Parent = npc
-	end
-	local ink = Color3.fromRGB(49, 31, 81)
-	local violet = Color3.fromRGB(137, 63, 224)
-	for _, side in { -1, 1 } do
-		timber(CFrame.new(side * 3.4, 3.55, 0.65), Vector3.new(0.42, 7.1, 0.42), ink)
-		timber(CFrame.new(side * 3.4, 4, 0.65), Vector3.new(0.5, 0.2, 0.5), Color3.fromRGB(94, 235, 255), true)
-	end
-	timber(CFrame.new(0, 1.12, -1.7), Vector3.new(7, 2.24, 1.2), ink)
-	timber(CFrame.new(0, 2.3, -1.7), Vector3.new(7.7, 0.3, 1.6), violet)
-	for i = -4, 4 do
-		local tint = if i % 2 == 0 then violet else Color3.fromRGB(231, 214, 255)
-		timber(CFrame.new(i * 0.9, 7.15, -0.5) * CFrame.Angles(-0.17, 0, 0), Vector3.new(0.9, 0.25, 4.6), tint)
-		timber(CFrame.new(i * 0.9, 6.51, -2.74), Vector3.new(0.90, 0.55, 0.24), tint)
+	local relics = game:GetService("ServerStorage"):FindFirstChild("ForgeRelics")
+	local source = relics and relics:FindFirstChild("VoidPavilion")
+	if source then
+		local pavilion = source:Clone()
+		pavilion.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+		pavilion:PivotTo(cf)
+		pavilion.Parent = workspace
+		-- A fixed egg on the counter, well clear of the merchant's face.
+		local display = kit:FindFirstChild("VoidEgg")
+		if display and display:IsA("Model") then
+			local egg = display:Clone()
+			for _, part in egg:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, false, false, false
+				end
+			end
+			egg:ScaleTo(egg:GetScale() * 1.9 / math.max(0.1, egg:GetExtentsSize().Y))
+			local bounds = egg:GetBoundingBox()
+			egg:PivotTo(cf * CFrame.new(3.55, 3.48, -1.92) * bounds:ToObjectSpace(egg:GetPivot()))
+			egg.Parent = pavilion
+		end
 	end
 	return npc.Tunic
 end
@@ -644,6 +687,7 @@ function Realm.Init(crossing)
 		end)
 	end
 	local function syncBoss()
+		remote:SetAttribute("LandsAt", if fight then fight.lands or 0 else 0)
 		remote:SetAttribute("GuardHP", if fight then fight.guard else 0)
 		remote:SetAttribute("ExposedUntil", if fight then fight.exposed or 0 else 0)
 		remote:SetAttribute("MaxHP", if fight then fight.max else 0)
@@ -652,6 +696,17 @@ function Realm.Init(crossing)
 		remote:SetAttribute("Radius", if fight and fight.skyPulse then 95 else 62)
 		remote:SetAttribute("Ends", if fight then fight.ends else 0)
 		remote:SetAttribute("HP", if fight then fight.hp else 0)
+		remote:SetAttribute("BossSerial", if fight then fight.serial else 0)
+	end
+	-- An impact carries its own HP snapshot. Clients can paint immediately
+	-- even when attribute replication arrives after the event.
+	local function impact(player, root, damage, critical, blocked, combo, link)
+		fight.serial += 1
+		syncBoss()
+		visitors(if combo then "Clash" else "Spear", player, root.Position, damage,critical,blocked,{
+			hp=fight.hp, max=fight.max, ends=fight.ends, serial=fight.serial,
+			combo=combo, link=link, guard=fight.guard,
+		})
 	end
 	local function finish(victory)
 		local old = fight
@@ -659,18 +714,34 @@ function Realm.Init(crossing)
 		remote:SetAttribute("DragonUntil", 0)
 		fight = nil
 		syncBoss()
+		local top, best = nil, 0
+		for fighter, damage in old.damage do
+			if damage > best or (damage == best and top and fighter.UserId < top.UserId) then
+				top, best = fighter, damage
+			end
+		end
 		for player, hits in old.hits do
 			local research, root = eligible(player)
 			if research then
 				local inRange = (root.Position - center).Magnitude <= 120
 				local earned = victory and inRange and Realm.Pay(research, old, hits)
 				local flawless = earned and Realm.Flawless(old, player, hits)
+				local heart = false
 				if earned then
+					research.DragonMilestones = research.DragonMilestones or {}
+					if old.melee[player] and not research.DragonMilestones.Heartbreaker then
+						research.DragonMilestones.Heartbreaker = true
+						research.Starhearts = (research.Starhearts or 0) + 1
+						heart = true
+					end
 					if flawless then research.Eggs += 1 end
 					send(player, research)
 				end
 				remote:FireClient(player, "Result", {
 					won = victory,
+					heart = heart,
+					mvp = if victory and top then top.DisplayName or top.Name else nil,
+					best = best,
 					earned = earned or false,
 					flawless = flawless or false,
 					inRange = inRange,
@@ -729,7 +800,11 @@ function Realm.Init(crossing)
 		if not fight then
 			return
 		end
-		if Realm.Ward(fight, now) then syncBoss() end
+		if fight.lands then return end
+		if Realm.Ward(fight, now) then
+			fight.serial += 1
+			syncBoss()
+		end
 		local airborne = fight.hp * 3 <= fight.max
 		local slam = fight.attack == "Meteor"
 		local radius = if airborne then 17 else blastRadius
@@ -810,6 +885,7 @@ function Realm.Init(crossing)
 		local crack = assert(forest:FindFirstChild("Crack", true))
 		center = crack.Position
 		remote:SetAttribute("Arena", center)
+		remote:SetAttribute("Heart", Realm.Heart(center))
 		shopPart = Realm.PlaceMerchant(entry.Position)
 		remote:SetAttribute("Merchant", shopPart.Position)
 		local interact = Instance.new("ProximityPrompt")
@@ -931,7 +1007,7 @@ function Realm.Init(crossing)
 				end
 				remote:FireClient(player, "Notice", "Check your crystals, Starhearts and inventory.")
 			end
-		elseif action == "Strike" and fight and (root.Position - center).Magnitude <= 95 then
+		elseif (action == "Strike" or action == "Clash") and fight and (root.Position - center).Magnitude <= 95 then
 			if
 				(player:GetAttribute("CarriedPetUid") or "") ~= ""
 				or player:GetAttribute("SpearHandlingState") == "Back"
@@ -944,23 +1020,35 @@ function Realm.Init(crossing)
 				return
 			end
 			if now >= fight.ends then return end
+			if action == "Clash" then
+				if not fight.lands or ticket ~= fight.ends then return end
+				local distance = (root.Position - Realm.Heart(center)).Magnitude
+				local damage, crush, link, combo = Realm.Clash(fight,player,now,distance)
+				if not damage then return end
+				impact(player,root,damage,crush,false,combo,link)
+				if fight.hp == 0 then finish(true) end
+				return
+			end
+			if fight.lands then return end
 			if fight.guard > 0 and now >= fight.guardEnd then
 				Realm.Ward(fight, now)
+				fight.serial += 1
 				syncBoss()
 			end
 			local damage, critical, blocked = Realm.Strike(fight, player, now)
-			if not damage then
-				return
-			end
-			visitors("Spear", player, root.Position, damage, critical, blocked)
-			if blocked then
-				syncBoss()
-				return
-			end
-			if fight.hp == 0 then
-				finish(true)
-			else
-				remote:SetAttribute("HP", fight.hp)
+			if not damage then return end
+			impact(player,root,damage,critical,blocked)
+			if fight.lands then
+				-- Second wind once per battle for living contributors in the arena.
+				for fighter in fight.hits do
+					local _, spot = eligible(fighter)
+					if spot and (spot.Position-center).Magnitude <= 95 then
+						local humanoid = fighter.Character:FindFirstChildOfClass("Humanoid")
+						local before = humanoid.Health
+						humanoid.Health = math.min(humanoid.MaxHealth,before+20)
+						remote:FireClient(fighter,"SecondWind",math.floor(humanoid.Health-before))
+					end
+				end
 			end
 		end
 	end)
@@ -971,7 +1059,8 @@ function Realm.Init(crossing)
 			if fight.marks then
 				fight.marks[player] = nil
 			end
-			fight.hits[player], fight.nextHit[player] = nil, nil
+			fight.hits[player], fight.nextHit[player], fight.melee[player] = nil, nil, nil
+			if fight.lastBlade == player then fight.lastBlade = nil end
 			fight.damage[player], fight.crits[player], fight.counter[player] = nil, nil, nil
 		end
 	end)

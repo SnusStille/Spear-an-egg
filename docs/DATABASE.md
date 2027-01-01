@@ -165,3 +165,11 @@ per-UserId keys, `_schema` version field, append-only purchase ledger
 (`ProcessedPurchases`). A read-only admin viewer (support lookups,
 ban-by-profile-wipe via store rename) can be added later with an
 Open Cloud API key kept **outside** git.
+
+## TEST 24
+
+The existing schema 9 milestone map stores `VoidResearch.DragonMilestones.Heartbreaker` as a boolean. Absence means unclaimed. The first rewarded dragon victory with a confirmed melee hit sets it and adds one Starheart. No new store or migration is required.
+
+The existing PetInventory request accepts `ForgeList` and `Fuse`. The server lists exact triples and rechecks proximity, activity, current ownership, species and eligibility on confirmation. The server creates the locked Big Rainbow pet before removing the three exact source UIDs. It uses existing pet records and mutations. A stale selection or failed grant does not consume any pets.
+
+Void combat now accepts `Clash` with the current round deadline. The server checks its own phase, distance, weapon and hit interval. `LandsAt`, `Heart` and `BossSerial` accompany the current round. Strike and melee events carry a sequenced health snapshot. Results include MVP damage and the one-time bonus flag.

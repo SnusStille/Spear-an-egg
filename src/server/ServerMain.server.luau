@@ -49,6 +49,12 @@ local function mountWinterPets()
 	if not kit or not pets then return end
 	local function mount(id, length)
 		local source = kit:FindFirstChild(id)
+		-- Native facets keep the Divine visible even when the original
+		-- external mesh and its shop portrait are both unavailable.
+		if id == "SantaCrystalDragon" then
+			local relics = ServerStorage:FindFirstChild("ForgeRelics")
+			source = (relics and relics:FindFirstChild("Crystal")) or source
+		end
 		if not source or not source.PrimaryPart then return false end
 		local copy = source:Clone()
 		local _, size = copy:GetBoundingBox()

@@ -1,9 +1,9 @@
 local fs, roblox, luau = require("@lune/fs"), require("@lune/roblox"), require("@lune/luau")
-local path = require("@lune/process").args[1] or "releases/TEST-23/Spear-an-Egg-Stilledev-TEST-23.rbxl"
+local path = require("@lune/process").args[1] or "releases/TEST-24/Spear-an-Egg-Stilledev-TEST-24.rbxl"
 local place = roblox.deserializePlace(fs.readFile(path))
 local rs = place:GetService("ReplicatedStorage")
 local expected = require("@lune/serde").decode("json", fs.readFile("releases/TEST-10-SHOP/Stilledev-IDs-10.json"))
-local santa = require("@lune/serde").decode("json", fs.readFile("releases/TEST-23/Santa-IDs.json"))
+local santa = require("@lune/serde").decode("json", fs.readFile("releases/TEST-24/Santa-IDs.json"))
 for key, id in santa do expected[key] = id end
 assert(rs:GetAttribute("StilleCheckout") == true)
 assert((rs:GetAttribute("StilleCommunityId") or 0) == 0)
@@ -156,3 +156,31 @@ for _, folder in { rs.Assets.Pets, winter } do
 end
 assert(count >= 111)
 print("PASS", count, "pet templates have visible geometry")
+
+local relics = place:GetService("ServerStorage").ForgeRelics
+local server = place:GetService("ServerScriptService")
+for _, id in { "Crystal", "PrimalAltar", "VoidPavilion" } do
+	local model = relics:FindFirstChild(id)
+	assert(model and model.PrimaryPart and model.PrimaryPart.Parent == model and visible(model),id)
+	local pieces = 0
+	for _, obj in model:GetDescendants() do
+		assert(not obj:IsA("LuaSourceContainer") and not obj:IsA("LayerCollector"))
+		if obj:IsA("BasePart") then
+			if obj.Transparency < 1 then pieces += 1 end
+			assert(obj.Anchored and not obj.CanCollide and not obj.CanTouch and not obj.CanQuery)
+		end
+		if id == "Crystal" then assert(obj:IsA("Part") or obj:IsA("WedgePart")) end
+	end
+	assert(pieces > 100)
+	print("PASS",id,pieces,"visible parts")
+end
+assert(not relics.Crystal:GetAttribute("Portrait"))
+assert(server.ServerMain.Source:find('relics:FindFirstChild("Crystal")',1,true))
+assert(server.Modules.PlotService.Source == fs.readFile("src/server/Modules/PlotService.luau"))
+assert(server.Modules.VoidRealmService.Source == fs.readFile("src/server/Modules/VoidRealmService.luau"))
+for _,id in { "AnimalsInventoryController","PetIndexController","VoidRealmController","RobuxShopController" } do
+	local source = sp.Controllers[id].Source
+	assert(source == fs.readFile("src/client/Controllers/"..id..".client.luau"))
+	assert(source:find("CreatureViewer",1,true) and not source:find("fledgling",1,true))
+end
+print("PASS shop, index, forge and inventory scripts from full place")

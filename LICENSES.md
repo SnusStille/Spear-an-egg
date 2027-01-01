@@ -79,3 +79,7 @@ WinterRelics contains eight filtered rigs and image references supplied by the o
 ## TEST 23
 
 SkyRelics contains the Wyvern rig and Starfall Egg artwork reference from the owner's supplied `Chop a Tree and Grow an Egg (1).rbxl`. Nightwing uses the rig's original bones and a new local animation. The Christmas egg and eight portrait references come from the same supplied place. No imported game scripts or audio were added. Confirm rights and Roblox asset permissions before publication.
+
+## TEST 24
+
+`src/assets/ForgeRelics.rbxm` includes the Primal Altar geometry from the owner's supplied `Chop a Tree and Grow an Egg (1).rbxl`. The fruit recipe and Titan fight inspired the pet fusion and strike effects. The imported altar contains no scripts. The pavilion and faceted Crystal Dragon are new Roblox geometry. Check rights to publish the supplied assets before release.

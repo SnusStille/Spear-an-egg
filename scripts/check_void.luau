@@ -71,6 +71,7 @@ local function user()
 	local p = {
 		active = true,
 		UserId = #people + 1,
+		DisplayName = "Fighter" .. tostring(#people+1),
 		Character = {},
 		SetAttribute = function(self, k, v)
 			self[k] = v
@@ -87,6 +88,7 @@ local function user()
 		return self.root
 	end
 	p.hum = {
+		MaxHealth = 100,
 		Health = 100,
 		TakeDamage = function(self, n)
 			self.Health -= n
@@ -403,11 +405,40 @@ ticket = 5
 send(a, "Strike")
 send(a, "Strike")
 check("attack cooldown", remote.HP == 16300)
+a.hum.Health = 68
 for i = 1, 44 do
 	clock += 1
 	send(a, "Strike")
 	send(b, "Strike")
 end
+local floorHP=math.ceil(16500*.12)
+check("spear damage stops at twelve percent", remote.HP==floorHP and remote.LandsAt>0 and not a.Result)
+check("second wind once for contributors only",a.hum.Health==88 and b.hum.Health==100 and not c.SecondWind)
+local function punch(p,slot) remote.OnServerEvent.fire(p,"Clash",slot or remote.Ends) end
+local after=clock
+clock=remote.LandsAt-.05
+a.Character.root.Position=remote.Heart
+punch(a)
+check("no blows during descent", remote.HP==floorHP)
+clock=math.max(after,remote.LandsAt)+.1
+punch(a,remote.Ends-1800)
+send(a,"Strike")
+b.Character.root.Position=rock+v.new(0,0,45)
+punch(b)
+check("no old rounds, ranged finish or distant melee", remote.HP==floorHP)
+b.Character.root.Position=remote.Heart
+punch(a) punch(a)
+check("one melee strike per cooldown", remote.HP==floorHP-180)
+punch(b)
+check("linked players +60",remote.HP==floorHP-420)
+for _=1,10 do
+	clock+=.8
+	punch(a)
+	if remote.HP==0 then break end
+end
+check("heart, story and MVP",a.Result and a.Result.heart and a.Result.mvp and ra.Starhearts==1 and ra.DragonMilestones.Heartbreaker)
+check("five hit finisher",a.Result.crits>0 and a.Result.damage==a.Result.best)
+near(a) near(b) a.hum.Health=100
 check(
 	"damage capped and shared",
 	a.Result.damage + b.Result.damage == 16500 and a.Result.earned and b.Result.earned and not c.Result

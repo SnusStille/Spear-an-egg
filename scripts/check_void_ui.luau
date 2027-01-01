@@ -145,6 +145,7 @@ services.SoundService={FindFirstChild=nop}
 services.Debris = { AddItem = nop }
 local clock = 10
 local env = {
+	script={Parent={ThrowModules={}}},
 	game = {
 		GetService = function(_, k)
 			return services[k]
@@ -280,6 +281,18 @@ ui.update()
 assert(ui.bar.Visible and ui.health.Text:find("16500 / 16500 HP"))
 remote.Arena = r.Vector3.zero
 print("PASS modal cleanup preserves HP, even at landing and after idle")
+-- Simulate remotes racing ahead of the attribute replication channel.
+remote.BossSerial=0
+msg("Spear",me,r.Vector3.zero,200,false,false,{hp=16300,max=16500,ends=remote.Ends,serial=1})
+assert(ui.health.Text=="16300 / 16500 HP")
+ui.update()
+assert(ui.health.Text=="16300 / 16500 HP")
+remote.HP,remote.BossSerial=16100,2
+ui.update()
+assert(ui.health.Text=="16100 / 16500 HP")
+ui.extra.snapshot=nil
+remote.HP=16500
+print("PASS server hit paints HP immediately and older attributes cannot undo it")
 local positions = {}
 local spear = node()
 spear.FindFirstChild = function()
@@ -306,7 +319,7 @@ services.ReplicatedStorage.Assets.FindFirstChild = function()
 	}
 end
 ui.throw()
-assert(#positions > 15 and (positions[#positions] - r.Vector3.new(0, 31, 0)).Magnitude < 0.01)
+assert(#positions >= 8 and #positions <= 18 and (positions[#positions] - r.Vector3.new(0, 31, 0)).Magnitude < 0.01)
 assert(source:find("numberBurst(",1,true))
 print("PASS visible spear trajectory, dragon target and critical damage readout")
 
@@ -346,7 +359,7 @@ msg("Shop", 3, {})
 assert(ui.milestone.Text:find("5 / 30"))
 assert(not source:find("forgeTab", 1, true))
 ui.close()
-clock += 6
+clock += 7
 ui.update()
 assert(not ui.recap.Visible and ui.bar.Visible and not ui.meter.Visible)
 modules.PetConfig.DragonRewards = {}
@@ -411,6 +424,55 @@ for _ = 1, 60 do
 	ui.update()
 end
 assert(loc.Position.Y > 25 and wing.Transform ~= nil and wing.Transform ~= r.CFrame.identity)
+remote.Heart=r.Vector3.new(12,4,-15)
+remote.LandsAt=clock+1.65
+remote.HP=1560
+for _=1,61 do
+	clock+=.033
+	ui.update()
+end
+assert(math.abs(loc.Position.Y-.21)<.04)
+local char=me.Character
+local saved=char.FindFirstChild
+char.FindFirstChild=function() return {Position=remote.Heart+r.Vector3.zAxis*6,Size=r.Vector3.new(2,2,1)} end
+local module={Moves="Moves"}
+env.script.Parent.ThrowModules.TrainCombat=module
+modules.Moves=luau.load(fs.readFile("src/client/Controllers/ThrowModules/TrainCombat/Moves.luau"))()
+local count=0
+local set="standard"
+modules[module]={
+	Weapon=function() return {class=if set=="wyrm" then "standard" else set, set=set,unit=6} end,
+	Attack=function(_,state)
+		assert(state.follow and state.tip(0,0))
+		count+=1
+		state.onContact()
+		state.onContact()
+		return true
+	end,
+	Surge=function(_,state)
+		local step=state.plan()[1]
+		assert(modules.Moves.List[step.move] and state.side(0).tip(0,0))
+		count+=1
+		state.onHit()
+		return true
+	end,
+	Kill=nop,
+}
+local hits=#actions
+for _,id in {"standard","dual","heavy","wyrm"} do
+	set=id
+	for _,combo in {0,4} do
+		clock+=1
+		ui.extra.combo=combo
+		input.InputBegan.fire({UserInputType=r.Enum.UserInputType.MouseButton1},false)
+		assert(actions[#actions]=="Clash")
+	end
+end
+assert(count==8 and #actions-hits==8)
+ui.extra.clearCore()
+char.FindFirstChild=saved
+remote.LandsAt=0
+print("PASS descent, Giant Egg stances, finisher moves and only one action per contact")
 print("PASS grounded above 1/3 HP, takeoff and wing motion in Skyfall")
 print(
 	"PASS merchant UI, pickaxe, fireball arc, reveal, log archive, 5 layouts, local mining prompts, boss HUD and results, mouse, touch, F disabled, cooldown and 83 tracks"

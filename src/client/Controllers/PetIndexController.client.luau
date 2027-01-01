@@ -211,7 +211,20 @@ end
 local function petCard(parent, pet, x, y, w, h, found, ready)
 	local rarity = PetConfig.GetRarity(pet.Rarity)
 	local accent = rarity.Color:Lerp(white, 0.2)
-	local card = box(parent, pet.Id, UDim2.fromOffset(x, y), UDim2.fromOffset(w, h), white, 11, ready)
+	local card = box(parent, pet.Id, UDim2.fromOffset(x, y), UDim2.fromOffset(w, h), white, 11)
+	local inspect = new("TextButton", card, {
+		Name = "Inspect", Text = "", BackgroundTransparency = 1,
+		Size = UDim2.new(1,0,1,if ready then -31 else 0), ZIndex = 5,
+	})
+	inspect.Activated:Connect(function()
+		require(Shared:WaitForChild("CreatureViewer")).Open({
+			preview = true, petId = pet.Id, name = pet.DisplayName, rarity = pet.Rarity,
+			look = { edge = accent }, backLabel = "BACK TO INDEX", nowTitle = "COLLECTION",
+			now = if found then "Discovered" else "Undiscovered",
+			withTitle = "BASE INCOME", with = PetConfig.GetDisplayIncomeText(pet),
+			note = "Drag to rotate. Scroll or pinch to zoom.",
+		})
+	end)
 	gradient(card, if found then ink:Lerp(rarity.Color,0.64) else ink:Lerp(accent,.31), rgb(23,21,39))
 	if found then
 		new(
@@ -267,7 +280,7 @@ local function petCard(parent, pet, x, y, w, h, found, ready)
 	)
 	name.TextWrapped = true
 	if ready then
-		local pill = box(card, "Reward", UDim2.new(0, 4, 1, -27), UDim2.new(1, -8, 0, 23), mint, 7)
+		local pill = box(card, "Reward", UDim2.new(0, 4, 1, -27), UDim2.new(1, -8, 0, 23), mint, 7, true)
 		local caption = label(
 			pill,
 			"CLAIM $" .. NumberFormat.Abbreviate(IndexConfig.DiscoveryCashFor(pet.Id)),
@@ -276,7 +289,7 @@ local function petCard(parent, pet, x, y, w, h, found, ready)
 			ink,
 			14
 		)
-		connectClaim(card, caption, "Pet", pet.Id)
+		connectClaim(pill, caption, "Pet", pet.Id)
 	else
 		label(
 			card,
@@ -619,7 +632,7 @@ task.spawn(function()
 	end
 	models.ChildAdded:Connect(redraw)
 	models.DescendantAdded:Connect(function(part)
-		if not part:IsA("MeshPart") then return end
+		if not part:IsA("BasePart") then return end
 		local model = part.Parent
 		while model and model.Parent ~= models do model = model.Parent end
 		if model then redraw(model) end
@@ -648,3 +661,282 @@ pcall(
 	"PetIndex",
 	{ gui = gui, window = panel, close = close, dismissible = true, cascade = false }
 )
+
+-- Primal Altar shares the Index portrait renderer and the shop's controls.
+do
+	local kit = require(Shared:WaitForChild("UIKit"))
+	local viewer = require(Shared:WaitForChild("CreatureViewer"))
+	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PetInventory")
+	local prompts = game:GetService("ProximityPromptService")
+	local pos = UDim2.fromOffset
+	local layer = new("ScreenGui", player:WaitForChild("PlayerGui"), {
+		Name = "PrimalFusion",
+		DisplayOrder = 94,
+		Enabled = false,
+		ResetOnSpawn = false,
+		IgnoreGuiInset = true,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	})
+	local dim = box(layer, "Shade", UDim2.new(), UDim2.fromScale(1, 1), ink, 0, true)
+	dim.BackgroundTransparency, dim.AutoButtonColor = 0.22, false
+	local body = box(layer, "Altar", UDim2.fromScale(0.5, 0.5), pos(690, 434), white, 22)
+	body.AnchorPoint, body.Active, body.ZIndex = Vector2.new(0.5, 0.5), true, 2
+	gradient(body, rgb(53, 34, 93), rgb(18, 15, 37))
+	new("UIStroke", body, { Color = gold, Thickness = 3 })
+	local scale = new("UIScale", body, {})
+	local function resize()
+		local size = dim.AbsoluteSize
+		scale.Scale = math.clamp(math.min((size.X - 26) / 690, (size.Y - 38) / 434), 0.25, 1.22)
+	end
+	dim:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+	local title = box(body, "Header", pos(10, 10), pos(670, 66), white, 15)
+	gradient(title, rgb(178, 92, 255), rgb(96, 42, 199))
+	local heading = label(title, "PRIMAL FUSION", pos(18, 5), pos(380, 56), white, 34, true)
+	new("UIStroke", heading, { Color = ink, Thickness = 3 })
+	local counter = label(title, "", pos(420, 8), pos(170, 50), gold, 20)
+	local stage = new(
+		"Frame",
+		body,
+		{ Name = "Recipe", Position = pos(95, 87), Size = pos(500, 199), BackgroundTransparency = 1 }
+	)
+	local subtitle = label(body, "", pos(26, 286), pos(638, 59), white, 20)
+	subtitle.TextWrapped = true
+	local choices, selected, status, sequence = {}, 1, "idle", 0
+	local function dismiss()
+		sequence += 1
+		layer.Enabled = false
+		stage:ClearAllChildren()
+		status = "idle"
+		UIFeedback.Play("Close")
+	end
+	kit.Close(title, { position = pos(633, 33), px = 49, z = 10, onClick = dismiss })
+	dim.Activated:Connect(dismiss)
+	local proceed, cancel, prev, nextButton
+	local function token(pet, x, y, size, prismatic)
+		local border = box(stage, "Gem", pos(x, y), pos(size, size), white, 17)
+		local rarity = PetConfig.GetRarity(pet.Rarity)
+		gradient(border, if prismatic then rgb(236, 107, 225) else rarity.Color, rgb(29, 23, 63))
+		new("UIStroke", border, { Color = if prismatic then gold else rarity.Color, Thickness = 2 })
+		new(
+			"ImageLabel",
+			border,
+			{ Image = ShopFxAssets.Rays, ImageTransparency = 0.57, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }
+		)
+		portrait(border, pet, true)
+		if prismatic then
+			local viewport = border:FindFirstChild("Portrait")
+			local model = viewport and viewport:FindFirstChildOfClass("Model")
+			if model then
+				require(Shared:WaitForChild("VisualMutation")).ApplyAsync(model, pet.Id, "Rainbow")
+			end
+		end
+		local hit = new(
+			"TextButton",
+			border,
+			{ Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4 }
+		)
+		hit.Activated:Connect(function()
+			if status == "working" or status == "confirm" then
+				return
+			end
+			viewer.Open({
+				preview = true,
+				petId = pet.Id,
+				rarity = pet.Rarity,
+				name = pet.DisplayName,
+				backLabel = "BACK TO ALTAR",
+				visual = if prismatic then "Rainbow" else "Normal",
+				nowTitle = "PRIMAL ALTAR",
+				now = if prismatic then "Big Rainbow" else "Normal",
+				withTitle = "INCOME",
+				with = "$" .. NumberFormat.Abbreviate(
+					if prismatic then choices[selected].income else PetConfig.GetMoneyPerSecond(pet)
+				) .. "/s",
+				note = "Drag to rotate. Scroll or pinch to zoom.",
+			})
+		end)
+		return border
+	end
+	local function notice(message)
+		stage:ClearAllChildren()
+		status = "empty"
+		counter.Text = ""
+		label(stage, "THREE OF A KIND", pos(0, 22), pos(500, 60), gold, 34)
+		local hint = label(
+			stage,
+			"Bring 3 identical, unlocked pets from a regular biome. Only normal size and finish count.",
+			pos(14, 86),
+			pos(472, 94),
+			white,
+			23
+		)
+		hint.TextWrapped = true
+		subtitle.Text = message or "Keep them in your bag. Held pets and pets with Starheart are protected."
+		proceed.setText("GOT IT")
+		proceed.setColors(kit.C.Purple)
+		for _, b in { prev, nextButton, cancel } do
+			b.holder.Visible = false
+		end
+		proceed.holder.Position = pos(145, 355)
+	end
+	local inputs
+	local function draw()
+		status = "choose"
+		stage:ClearAllChildren()
+		local choice = choices[selected]
+		if not choice then
+			notice()
+			return
+		end
+		local pet = PetConfig.Get(choice.id)
+		if not pet then
+			notice("Please reopen the altar.")
+			return
+		end
+		inputs = {}
+		counter.Text = ("RECIPE  %d / %d"):format(selected, #choices)
+		label(stage, pet.DisplayName .. "   ×" .. choice.count, pos(0, 0), pos(500, 34), white, 25)
+		for i = 1, 3 do
+			inputs[i] = token(pet, 8 + (i - 1) * 90, 65, 78, false)
+		end
+		label(stage, "➜", pos(268, 71), pos(68, 62), gold, 41)
+		token(pet, 346, 39, 136, true)
+		label(stage, "3 NORMAL", pos(4, 146), pos(261, 36), muted, 18)
+		label(stage, "BIG RAINBOW", pos(323, 174), pos(180, 25), gold, 18)
+		prev.holder.Visible, nextButton.holder.Visible = #choices > 1, #choices > 1
+		subtitle.Text = "One locked pet   •   $"
+			.. NumberFormat.Abbreviate(choice.income)
+			.. "/s   •   Uses one plot slot"
+		proceed.setColors(kit.C.Green)
+		proceed.setText("REVIEW FUSION")
+		proceed.holder.Position = pos(145, 355)
+		cancel.holder.Visible = false
+	end
+	local function step(delta)
+		if status ~= "choose" or #choices < 2 then
+			return
+		end
+		selected = (selected - 1 + delta) % #choices + 1
+		draw()
+	end
+	local function finish(seq, pet)
+		UIFeedback.Play("Upgrade")
+		if not game:GetService("GuiService").ReducedMotionEnabled then
+			-- Adapt the altar's converge, hang and reveal beats.
+			local start = os.clock()
+			repeat
+				game:GetService("RunService").RenderStepped:Wait()
+				if sequence ~= seq then
+					return
+				end
+				local t = math.clamp((os.clock() - start) / 0.52, 0, 1)
+				local eased = 1 - (1 - t) ^ 3
+				for i, card in inputs do
+					local x = 8 + (i - 1) * 90
+					card.Position = pos(x + (378 - x) * eased, 65 - 42 * math.sin(math.pi * t))
+					card.Rotation = t * 135
+				end
+			until t >= 1
+			task.wait(0.12)
+		end
+		if sequence ~= seq then
+			return
+		end
+		stage:ClearAllChildren()
+		status = "done"
+		counter.Text = "FUSED!"
+		local card = token(pet, 162, 10, 176, true)
+		local pop = new("UIScale", card, { Scale = 1 })
+		if not game:GetService("GuiService").ReducedMotionEnabled then
+			pop.Scale = 0.65
+			game:GetService("TweenService"):Create(pop, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		end
+		subtitle.Text = "Big Rainbow " .. pet.DisplayName .. "   •   Locked in your inventory"
+		proceed.setText("DONE")
+		proceed.setColors(kit.C.Green)
+		UIFeedback.Play("LevelUp")
+	end
+	local function act()
+		if status == "empty" or status == "done" then
+			dismiss()
+			return
+		end
+		if status ~= "choose" and status ~= "confirm" then
+			return
+		end
+		local choice = choices[selected]
+		local pet = PetConfig.Get(choice.id)
+		if status == "choose" then
+			status = "confirm"
+			prev.holder.Visible, nextButton.holder.Visible, cancel.holder.Visible = false, false, true
+			subtitle.Text = "Permanently trade 3 normal "
+				.. pet.DisplayName
+				.. " for 1 Big Rainbow "
+				.. pet.DisplayName
+				.. "?"
+			proceed.holder.Position = pos(261, 355)
+			proceed.setText("CONFIRM  3 → 1")
+			proceed.setColors(kit.C.Yellow)
+			return
+		end
+		local seq = sequence
+		status = "working"
+		cancel.holder.Visible = false
+		proceed.holder.Position = pos(145, 355)
+		proceed.setText("FUSING…")
+		local ok, reply = pcall(remote.InvokeServer, remote, "Fuse", choice.id, choice.ids)
+		if sequence ~= seq then
+			return
+		end
+		if not ok or not reply or not reply.ok then
+			notice(if ok and reply then reply.msg or "Please try again." else "Check your bag before trying again.")
+			return
+		end
+		finish(seq, pet)
+	end
+	local function control(name, x, y, width, colors, fn)
+		return kit.Button(
+			body,
+			{ name = name, text = name, textSize = 24, position = pos(x, y), size = pos(width, 56), colors = colors, z = 7, onClick = fn }
+		)
+	end
+	prev = control("‹", 18, 157, 60, kit.C.Purple, function()
+		step(-1)
+	end)
+	nextButton = control("›", 612, 157, 60, kit.C.Purple, function()
+		step(1)
+	end)
+	cancel = control("CANCEL", 29, 355, 210, kit.C.Grey, function()
+		if status == "confirm" then
+			draw()
+		end
+	end)
+	proceed = control("FUSE", 145, 355, 400, kit.C.Green, act)
+	prompts.PromptTriggered:Connect(function(prompt, who)
+		if prompt.Name ~= "PrimalForge" or (who and who ~= player) or viewer.IsOpen() or status ~= "idle" then
+			return
+		end
+		status = "loading"
+		sequence += 1
+		local seq = sequence
+		local ok, reply = pcall(remote.InvokeServer, remote, "ForgeList")
+		if sequence ~= seq then
+			return
+		end
+		close()
+		layer.Enabled = true
+		resize()
+		UIFeedback.Play("ShopOpen")
+		if not ok or not reply or not reply.ok then
+			notice(if ok and reply then reply.msg or "Try again shortly." else "Could not reach the server.")
+			return
+		end
+		choices, selected = reply.choices, 1
+		draw()
+	end)
+	player.CharacterAdded:Connect(function()
+		if status ~= "idle" then
+			dismiss()
+		end
+	end)
+end

@@ -397,7 +397,149 @@ local function removeSold(player, ids)
 	DataService.RemovePets(player, ids)
 end
 
+-- Primal Altar, on the clear patch of grass by the Realm I leaderboards.
+local forgeSocket
+local function installForge()
+	local storage = game:GetService("ServerStorage")
+	local kit = storage and storage:FindFirstChild("ForgeRelics")
+	local source = kit and kit:FindFirstChild("PrimalAltar")
+	if not source or forgeSocket then
+		return
+	end
+	local model = source:Clone()
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	model:PivotTo(CFrame.lookAt(Vector3.new(68, 8.04, 25), Vector3.new(56, 8.04, 36)))
+	local socket = Instance.new("Attachment")
+	socket.Name = "ForgeSocket"
+	socket.Position = Vector3.new(0, 3.2, -4.5)
+	socket.Parent = model.PrimaryPart
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name, prompt.ObjectText, prompt.ActionText = "PrimalForge", "Primal Altar", "Fuse pets"
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.MaxActivationDistance, prompt.RequiresLineOfSight = 11, false
+	prompt.Parent = socket
+	local sign = Instance.new("BillboardGui")
+	sign.Name, sign.Size = "Fusion", UDim2.fromOffset(201, 47)
+	sign.StudsOffsetWorldSpace = Vector3.new(0, 10.1, 0)
+	sign.MaxDistance, sign.AlwaysOnTop = 90, true
+	sign.Parent = model.PrimaryPart
+	local title = Instance.new("TextLabel")
+	title.BackgroundTransparency = 1
+	title.Size = UDim2.fromScale(1, 1)
+	title.Text, title.Font, title.TextSize = "PRIMAL FUSION", Enum.Font.FredokaOne, 23
+	title.TextColor3 = Color3.fromRGB(255, 209, 94)
+	title.TextStrokeTransparency = 0
+	title.Parent = sign
+	model.Parent = Workspace
+	forgeSocket = socket
+end
+
+local function forgeEligible(player, data, uid)
+	local pet = data.Pets[uid]
+	if
+		not pet
+		or data.PlacedPets[uid]
+		or player:GetAttribute("CarriedPetUid") == uid
+		or pet.Locked
+		or pet.Starheart
+		or (pet.Bonus or 0) ~= 0
+		or (pet.Size or "Normal") ~= "Normal"
+		or (pet.Visual or "Normal") ~= "Normal"
+	then
+		return nil
+	end
+	local spec = PetConfig.Get(pet.PetId)
+	if spec and not PetConfig.IsLimited(spec) and PetConfig.GetMoneyPerSecond(spec) > 0 then
+		return pet.PetId
+	end
+	return nil
+end
+
+local function forgeRequest(player, data, action, id, ids)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if
+		not forgeSocket
+		or not forgeSocket:IsDescendantOf(Workspace)
+		or not root
+		or root.Anchored
+		or not hum
+		or hum.Health <= 0
+		or (root.Position - forgeSocket.WorldPosition).Magnitude > 13
+	then
+		return { ok = false, msg = "Move closer to the altar." }
+	end
+	for _, state in { "RealmPreview", "RealmReturning", "GiantEggFight", "IsThrowing", "IsTraining", "InEncounter" } do
+		if player:GetAttribute(state) then
+			return { ok = false, msg = "Finish your current action first." }
+		end
+	end
+	if not DataService.Allow(player, "forge", 2, 4) then
+		return { ok = false, msg = "Please wait a moment." }
+	end
+	if action == "ForgeList" then
+		local groups, choices = {}, {}
+		for uid in pairs(data.Pets) do
+			local key = forgeEligible(player, data, uid)
+			if not key then
+				continue
+			end
+			if not groups[key] then
+				groups[key] = {}
+			end
+			table.insert(groups[key], uid)
+		end
+		for key, group in groups do
+			if #group < 3 then
+				continue
+			end
+			table.sort(group)
+			local base = PetConfig.GetMoneyPerSecond(PetConfig.Get(key))
+			table.insert(
+				choices,
+				{
+					id = key,
+					ids = { group[1], group[2], group[3] },
+					count = #group,
+					income = MutationConfig.Apply(base, "Big", "Rainbow"),
+				}
+			)
+		end
+		table.sort(choices, function(a, b)
+			if a.income == b.income then
+				return a.id < b.id
+			end
+			return a.income < b.income
+		end)
+		return { ok = true, choices = choices }
+	end
+
+	-- SECURITY: an old confirmation may never substitute a different pet.
+	-- Validate the exact three distinct UIDs against the current profile.
+	if action ~= "Fuse" or type(id) ~= "string" or type(ids) ~= "table" or #ids ~= 3 then
+		return { ok = false, msg = "Invalid recipe." }
+	end
+	local inputs, seen = {}, {}
+	for i = 1, 3 do
+		local uid = ids[i]
+		if type(uid) ~= "string" or seen[uid] or forgeEligible(player, data, uid) ~= id then
+			return { ok = false, msg = "Your inventory changed. Reopen the altar." }
+		end
+		inputs[i], seen[uid] = uid, true
+	end
+	-- Existing synchronous profile operations. A failed grant spends nothing.
+	local made = DataService.AddPet(player, id, "Big", "Rainbow", { Locked = true })
+	if not made then
+		return { ok = false, msg = "Fusion unavailable. Your pets are safe." }
+	end
+	DataService.RemovePets(player, inputs)
+	return { ok = true, id = id, income = made.Income }
+end
+
 function PlotService.Init()
+	local installed, err = pcall(installForge)
+	if not installed then warn("[PrimalAltar]",err) end
 	Players.PlayerRemoving:Connect(function(player)
 		PlotService.Release(player)
 	end)
@@ -466,7 +608,9 @@ function PlotService.Init()
 			local data = DataService.Get(player)
 			if not data then return { ok = false, reason = "no_data" } end
 			if type(a) == "string" and #a > 4096 then return { ok = false, reason = "invalid" } end
-			if action == "Base" then
+			if action == "ForgeList" or action == "Fuse" then
+				return forgeRequest(player, data, action, a, b)
+			elseif action == "Base" then
 				-- SECURITY: never accept a plot, position or destination from the client.
 				for _, state in { "RealmPreview", "RealmReturning", "GiantEggFight", "IsThrowing", "IsTraining", "InEncounter" } do
 					if player:GetAttribute(state) then return { ok = false, reason = "busy" } end

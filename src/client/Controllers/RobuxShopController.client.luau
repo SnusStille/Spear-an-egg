@@ -4396,6 +4396,23 @@ local function exclusiveCreatures(exclusives)
 			Name = "Art",
 			ZIndex = zIndex + 1,
 		})
+		for _, spec in RobuxShopConfig.RiftVault.Creatures do
+			if spec.Art == art then
+				local inspect = new("ImageButton", {
+					Name = "InspectRift", Image = "", BackgroundTransparency = 1,
+					Size = UDim2.fromScale(1, 1), ZIndex = zIndex + 2,
+				}, imageLabel3)
+				inspect.Activated:Connect(function()
+					require(Shared:WaitForChild("CreatureViewer")).Open({
+						preview = true, petId = spec.Id, name = spec.Name, rarity = spec.Rarity,
+						nowTitle = "COLLECTION", now = "Rift Vault", withTitle = "INCOME",
+						with = PetConfig.GetDisplayIncomeText(PetConfig.Get(spec.Id)),
+						note = "Drag to rotate. Scroll or pinch to zoom.",
+					})
+				end)
+				break
+			end
+		end
 		-- A missing promotional render should not leave a blank offer.
 		task.delay(1.5, function()
 			if imageLabel3.IsLoaded or not imageLabel3.Parent then return end
@@ -4991,9 +5008,14 @@ do
 			)
 			lastPick[i] = star
 		end
-        local function portrait(i, pet, pets)
+		local function portrait(i, pet, pets)
 			local source = pets:FindFirstChild(pet.Id) or pets:WaitForChild(pet.Id, 12)
 			if not source or not source:IsA("Model") or cards[i]:FindFirstChild("PetArt") then return end
+			-- The native crown is one of the last parts to arrive on a slow join.
+			if pet.Id == "SantaCrystalDragon" and typeof(source) == "Instance" and not source:FindFirstChild("Star") then
+				source:WaitForChild("Star", 4)
+				if not cards[i].Parent or cards[i]:FindFirstChild("PetArt") then return end
+			end
 			local clone = cache.Clone(source)
 			local bounds, size = clone:GetBoundingBox()
 			clone:PivotTo(clone:GetPivot() - bounds.Position)

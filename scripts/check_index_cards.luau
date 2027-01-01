@@ -15,6 +15,7 @@ function model:IsA(kind)
 end
 local function new(kind, parent, props)
 	props.Destroy = function() end
+	props.Activated = { Connect = function(_, fn) props.click = fn end }
 	seen[kind] = props
 	if props.Name == "Art" then
 		art = props

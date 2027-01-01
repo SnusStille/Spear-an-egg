@@ -9,9 +9,9 @@ is synced into Roblox Studio with [Rojo](https://rojo.space). The original
 binary place file (`Spear and Hatch.rbxl`) is kept in git history as the
 restorable source of truth — see [docs/RECOVERY.md](docs/RECOVERY.md).
 
-> **TEST 23** · [Full Roblox Studio place](releases/TEST-23/Spear-an-Egg-Stilledev-TEST-23.rbxl) · [Swedish test guide](releases/TEST-23/README.md) · [Previous release](releases/TEST-22/README.md)
+> **TEST 24** · [Full Roblox Studio place](releases/TEST-24/Spear-an-Egg-Stilledev-TEST-24.rbxl) · [Swedish test guide](releases/TEST-24/README.md) · [Previous release](releases/TEST-23/README.md)
 >
-> Hatch Christmas and Void eggs using the Giant Egg reel. Inspect five drops in Stille's Void Shop. Break Nightwing's shield during the dragon fight. The full place includes the production catalog attributes. The root place is a historical backup.
+> Fight the Void Dragon on the ground for its final 12% of health. Inspect locked and discovered pets in 3D, visit Stille's new pavilion and combine three ordinary pets at the Primal Altar. The full place includes the production catalog attributes. The root place is a historical backup.
 
 ## Quickstart
 
