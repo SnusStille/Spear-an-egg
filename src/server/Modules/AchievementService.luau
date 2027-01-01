@@ -32,9 +32,17 @@ local function progress(data)
 			world = order
 		end
 	end
+	local bestGrowth = 0
+	for _, pet in pairs(data.Pets or {}) do
+		if type(pet) == "table" then
+			bestGrowth = math.max(bestGrowth, tonumber(pet.GrowthXP) or 0)
+		end
+	end
 	local found, pets = countOwned(PetConfig.List, data.DiscoveredPets)
 	local owned, spears = countOwned(SpearCatalog.List, data.OwnedSpears)
 	return {
+		groves = (data.Farm and data.Farm.Zone) or 1,
+		growth = bestGrowth,
 		throws = data.TotalThrows,
 		hatches = data.TotalHatches,
 		perfects = data.TotalPerfectThrows,

@@ -38,7 +38,7 @@ local function inside(pos)
 		and pos.Y < 90
 end
 
-local function request(player, action, a, b)
+local function request(player, action, a, b, quantity, preview)
 	if not Data.Allow(player, "farm", 6, 9) then
 		return reject("Slow down.")
 	end
@@ -59,11 +59,19 @@ local function request(player, action, a, b)
 	end
 	local farm = data.Farm
 	if action == "Travel" then
+		-- SECURITY: accept only an unlocked grove number, never a world position.
+		local zone = farm.Zone
+		if a == "Start" then
+			zone = 1
+		elseif a ~= "Latest" and a ~= nil then
+			if type(a) ~= "number" or a % 1 ~= 0 or a < 1 or a > farm.Zone or not Farm.Crops[a] then
+				return reject("Unlock this grove first.")
+			end
+			zone = a
+		end
 		if not Data.Allow(player, "orchardTravel", 0.5, 1) then
 			return reject("Wait a moment.")
 		end
-		-- Returning visitors can choose the first grove or their furthest checkpoint.
-		local zone = if a == "Start" then 1 else farm.Zone
 		local at = Vector3.new(Farm.Left(zone) + 6, Farm.Y + 4, Farm.Axis)
 		if char:FindFirstChild("Rift Pickaxe") then
 			hum:UnequipTools()
@@ -78,7 +86,7 @@ local function request(player, action, a, b)
 		if type(a) ~= "string" or #a > 128 or type(b) ~= "number" or b % 1 ~= 0 or not Farm.Crops[b] then
 			return reject("Invalid selection.")
 		end
-		local gain, why = Farm.Feed(data, a, b)
+		local gain, why, used = Farm.Feed(data, a, b, quantity, preview)
 		if not gain then
 			return reject(why)
 		end
@@ -93,7 +101,8 @@ local function request(player, action, a, b)
 		if not updated then
 			warn("[Farm] pet refresh", err)
 		end
-		return { ok = true, xp = xp, gain = gain, left = farm.Fruit[tostring(b)] }
+		Data.Achievements.Sync(player, data)
+		return { ok = true, xp = xp, gain = gain, used = used, left = farm.Fruit[tostring(b)] }
 	end
 	if not player:GetAttribute("InFarm") or not inside(root.Position) then
 		return reject("Visit Farm first.")
@@ -130,9 +139,13 @@ local function request(player, action, a, b)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { workspace.Orchard }
-	local ray =
-		workspace:Raycast(root.Position + Vector3.yAxis * 1.5, target - root.Position - Vector3.yAxis * 1.5, params)
-	if ray and not ray.Instance:IsDescendantOf(tree) then
+	local origin = root.Position + Vector3.yAxis * 1.5
+	local function blocked(point)
+		local ray = workspace:Raycast(origin, point - origin, params)
+		return ray and not ray.Instance:IsDescendantOf(tree)
+	end
+	-- A neighbouring canopy can hide the trunk while the fruit is in clear sight.
+	if blocked(target) and blocked(Farm.FruitPoint(target)) then
 		return reject("Find a clear shot.")
 	end
 	local result, why = Farm.Hit(data, state.nodes, a, now, math.random() < 0.1)
@@ -142,6 +155,9 @@ local function request(player, action, a, b)
 	state.nextHit = now + Farm.Cooldown
 	if result.ready then
 		sync(player, farm, result.zone)
+		if result.unlocked then
+			Data.Achievements.Sync(player, data)
+		end
 	end
 	return result
 end

@@ -87,3 +87,7 @@ SkyRelics contains the Wyvern rig and Starfall Egg artwork reference from the ow
 ## TEST 25
 
 `src/assets/Orchard.rbxm` contains filtered tree, ground, mountain and fruit geometry from the owner's supplied `Chop a Tree and Grow an Egg (1).rbxl`. It reuses Lobby.TreeZones and Scenery.OrchardExtension, with repeated terrain, adjusted colors and an open path. The grove order, fruit names, base XP and health values come from EggGame. The spear and feeding code adapts the harvest and XP mechanics to this game's profiles. Imported geometry contains no executable scripts. Verify publishing rights and Roblox mesh permissions before release.
+
+## TEST 26
+
+The orchard uses three short sound effect references from EggGame.Trees in the owner's supplied `Chop a Tree and Grow an Egg (1).rbxl`. FruitHit uses 9120809954, FruitPop uses 106984966606682 and FruitBonus uses 4612374393. Check publication rights and Roblox audio permissions for the destination experience in Studio.

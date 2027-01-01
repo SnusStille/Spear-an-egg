@@ -7,13 +7,16 @@ local function child(parent, name, kind)
 	return f
 end
 local world = r.Instance.new("Workspace")
-local clock, obstruction = 100, nil
+local clock, obstruction, trunkOnly = 100, nil, false
 r.implementMethod("Workspace", "GetServerTimeNow", function()
 	return clock
 end)
 r.implementMethod("Workspace", "Raycast", function(_, origin, dir, params)
 	assert(params.FilterDescendantsInstances[1] == world.Orchard and origin.Y > 8 and dir.Magnitude < 70)
-	if obstruction then
+	if
+		obstruction
+		and (not trunkOnly or (origin + dir).Y < world.Orchard.Grove1.Tree1.PrimaryPart.CFrame.Position.Y + 10)
+	then
 		return { Instance = obstruction }
 	end
 end)
@@ -51,8 +54,9 @@ local profile =
 	{ Farm = { Zone = 1, Fruit = {}, Progress = 0 }, Pets = { myPet = { PetId = "VoidDragon" } }, Power = 0 }
 local allowed, refreshed = true, false
 local mods = {
-	[f] = luau.load(fs.readFile("src/shared/Farm.luau"))(),
+	[f] = luau.load(fs.readFile("src/shared/Farm.luau"), { environment = { Vector3 = r.Vector3 } })(),
 	DataService = {
+		Achievements = { Sync = ignore },
 		Allow = function()
 			return allowed
 		end,
@@ -124,8 +128,9 @@ assert(not call("Throw", 1).ok)
 char.EquippedSpear = true
 obstruction = world.Orchard.Grove1.Tree2.Bark
 assert(not call("Throw", 1).ok)
-obstruction = nil
+trunkOnly = true
 local result = call("Throw", 1)
+obstruction = nil
 assert(result.ok and not call("Throw", 1).ok)
 if result.hp > 0 then
 	clock += 1
@@ -141,3 +146,15 @@ allowed = true
 assert(call("Feed", "myPet", 1).ok and refreshed and profile.Pets.myPet.GrowthXP == 12 and player.FarmCount == 0)
 assert(not call("Feed", "myPet", 1).ok)
 print("PASS FarmService mounted, travel, actions, range, blocked ray, spear, cooldown, profile and feed authority")
+profile.Farm.Zone = 12
+for _, invalid in { 13, 29, 30, -1, 0, "1", 2.5, 0 / 0, math.huge, {} } do
+	assert(not call("Travel", invalid).ok)
+end
+assert(call("Travel", 7).ok and root.Position.X == mods[f].Left(7) + 6)
+assert(call("Travel", "Latest").zone == 12 and call("Travel", "Start").zone == 1)
+profile.Farm.Fruit["1"] = 8
+assert(not call("Feed", "myPet", 1, 0 / 0).ok and not call("Feed", "myPet", 1, true).ok)
+assert(not call("Feed", "myPet", 1, 5, 3).ok and profile.Farm.Fruit["1"] == 8 and profile.Pets.myPet.GrowthXP == 12)
+local bulk = call("Feed", "myPet", 1, 5, 5)
+assert(bulk.used == 5 and bulk.gain == 60 and player.Fruit1 == 3 and player.FarmCount == 3)
+print("PASS unlocked travel destinations and server-side portions")

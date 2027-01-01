@@ -35,8 +35,14 @@ local white, ink, lime, gold = Kit.WHITE, Kit.INK, rgb(184, 255, 92), rgb(255, 2
 local function box(parent, name, x, y, w, h, top, bottom, z)
 	local frame = new(
 		"Frame",
-		{ Name = name, Position = off(x, y), Size = off(w, h), BackgroundColor3 = white, BorderSizePixel = 0, ZIndex = z
-			or 1 },
+		{
+			Name = name,
+			Position = off(x, y),
+			Size = off(w, h),
+			BackgroundColor3 = white,
+			BorderSizePixel = 0,
+			ZIndex = z or 1,
+		},
 		parent
 	)
 	new("UICorner", { CornerRadius = UDim.new(0, 12) }, frame)
@@ -55,19 +61,16 @@ local function label(parent, text, x, y, w, h, size, color, z)
 	return l
 end
 local function button(parent, name, text, x, y, w, h, colors, onClick)
-	return Kit.Button(
-		parent,
-		{
-			name = name,
-			text = text,
-			textSize = math.min(24, h * 0.5),
-			colors = colors,
-			position = off(x, y),
-			size = off(w, h),
-			z = 8,
-			onClick = onClick,
-		}
-	)
+	return Kit.Button(parent, {
+		name = name,
+		text = text,
+		textSize = math.min(24, h * 0.5),
+		colors = colors,
+		position = off(x, y),
+		size = off(w, h),
+		z = 8,
+		onClick = onClick,
+	})
 end
 local function burst(parent, txt, color)
 	local l = label(parent, txt, 0, 0, 240, 54, 30, color, 15)
@@ -82,7 +85,14 @@ end
 local function modelView(parent, source, x, y, w, h, id)
 	local vp = new(
 		"ViewportFrame",
-		{ Position = off(x, y), Size = off(w, h), BackgroundTransparency = 1, Ambient = rgb(202, 204, 218), LightColor = white, ZIndex = 4 },
+		{
+			Position = off(x, y),
+			Size = off(w, h),
+			BackgroundTransparency = 1,
+			Ambient = rgb(202, 204, 218),
+			LightColor = white,
+			ZIndex = 4,
+		},
 		parent
 	)
 	local cam = new("Camera", { FieldOfView = 35 }, vp)
@@ -100,31 +110,29 @@ local function modelView(parent, source, x, y, w, h, id)
 		local cf, size = m:GetBoundingBox()
 		m:PivotTo(m:GetPivot() - cf.Position)
 		m.Parent = vp
-		Cache.Guard(vp, m, id, false, size.Magnitude)
+		if id then
+			Cache.Guard(vp, m, id, false, size.Magnitude)
+		end
 		local span = math.max(size.X, size.Y, size.Z)
 		cam.CFrame = CFrame.lookAt(Vector3.new(-0.54, 0.21, -1).Unit * span * 2.08, Vector3.zero)
 	end
 	return vp
 end
 
-local hud = new(
-	"ScreenGui",
-	{
-		Name = "FarmHUD",
-		ResetOnSpawn = false,
-		IgnoreGuiInset = true,
-		DisplayOrder = 5,
-		Enabled = false,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	},
-	gui
-)
+local hud = new("ScreenGui", {
+	Name = "FarmHUD",
+	ResetOnSpawn = false,
+	IgnoreGuiInset = true,
+	DisplayOrder = 5,
+	Enabled = false,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+}, gui)
 local bar = box(hud, "Grove", 0, 0, 428, 75, rgb(37, 56, 52), rgb(19, 22, 39))
 bar.AnchorPoint = Vector2.new(0.5, 0)
 local sizeUI = new("UIScale", {}, bar)
-local title = label(bar, "APPLE ORCHARD", 10, 5, 275, 26, 22, lime)
-local message = label(bar, "Aim at a tree and throw!", 12, 32, 271, 21, 17, white)
-local base = box(bar, "Progress", 18, 57, 256, 10, ink, ink, 2)
+local title = label(bar, "APPLE ORCHARD", 8, 5, 233, 26, 22, lime)
+local message = label(bar, "Aim at a tree and throw!", 9, 32, 231, 21, 17, white)
+local base = box(bar, "Progress", 16, 57, 218, 10, ink, ink, 2)
 local progress = box(base, "Fill", 0, 0, 1, 10, lime, rgb(70, 199, 62), 3)
 local function bag()
 	local ctrl = script.Parent:FindFirstChild("AnimalsInventoryController")
@@ -133,8 +141,8 @@ local function bag()
 		api:Invoke("Fruit")
 	end
 end
-button(bar, "Basket", "FRUIT", 297, 10, 118, 36, Kit.C.Green, bag)
-local counter = label(bar, "", 289, 48, 135, 22, 16, gold)
+button(bar, "Basket", "FRUIT", 333, 10, 84, 36, Kit.C.Green, bag)
+local counter = label(bar, "", 250, 48, 167, 22, 16, gold)
 local function layout()
 	local w = hud.AbsoluteSize.X
 	sizeUI.Scale = math.clamp(math.min((w - 105) / 428, hud.AbsoluteSize.Y / 620), 0.63, 1)
@@ -142,21 +150,210 @@ local function layout()
 end
 hud:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 layout()
-local screen = new(
+local screen = new("ScreenGui", {
+	Name = "FeedPet",
+	ResetOnSpawn = false,
+	DisplayOrder = 70,
+	Enabled = false,
+	IgnoreGuiInset = true,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+}, gui)
+local function root()
+	return player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+end
+-- Six destinations per page keeps the live 3D previews bounded, even with 29 unlocked.
+local atlas = new(
 	"ScreenGui",
 	{
-		Name = "FeedPet",
+		Name = "GroveMap",
 		ResetOnSpawn = false,
-		DisplayOrder = 70,
-		Enabled = false,
 		IgnoreGuiInset = true,
+		DisplayOrder = 68,
+		Enabled = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	},
 	gui
 )
+local shade = new(
+	"TextButton",
+	{ Text = "", Size = scale(1, 1), BackgroundColor3 = ink, BackgroundTransparency = 0.32, AutoButtonColor = false },
+	atlas
+)
+local book = box(atlas, "OrchardGuide", 0, 0, 792, 465, rgb(34, 54, 71), rgb(18, 19, 37), 2)
+book.AnchorPoint = Vector2.new(0.5, 0.5)
+book.Position = scale(0.5, 0.5)
+book.Active = true
+local bookScale = new("UIScale", {}, book)
+local cover = box(book, "Cover", 0, 0, 792, 62, rgb(127, 239, 100), rgb(20, 144, 104), 3)
+local pattern = new(
+	"ImageLabel",
+	{
+		Image = Kit.STUDS,
+		Size = scale(1, 1),
+		BackgroundTransparency = 1,
+		ImageTransparency = 0.84,
+		ScaleType = Enum.ScaleType.Tile,
+		TileSize = off(94, 94),
+		ZIndex = 4,
+	},
+	cover
+)
+new("UICorner", { CornerRadius = UDim.new(0, 12) }, pattern)
+label(cover, "GROVE MAP", 16, 7, 230, 46, 34, white, 5)
+local unlockedCount = label(cover, "", 0, 10, 188, 42, 21, gold, 5)
+unlockedCount.AnchorPoint = Vector2.new(1, 0)
+unlockedCount.Position = UDim2.new(1, -72, 0, 10)
+local function closeBook()
+	if not atlas.Enabled then
+		return
+	end
+	atlas.Enabled = false
+	Feedback.Close()
+end
+Kit.Close(cover, { position = UDim2.new(1, -12, 0, 28), px = 44, z = 9, onClick = closeBook })
+shade.Activated:Connect(closeBook)
+local page = 1
+local pages = math.ceil(#Farm.Crops / 6)
+local cards = {}
+local paging = new(
+	"Frame",
+	{ Name = "Pages", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 52), Position = UDim2.new(0, 0, 1, -57), ZIndex = 5 },
+	book
+)
+local stepText = label(paging, "", 0, 0, 302, 24, 18, white)
+stepText.AnchorPoint = Vector2.new(0.5, 0)
+stepText.Position = UDim2.new(0.5, 0, 0, 0)
+local tip = label(paging, "", 0, 0, 330, 21, 15, gold)
+tip.AnchorPoint = Vector2.new(0.5, 0)
+tip.Position = UDim2.new(0.5, 0, 0, 25)
+local function fitBook()
+	local size = atlas.AbsoluteSize
+	local cols = if size.X < size.Y then 2 else 3
+	local width, height = cols * 256 + 16, (6 / cols) * 169 + 136
+	book.Size = off(width, height)
+	bookScale.Scale = math.clamp(math.min((size.X - 24) / width, (size.Y - 54) / height), 0.36, 1.14)
+	cover.Size = off(width, 62)
+	for k, card in cards do
+		card.Position = off(12 + ((k - 1) % cols) * 256, 72 + math.floor((k - 1) / cols) * 169)
+	end
+end
+atlas:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitBook)
+local visit
+local function drawBook()
+	for _, v in cards do
+		v:Destroy()
+	end
+	table.clear(cards)
+	local top = player:GetAttribute("FarmZone") or 1
+	local current = if root() then Farm.Zone(root().Position.X) else top
+	local n = player:GetAttribute("FarmProgress") or 0
+	unlockedCount.Text = string.format("%d / %d OPEN", top, #Farm.Crops)
+	stepText.Text = string.format(
+		"GROVES   %02d – %02d     •     %d / %d",
+		page * 6 - 5,
+		math.min(page * 6, #Farm.Crops),
+		page,
+		pages
+	)
+	tip.Text = if top == #Farm.Crops
+		then "★  Harvest King   •   Unlocked"
+		else "★  Double fruit moves every minute"
+	for k = 1, 6 do
+		local i = (page - 1) * 6 + k
+		local row = Farm.Crops[i]
+		if not row then
+			local panel = box(book, "Finale", 0, 0, 248, 158, rgb(114, 72, 148), rgb(51, 26, 97), 4)
+			cards[k] = panel
+			label(panel, "★", 0, 6, 248, 53, 46, gold)
+			label(panel, "Harvest King", 8, 61, 232, 34, 25, white)
+			label(
+				panel,
+				if top == #Farm.Crops then "Equip in Titles" else "Unlock all 29 groves",
+				6,
+				105,
+				236,
+				30,
+				18,
+				gold
+			)
+			continue
+		end
+		local open = i <= top
+		local theme = if open then Color3.fromHSV((i * 0.103 + 0.22) % 1, 0.62, 0.86) else rgb(91, 96, 123)
+		local panel = box(book, "Grove" .. i, 0, 0, 248, 158, theme:Lerp(ink, 0.20), theme:Lerp(ink, 0.86), 4)
+		cards[k] = panel
+		label(panel, string.format("%02d   %s", i, row.Name), 7, 3, 234, 30, 21, white, 6)
+		local src = food:FindFirstChild(row.Fruit)
+		if src then
+			local picture = modelView(panel, src, 6, 30, 90, 81, nil)
+			if not open then
+				picture.ImageColor3 = rgb(141, 150, 179)
+			end
+		end
+		label(panel, row.Fruit, 94, 34, 145, 26, 19, if open then gold else white, 6)
+		label(panel, "+" .. row.Feed .. " XP", 94, 61, 145, 22, 18, lime, 6)
+		local owned = player:GetAttribute("Fruit" .. i) or 0
+		label(panel, if open then owned .. " in bag" else "Locked", 94, 84, 145, 20, 15, white, 6)
+		if open then
+			button(
+				panel,
+				"Travel" .. i,
+				if i == current then "HERE" else "TRAVEL",
+				10,
+				109,
+				228,
+				39,
+				if i == current then Kit.C.Blue else Kit.C.Green,
+				function()
+					if i == current then
+						closeBook()
+					elseif visit(i) then
+						closeBook()
+					end
+				end
+			)
+		else
+			local plate = box(panel, "Lock", 9, 109, 230, 39, rgb(82, 88, 117), rgb(44, 49, 74), 6)
+			local requirement = if i == top + 1
+				then string.format("%s   %d/%d", Farm.Crops[top].Fruit, n, Farm.Need(top))
+				else string.format("Unlock grove %02d", i - 1)
+			label(plate, "🔒  " .. requirement, 6, 2, 218, 34, 16, white, 7)
+		end
+	end
+	fitBook()
+end
+button(paging, "Previous", "<", 12, 0, 72, 42, Kit.C.Blue, function()
+	page = if page == 1 then pages else page - 1
+	drawBook()
+end)
+local right = new(
+	"Frame",
+	{ Position = UDim2.new(1, -84, 0, 0), Size = off(72, 42), BackgroundTransparency = 1, ZIndex = 6 },
+	paging
+)
+button(right, "Next", ">", 0, 0, 72, 42, Kit.C.Blue, function()
+	page = page % pages + 1
+	drawBook()
+end)
+local function openBook()
+	if atlas.Enabled then
+		closeBook()
+		return
+	end
+	if screen.Enabled or not player:GetAttribute("InFarm") or MenuMotion.AnyOpen() then
+		return
+	end
+	page = math.ceil((player:GetAttribute("FarmZone") or 1) / 6)
+	atlas.Enabled = true
+	drawBook()
+	Feedback.Open()
+end
+button(bar, "Map", "MAP", 250, 10, 76, 36, Kit.C.Blue, openBook)
+
 local function blocked()
 	local animals = gui:FindFirstChild("AnimalsGui")
 	return screen.Enabled
+		or atlas.Enabled
 		or MenuMotion.AnyOpen()
 		or guiService.MenuIsOpen
 		or input:GetFocusedTextBox()
@@ -168,9 +365,6 @@ end
 local visible, nodes = {}, {}
 local function now()
 	return workspace:GetServerTimeNow()
-end
-local function root()
-	return player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 end
 local function spawnFruit(i, at)
 	local src = food:FindFirstChild(Farm.Crops[i].Fruit)
@@ -213,21 +407,17 @@ local function watchCanopy(v)
 			v.backup = new("Folder", { Name = "Leaves" }, tree)
 			for n = -1, 1 do
 				local c = tree:FindFirstChild(if n == -1 then "CanopyDark" else "CanopyLight") or canopy
-				new(
-					"Part",
-					{
-						Size = Vector3.new(12, 11, 16),
-						CFrame = CFrame.new(v.center + Vector3.new(6 * n, if n == 0 then 13 else 9, n * 2))
-							* CFrame.Angles(0, n * 0.3, 0),
-						Anchored = true,
-						CanCollide = false,
-						CanTouch = false,
-						CanQuery = true,
-						Color = if n == 0 then canopy.Color else c.Color,
-						Material = Enum.Material.Grass,
-					},
-					v.backup
-				)
+				new("Part", {
+					Size = Vector3.new(12, 11, 16),
+					CFrame = CFrame.new(v.center + Vector3.new(6 * n, if n == 0 then 13 else 9, n * 2))
+						* CFrame.Angles(0, n * 0.3, 0),
+					Anchored = true,
+					CanCollide = false,
+					CanTouch = false,
+					CanQuery = true,
+					Color = if n == 0 then canopy.Color else c.Color,
+					Material = Enum.Material.Grass,
+				}, v.backup)
 			end
 		end
 	end
@@ -240,22 +430,18 @@ local function watchCanopy(v)
 	end)
 end
 local function create(tree, id)
-	local i = math.ceil(id / 5)
+	local i = math.ceil(id / Farm.PerZone)
 	local center = tree.PrimaryPart.Position + Vector3.new(0, 8, 0)
-	local at = center + Vector3.new(-7, 4, if center.Z > 800 then -6 else 6)
-	local ui = new(
-		"BillboardGui",
-		{
-			Name = "Harvest",
-			Size = off(126, 46),
-			Adornee = tree.PrimaryPart,
-			StudsOffsetWorldSpace = at - tree.PrimaryPart.Position + Vector3.yAxis * 4,
-			AlwaysOnTop = true,
-			MaxDistance = 67,
-			LightInfluence = 0,
-		},
-		tree.PrimaryPart
-	)
+	local at = Farm.FruitPoint(center)
+	local ui = new("BillboardGui", {
+		Name = "Harvest",
+		Size = off(126, 46),
+		Adornee = tree.PrimaryPart,
+		StudsOffsetWorldSpace = at - tree.PrimaryPart.Position + Vector3.yAxis * 4,
+		AlwaysOnTop = true,
+		MaxDistance = 67,
+		LightInfluence = 0,
+	}, tree.PrimaryPart)
 	local tag = label(ui, "", 2, 4, 122, 22, 17, white)
 	local track = box(ui, "Health", 13, 29, 100, 8, ink, ink, 2)
 	local fill = box(track, "Fill", 0, 0, 100, 8, lime, rgb(43, 182, 70), 3)
@@ -264,7 +450,14 @@ local function create(tree, id)
 	watchCanopy(v)
 	return v
 end
+local function clearSun(v)
+	if v.sun then
+		v.sun:Destroy()
+		v.sun = nil
+	end
+end
 local function destroy(v)
+	clearSun(v)
 	if v.fruit then
 		v.fruit:Destroy()
 	end
@@ -281,13 +474,34 @@ local function refresh(v, zone)
 	local row = Farm.Crops[v.i]
 	local hp = if node and node.hp > 0 then node.hp else row.HP
 	local locked = v.i > zone
+	local sunny = not locked and remain <= 0 and Farm.SunTree(v.i, now()) == v.id
+	if sunny then
+		if not v.sun then
+			v.sun = new("Highlight", {
+				Name = "DoubleHarvest",
+				Adornee = v.tree,
+				DepthMode = Enum.HighlightDepthMode.Occluded,
+				FillColor = rgb(255, 168, 26),
+				FillTransparency = 0.69,
+				OutlineColor = gold,
+				OutlineTransparency = 0.09,
+			}, v.tree)
+		end
+	else
+		clearSun(v)
+	end
 	v.tag.Text = if locked
 		then "🔒  " .. row.Fruit
 		elseif remain > 0 then "↻  " .. math.ceil(remain) .. "s"
+		elseif sunny then "★  2×  " .. row.Fruit
 		else row.Fruit
-	v.tag.TextColor3 = if locked then rgb(220, 215, 220) elseif remain > 0 then gold else white
+	v.tag.TextColor3 = if locked then rgb(220, 215, 220) elseif remain > 0 or sunny then gold else white
 	v.track.Visible = not locked and remain <= 0
 	v.fill.Size = scale(hp / row.HP, 1)
+	if v.aimed and not locked and remain <= 0 then
+		v.tag.Text = (if sunny then "★ 2×   " else "") .. row.Fruit .. "   " .. hp .. "/" .. row.HP
+		v.tag.TextColor3 = if sunny then gold else lime
+	end
 	if remain > 0 then
 		if v.fruit then
 			v.fruit:Destroy()
@@ -303,6 +517,7 @@ local function update()
 	local enabled = player:GetAttribute("InFarm") and hrp ~= nil
 	hud.Enabled = enabled == true and not blocked()
 	if not enabled then
+		closeBook()
 		for _, v in visible do
 			destroy(v)
 		end
@@ -313,14 +528,20 @@ local function update()
 	local i = Farm.Zone(where.X)
 	local n = player:GetAttribute("FarmProgress") or 0
 	title.Text = string.upper(Farm.Crops[i].Name)
-	counter.Text = string.format("%d / %d", player:GetAttribute("FarmCount") or 0, Farm.Capacity)
+	counter.Text = string.format(
+		"%d/%d    ★ 2×  %02ds",
+		player:GetAttribute("FarmCount") or 0,
+		Farm.Capacity,
+		60 - math.floor(now()) % 60
+	)
 	message.Text = if player:GetAttribute("SpearHandlingState") == "Holstered"
 			or (player:GetAttribute("CarriedPetUid") or "") ~= ""
 		then "Select your spear   •   Slot 1"
+		elseif (player:GetAttribute("FarmCount") or 0) >= Farm.Capacity then "Bag full! Feed a pet →"
 		elseif i > zone then "← Return to " .. Farm.Crops[zone].Name
 		elseif i < zone then "Next grove →   " .. Farm.Crops[i + 1].Name
 		elseif i == #Farm.Crops then "All 29 groves unlocked!"
-		else string.format("Hit trees   •   %d/%d for %s", n, Farm.Need(zone), Farm.Crops[zone + 1].Fruit)
+		else string.format("Harvest   %d/%d   •   Next: %s", n, Farm.Need(zone), Farm.Crops[zone + 1].Fruit)
 	progress.Size = scale(if i < zone or zone == #Farm.Crops then 1 else n / Farm.Need(zone), 1)
 	local map = workspace:FindFirstChild("Orchard")
 	for _, v in visible do
@@ -348,15 +569,11 @@ local function update()
 	end
 end
 local moving = false
-travel.Event:Connect(function()
-	if moving then
-		return
+visit = function(via)
+	if moving or screen.Enabled then
+		return false
 	end
 	moving = true
-	local via = if player:GetAttribute("InFarm")
-			and Farm.Zone(root() and root().Position.X or Farm.Start) == player:GetAttribute("FarmZone")
-		then "Start"
-		else "Latest"
 	local reply = call("Travel", via)
 	if reply.ok then
 		Feedback.Play("Popup")
@@ -364,11 +581,19 @@ travel.Event:Connect(function()
 		if cam then
 			cam.CFrame = CFrame.lookAt(reply.at + Vector3.new(-5, 5, 0), reply.at + Vector3.new(14, 3, 0))
 		end
-		Notice.Show(Farm.Crops[reply.zone].Name, "Equip your spear. Tap a tree to drop fruit!", "info", 3)
+		Notice.Show(Farm.Crops[reply.zone].Name, "Throw at the gold tree for double fruit!", "info", 3)
 	else
 		Notice.Show("FARM", reply.why, "warn", 2)
 	end
 	moving = false
+	return reply.ok
+end
+travel.Event:Connect(function()
+	if player:GetAttribute("InFarm") then
+		openBook()
+	else
+		visit("Latest")
+	end
 end)
 local function sync()
 	if not player:GetAttribute("InFarm") then
@@ -429,6 +654,50 @@ local function aim(point)
 	local tree = hit and hit.Instance:FindFirstAncestorOfClass("Model")
 	return tree and visible[tree:GetAttribute("TreeId")]
 end
+-- A single focus outline follows the same targeting logic as the throw.
+local focus
+local function setFocus(nextTarget)
+	if focus == nextTarget then
+		return
+	end
+	if focus then
+		focus.aimed = false
+		if focus.outline then
+			focus.outline:Destroy()
+			focus.outline = nil
+		end
+	end
+	focus = nextTarget
+	if focus and focus.fruit then
+		focus.aimed = true
+		focus.outline = new("Highlight", {
+			Name = "Aim",
+			Adornee = focus.fruit,
+			FillColor = white,
+			FillTransparency = 0.81,
+			DepthMode = Enum.HighlightDepthMode.Occluded,
+			OutlineColor = white,
+			OutlineTransparency = 0,
+		}, focus.fruit)
+	end
+end
+task.spawn(function()
+	while task.wait(if hud.Enabled then 0.075 else 0.32) do
+		local chosen
+		local camera = workspace.CurrentCamera
+		if hud.Enabled and camera and not blocked() then
+			if input:GetLastInputType() == Enum.UserInputType.Gamepad1 then
+				chosen = aim(camera.ViewportSize / 2)
+			elseif input.MouseEnabled and input:GetLastInputType() ~= Enum.UserInputType.Touch then
+				chosen = aim(input:GetMouseLocation())
+			end
+		end
+		if chosen and (not chosen.fruit or chosen.i > (player:GetAttribute("FarmZone") or 1)) then
+			chosen = nil
+		end
+		setFocus(chosen)
+	end
+end)
 local throwTrack
 local function animate()
 	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -471,37 +740,29 @@ local function fly(target)
 	end
 	local handle = model:FindFirstChild("SpearHandle")
 	if not handle then
-		handle = new(
-			"Part",
-			{
-				Size = Vector3.new(0.23, 0.23, 5),
-				Material = Enum.Material.Neon,
-				Color = gold,
-				Anchored = true,
-				CanCollide = false,
-				CanQuery = false,
-				CanTouch = false,
-			},
-			model
-		)
+		handle = new("Part", {
+			Size = Vector3.new(0.23, 0.23, 5),
+			Material = Enum.Material.Neon,
+			Color = gold,
+			Anchored = true,
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+		}, model)
 	end
 	model.PrimaryPart = handle
 	if not guiService.ReducedMotionEnabled then
 		local a = new("Attachment", { Position = Vector3.new(0.3, 0, 1.6) }, handle)
 		local b = new("Attachment", { Position = Vector3.new(-0.3, 0, 1.6) }, handle)
-		new(
-			"Trail",
-			{
-				Attachment0 = a,
-				Attachment1 = b,
-				FaceCamera = true,
-				LightEmission = 1,
-				Lifetime = 0.13,
-				Color = ColorSequence.new(white, gold),
-				Transparency = NumberSequence.new(0, 1),
-			},
-			handle
-		)
+		new("Trail", {
+			Attachment0 = a,
+			Attachment1 = b,
+			FaceCamera = true,
+			LightEmission = 1,
+			Lifetime = 0.13,
+			Color = ColorSequence.new(white, gold),
+			Transparency = NumberSequence.new(0, 1),
+		}, handle)
 	end
 	model:PivotTo(CFrame.lookAt(from, target))
 	model.Parent = workspace
@@ -522,39 +783,34 @@ local function impact(v, result)
 	end
 	local cap = v.tree:FindFirstChild("Canopy")
 	if cap and not guiService.ReducedMotionEnabled then
-		local hit = new(
-			"Highlight",
-			{
-				FillColor = if result.critical then gold else lime,
-				FillTransparency = 0.36,
-				OutlineTransparency = 0.1,
-				OutlineColor = white,
-				Adornee = v.tree,
-			},
-			v.tree
-		)
+		local hit = new("Highlight", {
+			FillColor = if result.critical then gold else lime,
+			FillTransparency = 0.36,
+			OutlineTransparency = 0.1,
+			OutlineColor = white,
+			Adornee = v.tree,
+		}, v.tree)
 		Tween:Create(hit, TweenInfo.new(0.24), { FillTransparency = 1, OutlineTransparency = 1 }):Play()
 		game:GetService("Debris"):AddItem(hit, 0.3)
 	end
-	local at = new(
-		"BillboardGui",
-		{
-			Size = off(230, 110),
-			Adornee = v.tree.PrimaryPart,
-			StudsOffsetWorldSpace = v.at - v.tree.PrimaryPart.Position,
-			AlwaysOnTop = true,
-		},
-		v.tree.PrimaryPart
-	)
+	local at = new("BillboardGui", {
+		Size = off(230, 110),
+		Adornee = v.tree.PrimaryPart,
+		StudsOffsetWorldSpace = v.at - v.tree.PrimaryPart.Position,
+		AlwaysOnTop = true,
+	}, v.tree.PrimaryPart)
 	burst(
 		at,
 		if result.ready
-			then "+1 " .. Farm.Crops[v.i].Fruit
+			then (if result.amount == 2 then "★ +2 " else "+1 ") .. Farm.Crops[v.i].Fruit
 			else (if result.critical then "CRIT! " else "") .. "-" .. result.damage,
 		if result.ready or result.critical then gold else white
 	)
 	game:GetService("Debris"):AddItem(at, 0.9)
-	Feedback.Play(if result.ready then "Purchase" else "Click")
+	Feedback.Play("FruitHit", if result.critical then 1.24 else 1)
+	if result.critical or result.amount == 2 then
+		Feedback.Play("FruitBonus")
+	end
 	if result.unlocked then
 		Notice.Show("GROVE UNLOCKED", Farm.Crops[result.unlocked].Name .. "   →", "ok", 3)
 	end
@@ -562,6 +818,10 @@ local function impact(v, result)
 		return
 	end
 	local fruit = v.fruit
+	if focus == v then
+		setFocus(nil)
+	end
+	clearSun(v)
 	v.fruit = nil
 	game:GetService("Debris"):AddItem(fruit, 1.6)
 	local from = fruit:GetPivot()
@@ -580,6 +840,7 @@ local function impact(v, result)
 		until not root() or os.clock() - t0 >= 0.72
 	end
 	fruit:Destroy()
+	Feedback.Play("FruitPop", if result.amount == 2 then 1.18 else 1)
 end
 local nextShot, busy = 0, false
 local function shoot(point)
@@ -595,6 +856,15 @@ local function shoot(point)
 		return
 	end
 	busy = true
+	local start = os.clock()
+	-- Start the wind-up on press. The server still owns every hit and reward.
+	if
+		v.i <= (player:GetAttribute("FarmZone") or 1)
+		and (player:GetAttribute("CarriedPetUid") or "") == ""
+		and player:GetAttribute("SpearHandlingState") ~= "Holstered"
+	then
+		task.spawn(animate)
+	end
 	local result = call("Throw", v.id)
 	busy = false
 	if not result.ok then
@@ -604,12 +874,23 @@ local function shoot(point)
 		end
 		return
 	end
-	nextShot = os.clock() + Farm.Cooldown
-	task.spawn(animate)
-	task.wait(0.09)
-	fly(v.at)
+	nextShot = math.max(start + Farm.Cooldown, os.clock() + 0.47)
+	if os.clock() - start < 0.09 then
+		task.wait(0.09 - (os.clock() - start))
+	end
+	if visible[v.id] == v and player:GetAttribute("InFarm") then
+		local ok, err = pcall(fly, v.at)
+		if not ok then
+			warn("[Farm] visual", err)
+		end
+	end
 	nodes[v.id] = { ready = result.ready or 0, hp = result.hp }
-	impact(v, result)
+	if visible[v.id] == v and player:GetAttribute("InFarm") then
+		if not result.ready then
+			refresh(v, player:GetAttribute("FarmZone") or 1)
+		end
+		impact(v, result)
+	end
 end
 input.InputBegan:Connect(function(key, used)
 	if used then
@@ -638,49 +919,59 @@ panel.Position = scale(0.5, 0.5)
 panel.AnchorPoint = Vector2.new(0.5, 0.5)
 panel.Active = true
 local pop = new("UIScale", {}, panel)
-local function fit()
-	pop.Scale = math.clamp(math.min((screen.AbsoluteSize.X - 28) / 710, (screen.AbsoluteSize.Y - 52) / 448), 0.36, 1.15)
-end
-screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 local header = box(panel, "Header", 0, 0, 710, 64, lime, rgb(32, 169, 84), 4)
-local studs = new(
-	"ImageLabel",
-	{
-		Image = Kit.STUDS,
-		BackgroundTransparency = 1,
-		ImageTransparency = 0.84,
-		Size = scale(1, 1),
-		ScaleType = Enum.ScaleType.Tile,
-		TileSize = off(94, 94),
-		ZIndex = 4,
-	},
-	header
-)
+local studs = new("ImageLabel", {
+	Image = Kit.STUDS,
+	BackgroundTransparency = 1,
+	ImageTransparency = 0.84,
+	Size = scale(1, 1),
+	ScaleType = Enum.ScaleType.Tile,
+	TileSize = off(94, 94),
+	ZIndex = 4,
+}, header)
 new("UICorner", { CornerRadius = UDim.new(0, 12) }, studs)
-label(header, "FEED A PET", 14, 8, 232, 46, 34, white, 6)
-local stock = label(header, "", 255, 11, 376, 40, 22, gold, 6)
+local panelTitle = label(header, "FEED A PET", 14, 8, 232, 46, 34, white, 6)
+local stock = label(header, "", 308, 11, 255, 40, 22, gold, 6)
 local stage = box(panel, "Showcase", 17, 82, 315, 346, rgb(100, 77, 175), rgb(35, 31, 76), 4)
 local petName = label(stage, "", 9, 6, 297, 36, 25, gold, 6)
-local detail = label(stage, "", 10, 207, 295, 23, 17, white, 6)
-local meter = box(stage, "Meter", 15, 240, 285, 30, ink, rgb(40, 40, 64), 5)
+local detail = label(stage, "", 10, 154, 295, 23, 17, white, 6)
+local meter = box(stage, "Meter", 15, 181, 285, 30, ink, rgb(40, 40, 64), 5)
+local preview = box(meter, "Next", 0, 0, 0, 30, gold, rgb(227, 135, 56), 5)
+local projection = label(stage, "", 9, 215, 297, 21, 17, gold, 6)
 local meterFill = box(meter, "Growth", 0, 0, 0, 30, lime, rgb(60, 186, 60), 6)
 local stat = label(meter, "", 0, 0, 285, 30, 17, white, 7)
-local list = new(
-	"ScrollingFrame",
-	{
-		Name = "Companions",
-		Position = off(346, 85),
-		Size = off(351, 337),
-		CanvasSize = off(0, 0),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		ScrollBarThickness = 6,
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ZIndex = 5,
-	},
-	panel
-)
+local list = new("ScrollingFrame", {
+	Name = "Companions",
+	Position = off(346, 85),
+	Size = off(351, 337),
+	CanvasSize = off(0, 0),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	ScrollBarThickness = 6,
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ZIndex = 5,
+}, panel)
 new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+local art
+local function fit()
+	local size = screen.AbsoluteSize
+	local portrait = size.X < size.Y
+	local width, height = if portrait then 356 else 710, if portrait then 676 else 448
+	panel.Size = off(width, height)
+	header.Size = off(width, 64)
+	panelTitle.Size = off(if portrait then 60 else 232, 46)
+	panelTitle.Text = if portrait then "FEED" else "FEED A PET"
+	stock.Position = off(if portrait then 120 else 308, 11)
+	stock.Size = off(if portrait then 96 else 255, 40)
+	if art then
+		art.Position = off(stock.Position.X.Offset - 53, 4)
+	end
+	stage.Position = off(if portrait then 20 else 17, 82)
+	list.Position = if portrait then off(14, 439) else off(346, 85)
+	list.Size = if portrait then off(330, 226) else off(351, 337)
+	pop.Scale = math.clamp(math.min((size.X - 26) / width, (size.Y - 54) / height), 0.35, 1.15)
+end
+screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 local selected, foodIndex, showPet, submit
 local pending = false
 local function close()
@@ -690,36 +981,92 @@ local function close()
 	screen.Enabled = false
 	Feedback.Close()
 end
-Kit.Close(header, { position = off(698, 29), px = 44, z = 9, onClick = close })
+Kit.Close(header, { position = UDim2.new(1, -12, 0, 29), px = 44, z = 9, onClick = close })
 veil.Activated:Connect(close)
+local amount, activeXP, availableFruit = 1, 0, 0
+local portions = {}
 local function syncButton(count, xp)
 	local row = Farm.Crops[foodIndex]
-	stock.Text = row.Fruit .. "   ×" .. count .. "   •   +" .. row.Feed .. " XP"
-	local can = count > 0 and xp < Farm.MaxXP and selected ~= nil
-	submit.setColors(if can then Kit.C.Green else Kit.C.Grey)
+	stock.Text = row.Fruit .. "   ×" .. count
+	local used, gain = Farm.Portion(foodIndex, xp, count, amount)
+	local can = used > 0 and selected ~= nil
+	for qty, control in portions do
+		control.setColors(if qty == amount then Kit.C.Blue else Kit.C.Grey)
+	end
+	submit.setColors(if can then Kit.C.Green elseif count == 0 then Kit.C.Blue else Kit.C.Grey)
 	submit.setText(
 		if not selected
 			then "NO PETS"
 			elseif xp >= Farm.MaxXP then "FULLY GROWN"
 			elseif count <= 0 then "MORE FRUIT"
-			else "FEED   •   +" .. math.min(Farm.MaxXP - xp, row.Feed) .. " XP"
+			else string.format("FEED   ×%d    +%d XP", used, gain)
 	)
+	projection.Text = if xp >= Farm.MaxXP
+		then "★  Maximum size"
+		elseif not can then "Pick another fruit"
+		else string.format("Size   %.3f×  →  %.3f×", Farm.Scale(xp), Farm.Scale(xp + gain))
+	preview.Size = scale((xp + gain) / Farm.MaxXP, 1)
 end
 local function stats(xp, count)
+	activeXP, availableFruit = xp, count
 	local n = Farm.Scale(xp)
 	stat.Text = string.format("%d / %d XP   •   %.3f×", xp, Farm.MaxXP, n)
 	Tween:Create(meterFill, TweenInfo.new(0.24), { Size = scale(xp / Farm.MaxXP, 1) }):Play()
 	syncButton(count, xp)
 	if showPet then
-		local side = math.floor(142 + 30 * (n - 1))
+		local side = math.floor(93 + 31 * (n - 1))
 		Tween:Create(showPet, TweenInfo.new(0.22, Enum.EasingStyle.Back), { Size = off(side, side) }):Play()
 	end
 end
+for n, qty in { 1, 5, 10 } do
+	portions[qty] = button(stage, "Portion" .. qty, "×" .. qty, 17 + (n - 1) * 96, 242, 88, 34, Kit.C.Grey, function()
+		if pending or not selected then
+			return
+		end
+		amount = qty
+		syncButton(availableFruit, activeXP)
+	end)
+end
+local function updateFruit()
+	if art then
+		art:Destroy()
+		art = nil
+	end
+	local src = food:FindFirstChild(Farm.Crops[foodIndex].Fruit)
+	if src then
+		art = modelView(header, src, 0, 0, 56, 56, nil)
+		art.Position = UDim2.new(0, stock.Position.X.Offset - 53, 0, 4)
+		art.ZIndex = 7
+	end
+end
+local swapBox = new(
+	"Frame",
+	{ Position = UDim2.new(1, -131, 0, 11), Size = off(58, 38), BackgroundTransparency = 1, ZIndex = 7 },
+	header
+)
+button(swapBox, "SwitchFruit", ">", 0, 0, 58, 38, Kit.C.Blue, function()
+	if pending or not selected then
+		return
+	end
+	for offset = 1, #Farm.Crops - 1 do
+		local index = (foodIndex - 1 + offset) % #Farm.Crops + 1
+		local count = player:GetAttribute("Fruit" .. index) or 0
+		if count > 0 then
+			foodIndex = index
+			amount = 1
+			updateFruit()
+			stats(activeXP, count)
+			return
+		end
+	end
+	close()
+	bag()
+end)
 submit = button(stage, "Give", "FEED", 17, 285, 281, 45, Kit.C.Green, function()
 	if pending or not selected then
 		return
 	end
-	if (player:GetAttribute("Fruit" .. foodIndex) or 0) <= 0 then
+	if availableFruit <= 0 then
 		close()
 		bag()
 		return
@@ -728,20 +1075,31 @@ submit = button(stage, "Give", "FEED", 17, 285, 281, 45, Kit.C.Green, function()
 		close()
 		return
 	end
-	if (selected:GetAttribute("GrowthXP") or 0) >= Farm.MaxXP then
+	if activeXP >= Farm.MaxXP then
 		return
 	end
 	pending = true
-	local result = call("Feed", selected.Name, foodIndex)
+	local requested = Farm.Portion(foodIndex, activeXP, availableFruit, amount)
+	if requested == 0 then
+		pending = false
+		return
+	end
+	local result = call("Feed", selected.Name, foodIndex, amount, requested)
 	if result.ok then
 		stats(result.xp, result.left)
-		Feedback.Play("Purchase")
-		burst(stage, "+" .. result.gain .. " XP", lime)
+		Feedback.Play("FruitPop", 1 + result.xp / Farm.MaxXP * 0.28)
+		if result.xp == Farm.MaxXP then
+			Feedback.Play("FruitBonus")
+			burst(stage, "★ FULLY GROWN", gold)
+		else
+			burst(stage, "+" .. result.gain .. " XP", lime)
+		end
 		local line = list:FindFirstChild(selected.Name)
 		if line then
 			line.Growth.Text = string.format("%.3f×", Farm.Scale(result.xp))
 		end
 	else
+		stats(selected:GetAttribute("GrowthXP") or activeXP, player:GetAttribute("Fruit" .. foodIndex) or 0)
 		Notice.Show("FRUIT", result.why, "warn", 2)
 	end
 	task.wait(0.22)
@@ -774,11 +1132,11 @@ local function choose(item)
 		.. "   •   "
 		.. (item:GetAttribute("Visual") or "Normal")
 	local src = RS.Assets.Pets:FindFirstChild(item.Value)
-	showPet = modelView(stage, src, 157, 122, 142, 142, item.Value)
+	showPet = modelView(stage, src, 157, 95, 98, 98, item.Value)
 	showPet.AnchorPoint = Vector2.new(0.5, 0.5)
 	stats(item:GetAttribute("GrowthXP") or 0, player:GetAttribute("Fruit" .. foodIndex) or 0)
 end
-feed.Event:Connect(function(i)
+feed.Event:Connect(function(i, preferred)
 	if pending or not Farm.Crops[i] then
 		return
 	end
@@ -797,20 +1155,23 @@ feed.Event:Connect(function(i)
 		return
 	end
 	local held = player:GetAttribute("CarriedPetUid")
+	local first = preferred or held
 	table.sort(available, function(a, b)
 		if a == b then
 			return false
 		end
-		if a.Name == held then
+		if a.Name == first then
 			return true
 		end
-		if b.Name == held then
+		if b.Name == first then
 			return false
 		end
 		local ai, bi = a:GetAttribute("Income") or 0, b:GetAttribute("Income") or 0
 		return if ai == bi then a.Name < b.Name else ai > bi
 	end)
 	foodIndex = i
+	amount = 1
+	closeBook()
 	local placed = string.split(player:GetAttribute("PlacedPets") or "", ",")
 	for _, o in list:GetChildren() do
 		if o:IsA("GuiObject") then
@@ -820,19 +1181,15 @@ feed.Event:Connect(function(i)
 	for n, item in available do
 		local spec = Pets.Get(item.Value)
 		local loc = if item.Name == held then "Held" elseif table.find(placed, item.Name) then "Base" else "Bag"
-		local line = new(
-			"TextButton",
-			{
-				Name = item.Name,
-				Size = UDim2.new(1, -10, 0, 64),
-				Text = "",
-				LayoutOrder = n,
-				BackgroundColor3 = rgb(61, 56, 94),
-				BorderSizePixel = 0,
-				ZIndex = 5,
-			},
-			list
-		)
+		local line = new("TextButton", {
+			Name = item.Name,
+			Size = UDim2.new(1, -10, 0, 64),
+			Text = "",
+			LayoutOrder = n,
+			BackgroundColor3 = rgb(61, 56, 94),
+			BorderSizePixel = 0,
+			ZIndex = 5,
+		}, list)
 		new("UICorner", { CornerRadius = UDim.new(0, 10) }, line)
 		label(line, spec.DisplayName, 7, 5, 220, 27, 21, white, 6)
 		label(
@@ -865,12 +1222,17 @@ feed.Event:Connect(function(i)
 	list.CanvasPosition = Vector2.zero
 	screen.Enabled = true
 	fit()
+	updateFruit()
 	choose(available[1])
 	Feedback.Open()
 end)
 input.InputBegan:Connect(function(key)
-	if screen.Enabled and (key.KeyCode == Enum.KeyCode.Escape or key.KeyCode == Enum.KeyCode.ButtonB) then
-		close()
+	if key.KeyCode == Enum.KeyCode.Escape or key.KeyCode == Enum.KeyCode.ButtonB then
+		if atlas.Enabled then
+			closeBook()
+		elseif screen.Enabled then
+			close()
+		end
 	end
 end)
 player.CharacterRemoving:Connect(function()

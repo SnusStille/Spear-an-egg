@@ -51,6 +51,10 @@ function Farm.Left(i)
 	return if i == 1 then Farm.Start else 1411 + 56 * (i - 2)
 end
 
+function Farm.FruitPoint(center)
+	return center + Vector3.new(-7, 4, if center.Z > Farm.Axis then -6 else 6)
+end
+
 function Farm.Scale(xp)
 	return 1 + 0.9 * math.sqrt(math.clamp(tonumber(xp) or 0, 0, Farm.MaxXP) / Farm.MaxXP)
 end
@@ -72,7 +76,24 @@ function Farm.Count(bag)
 	return total
 end
 
-function Farm.Feed(profile, uid, index)
+-- Each grove has one double-yield tree. Clients can predict its glow,
+-- but the server evaluates the harvest with its own clock.
+function Farm.SunTree(zone, time)
+	local slot = (math.floor(time / 60) + 3 * (zone - 1) + 1) % Farm.PerZone
+	return (zone - 1) * Farm.PerZone + slot + 1
+end
+
+function Farm.Portion(index, xp, available, requested)
+	local row = Farm.Crops[index]
+	if not row or (requested ~= 1 and requested ~= 5 and requested ~= 10) then
+		return 0, 0
+	end
+	local left = math.max(0, Farm.MaxXP - xp)
+	local used = math.min(available, math.ceil(left / row.Feed), requested)
+	return used, math.min(used * row.Feed, left)
+end
+
+function Farm.Feed(profile, uid, index, quantity, preview)
 	local pet = profile.Pets[uid]
 	local crop = Farm.Crops[index]
 	if not pet or not crop then
@@ -86,10 +107,17 @@ function Farm.Feed(profile, uid, index)
 	if xp >= Farm.MaxXP then
 		return nil, "Already fully grown."
 	end
-	local gain = math.min(crop.Feed, Farm.MaxXP - xp)
-	bag[key] -= 1
+	local used, gain = Farm.Portion(index, xp, bag[key], if quantity == nil then 1 else quantity)
+	if used == 0 then
+		return nil, "Choose 1, 5 or 10."
+	end
+	-- Only charge the portion the player saw, even if a harvest just arrived.
+	if preview ~= nil and preview ~= used then
+		return nil, "Fruit count changed. Check the portion."
+	end
+	bag[key] -= used
 	pet.GrowthXP = xp + gain
-	return gain
+	return gain, nil, used
 end
 
 -- Per-player trees avoid last-hit stealing. Only the server calls this with
@@ -100,7 +128,8 @@ function Farm.Hit(profile, nodes, id, now, critical)
 	if not row or i > farm.Zone then
 		return nil, "Finish the previous grove first."
 	end
-	if Farm.Count(farm.Fruit) >= Farm.Capacity then
+	local space = Farm.Capacity - Farm.Count(farm.Fruit)
+	if space <= 0 then
 		return nil, "Fruit bag full. Feed a pet!"
 	end
 	local node = nodes[id]
@@ -118,7 +147,8 @@ function Farm.Hit(profile, nodes, id, now, critical)
 	if node.hp == 0 then
 		node.ready = now + Farm.Regrow
 		local key = tostring(i)
-		farm.Fruit[key] = (farm.Fruit[key] or 0) + 1
+		result.amount = if id == Farm.SunTree(i, now) then math.min(2, space) else 1
+		farm.Fruit[key] = (farm.Fruit[key] or 0) + result.amount
 		result.ready = node.ready
 		if farm.Zone == i and i < #Farm.Crops then
 			farm.Progress += 1

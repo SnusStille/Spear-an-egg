@@ -182,6 +182,22 @@ local function rows(text6, list)
 	scrollingFrame.Visible = true
 end
 
+local farm = require(Shared:WaitForChild("Farm"))
+local function feedPet(name)
+	local ctrl = script.Parent:FindFirstChild("Orchard")
+	local show = ctrl and ctrl:FindFirstChild("Feed")
+	if not show then return end
+	for i in farm.Crops do
+		if (LocalPlayer:GetAttribute("Fruit" .. i) or 0) > 0 then
+			script.AnimalsApi:Invoke("Close")
+			show:Fire(i, name)
+			return
+		end
+	end
+	hidePopup()
+	NoticeBanner.Show("FRUIT", "Visit Farm and throw at a tree.", "info", 3)
+end
+
 local function showActions(name, p)
 	if not debounce or flag or HotbarDrag.IsDragging() or HotbarDrag.Suppressed(name, p) then
 		return
@@ -195,6 +211,7 @@ local function showActions(name, p)
 	v2 = name
 	flag2 = false
 	rows(value.name, {
+		{ "Feed", function() feedPet(name) end },
 		{ "View in 3D", function()
 			local pet = PetConfig.Get(value.petId)
 			if not pet then return end
@@ -384,6 +401,10 @@ local function makeCard(stringValue, p)
 		special.TextColor3 = Color3.fromRGB(255, 222, 115)
 		special.TextScaled = true
 	end
+	local growth = text(guiObject, "Growth", "", 11, UDim2.fromScale(.40, .54), UDim2.fromScale(.56, .16), 8)
+	growth.TextColor3 = Color3.fromRGB(191, 255, 124)
+	growth.TextScaled = true
+	growth.TextXAlignment = Enum.TextXAlignment.Right
 	local instanceDisplayMoneyPerSecond = PetConfig.GetInstanceDisplayMoneyPerSecond(
 		p,
 		stringValue:GetAttribute("Size"),
@@ -420,7 +441,7 @@ local function makeCard(stringValue, p)
 	}, guiObject)
 	instance:SetAttribute("NoUIFeedback", true)
 	local card = {
-		frame = guiObject, vp = vp, lock = lock, incomeLabel = income, name = name2, petId = petId,
+		frame = guiObject, vp = vp, lock = lock, incomeLabel = income, growth = growth, name = name2, petId = petId,
 		t = tonumber(stringValue:GetAttribute("T")) or 0, income = instanceDisplayMoneyPerSecond, rarity = rarity
 			and rarity.Order
 			or 0,
@@ -500,12 +521,14 @@ local function itemCard(name, tint)
 	return item, nameplate
 end
 local fruitCards = {}
-local farm = require(Shared:WaitForChild("Farm"))
 local function fruitCard(i, crop)
 	local card, caption = itemCard(crop.Fruit, Color3.fromHSV((i * .103 + .22) % 1, .60, .98))
 	card.LayoutOrder = i - 40
 	local amount = text(card, "Quantity", "", 15, UDim2.fromScale(.58, .02), UDim2.fromScale(.4, .21), 9)
 	amount.TextScaled = true
+	local xp = text(card, "FeedXP", "+" .. crop.Feed .. " XP", 13, UDim2.fromScale(.03, .02), UDim2.fromScale(.51, .21), 9)
+	xp.TextColor3 = Color3.fromRGB(191, 255, 124)
+	xp.TextScaled = true
 	local function mount()
 		if card:FindFirstChild("FruitArt") then return end
 		local fruit = ReplicatedStorage:FindFirstChild("FruitModels")
@@ -612,6 +635,8 @@ fn = function()
 						v5.income = stringValue:GetAttribute("Income") or PetConfig.GetDisplayMoneyPerSecond(v3, LocalPlayer, stringValue:GetAttribute("Bonus"))
 						v5.incomeLabel.Text = "$" .. NumberFormat.Abbreviate(v5.income) .. "/s"
 					end
+					local xp = stringValue:GetAttribute("GrowthXP") or 0
+					v5.growth.Text = if xp > 0 then string.format("%.2f×", farm.Scale(xp)) else ""
 					v5.placed = set[name] == true
 					v5.locked = stringValue:GetAttribute("Locked") == true
 					v5.lock.Visible = v5.locked

@@ -55,7 +55,7 @@ local function bind()
 	return v
 end
 local kit = {
-	C = { Green = {}, Grey = {} },
+	C = { Green = {}, Grey = {}, Blue = {} },
 	WHITE = r.Color3.new(1, 1, 1),
 	INK = r.Color3.new(),
 	new = new,
@@ -96,7 +96,7 @@ local plr = {
 	Fruit1 = 1,
 }
 local mods = {
-	Farm = luau.load(fs.readFile("src/shared/Farm.luau"))(),
+	Farm = luau.load(fs.readFile("src/shared/Farm.luau"), { environment = { Vector3 = r.Vector3 } })(),
 	MenuMotion = { AnyOpen = ignore },
 	ViewportModelCache = { Figurine = ignore },
 	UIKit = kit,
@@ -109,8 +109,8 @@ local mods = {
 	},
 }
 local actions = {}
-local function invoke(_, action, id, index)
-	table.insert(actions, { action, id, index })
+local function invoke(_, action, id, index, qty)
+	table.insert(actions, { action, id, index, qty })
 	if action == "Travel" then
 		return { ok = true, zone = 1 }
 	end
@@ -124,7 +124,7 @@ local rs = {
 	},
 	Remotes = { Orchard = { InvokeServer = invoke }, WaitForChild = attr },
 	WaitForChild = attr,
-	FruitModels = {},
+	FruitModels = { FindFirstChild = ignore },
 	Assets = { Pets = { FindFirstChild = ignore } },
 }
 local services = {
@@ -165,12 +165,20 @@ assert(actions[1][1] == "Travel" and actions[1][2] == "Latest")
 events[2].Event.fire(1)
 assert(seen.FeedPet.Enabled and buttons.Give.text:find("12 XP"))
 for _, size in { { 320, 568 }, { 844, 390 }, { 1280, 720 }, { 1920, 1080 } } do
-	for _, gui in { seen.FeedPet, seen.FarmHUD } do
+	for _, gui in { seen.FeedPet, seen.FarmHUD, seen.GroveMap } do
 		gui.AbsoluteSize = r.Vector2.new(unpack(size))
 		gui.resized.fire()
 	end
 	local factor = seen.Feeding.children[4].Scale
-	assert(710 * factor <= size[1] and 448 * factor <= size[2] and seen.Grove.children[4].Scale * 428 <= size[1])
+	local dims = seen.Feeding.Size
+	assert(
+		dims.X.Offset * factor <= size[1]
+			and dims.Y.Offset * factor <= size[2]
+			and seen.Grove.children[4].Scale * 428 <= size[1]
+	)
+	local scale = seen.OrchardGuide.children[4].Scale
+	local book = seen.OrchardGuide.Size
+	assert(book.X.Offset * scale <= size[1] and book.Y.Offset * scale <= size[2])
 end
 seen.sameB.Activated.fire()
 buttons.Give.onClick()
@@ -180,3 +188,25 @@ assert(
 buttons.Close.onClick()
 assert(not seen.FeedPet.Enabled)
 print("PASS Farm travel, HUD and feeding window sizing on four screens, selected UID, depleted item and close")
+
+plr.InFarm, plr.FarmZone = true, 7
+events[1].Event.fire()
+assert(seen.GroveMap.Enabled and buttons.Travel7 and not buttons.Travel8)
+buttons.Next.onClick()
+assert(seen.Grove13 and seen.Grove18 and not buttons.Travel13)
+buttons.Next.onClick()
+buttons.Next.onClick()
+assert(seen.Finale)
+buttons.Next.onClick()
+buttons.Travel3.onClick()
+assert(actions[3][1] == "Travel" and actions[3][2] == 3 and not seen.GroveMap.Enabled)
+plr.Fruit1, plr.Fruit2 = 6, 5
+events[2].Event.fire(1, "sameB")
+buttons.Portion10.onClick()
+assert(buttons.Give.text:find("72 XP"))
+buttons.SwitchFruit.onClick()
+assert(buttons.Give.text:find("×1"))
+buttons.Portion5.onClick()
+buttons.Give.onClick()
+assert(actions[4][1] == "Feed" and actions[4][2] == "sameB" and actions[4][3] == 2 and actions[4][4] == 5)
+print("PASS grove browser pagination and travel, preferred pet, switch fruit and batch feed")

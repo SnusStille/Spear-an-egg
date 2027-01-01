@@ -30,11 +30,14 @@ for _, v in kit:GetDescendants() do
 end
 assert(#ids == 145)
 local function profile()
-	return { Pets = { a = { PetId = "VoidDragon", Income = 12 }, b = { PetId = "VoidDragon", Income = 12 } }, Farm = {
-		Zone = 1,
-		Fruit = {},
-		Progress = 0,
-	} }
+	return {
+		Pets = { a = { PetId = "VoidDragon", Income = 12 }, b = { PetId = "VoidDragon", Income = 12 } },
+		Farm = {
+			Zone = 1,
+			Fruit = {},
+			Progress = 0,
+		},
+	}
 end
 local p = profile()
 local nodes = {}
@@ -70,3 +73,32 @@ for i, row in Farm.Crops do
 end
 assert(Farm.Scale(0) == 1 and Farm.Scale(100) > Farm.Scale(50))
 print("PASS 29 groves, 145 trees, 29 feeds, cooldowns, unlocks, cap, duplicate pets and no cross-player state")
+
+-- One rotating bonus tree per grove. A second drop never advances two gates.
+for zone in Farm.Crops do
+	local rotations = {}
+	for tick = 0, 4 do
+		local id = Farm.SunTree(zone, tick * 60)
+		assert(
+			id == Farm.SunTree(zone, tick * 60 + 59.99) and math.ceil(id / Farm.PerZone) == zone and not rotations[id]
+		)
+		rotations[id] = true
+	end
+end
+p = profile()
+local bonus = Farm.SunTree(1, 159)
+assert(Farm.Hit(p, {}, bonus, 159, true).amount == 2 and p.Farm.Fruit["1"] == 2 and p.Farm.Progress == 1)
+p.Farm.Fruit["1"] = 199
+assert(Farm.Hit(p, {}, bonus, 159, true).amount == 1 and p.Farm.Fruit["1"] == 200)
+local before = p.Farm.Fruit["1"]
+for _, invalid in { false, -1, 0, 1.5, 2, "10", 11, math.huge, 0 / 0, {} } do
+	assert(not Farm.Feed(p, "a", 1, invalid))
+end
+assert(p.Farm.Fruit["1"] == before and not p.Pets.a.GrowthXP)
+assert(Farm.Feed(p, "a", 1, 10) == 120 and p.Farm.Fruit["1"] == 190)
+p.Pets.a.GrowthXP = 7984
+local gain, _, used = Farm.Feed(p, "a", 1, 5)
+assert(gain == 16 and used == 2 and p.Pets.a.GrowthXP == 8000 and p.Farm.Fruit["1"] == 188)
+p.Farm.Fruit["1"] = 3
+assert(Farm.Feed(p, "b", 1, 10) == 36 and p.Farm.Fruit["1"] == 0 and p.Pets.b.GrowthXP == 36)
+print("PASS all 145 sun tree rotations, double yield, capacity edge, portions, invalid requests and XP conservation")

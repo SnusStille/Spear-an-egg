@@ -1,9 +1,9 @@
 local fs, roblox, luau = require("@lune/fs"), require("@lune/roblox"), require("@lune/luau")
-local path = require("@lune/process").args[1] or "releases/TEST-25/Spear-an-Egg-Stilledev-TEST-25.rbxl"
+local path = require("@lune/process").args[1] or "releases/TEST-26/Spear-an-Egg-Stilledev-TEST-26.rbxl"
 local place = roblox.deserializePlace(fs.readFile(path))
 local rs = place:GetService("ReplicatedStorage")
 local expected = require("@lune/serde").decode("json", fs.readFile("releases/TEST-10-SHOP/Stilledev-IDs-10.json"))
-local santa = require("@lune/serde").decode("json", fs.readFile("releases/TEST-25/Santa-IDs.json"))
+local santa = require("@lune/serde").decode("json", fs.readFile("releases/TEST-26/Santa-IDs.json"))
 for key, id in santa do expected[key] = id end
 assert(rs:GetAttribute("StilleCheckout") == true)
 assert((rs:GetAttribute("StilleCommunityId") or 0) == 0)
@@ -236,3 +236,10 @@ for _, target in rigs do
 	end
 end
 print("PASS all 14 Limited source rigs centered inside the turntable radius in both discovery states")
+
+for _,name in { "UIFeedback","TitleConfig" } do
+	assert(rs.Shared[name].Source == fs.readFile("src/shared/"..name..".luau"))
+end
+assert(server.Modules.AchievementService.Source == fs.readFile("src/server/Modules/AchievementService.luau"))
+assert(sp.Controllers.Orchard.Source:find("GroveMap",1,true))
+print("PASS TEST 26 grove map, title awards and fruit effects")

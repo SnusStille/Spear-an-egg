@@ -768,6 +768,16 @@ do
  d.TotalPerfectThrows=25
  D.SyncAttributes(plr)
  check("FREE attribute synced",plr.ExpeditionGift)
+ check("Farm title progression starts locked",plr.AchState.a.Farm5.s=="locked" and plr.AchState.a.Farm29.s=="locked" and plr.AchState.a.Growth8K.s=="locked")
+ d.Farm.Zone=5
+ D.SyncAttributes(plr)
+ check("Farm title milestone 5",plr.AchState.a.Farm5.s=="claimed" and plr.AchState.a.Farm29.s=="locked")
+ d.Farm.Zone=29
+ d.Pets.farmFixture={GrowthXP=8000}
+ D.Achievements.Sync(plr,d)
+ d.Pets.farmFixture=nil
+ D.Achievements.Sync(plr,d)
+ check("Farm awards retained after pet leaves",plr.AchState.a.Farm29.s=="claimed" and plr.AchState.a.Growth8K.s=="claimed" and table.find(plr.AchState.t,"GentleGiant"))
  check("perfect throw title",plr.AchState.a.Perfect25.s=="claimed")
  D.AddBoost(plr,"Power",60)
  check("boost end matches HUD",plr.BoostEnd_Power==now+60 and plr.BoostPowerLeft==60)

@@ -24,7 +24,13 @@ Studio can never touch production data.
 
 ## Profile schema (`_schema = 10`)
 
-TEST 25 adds a `Farm` table to each profile. The initial value is
+TEST 26 keeps the TEST 25 profile format and stores the three new title
+unlocks using existing achievement state (`Farm5`, `Farm29`, `Growth8K`).
+The server derives the golden tree from the current minute and grove.
+A double harvest uses at most two free bag slots and counts as one harvest
+towards the next grove. No additional persistence is required.
+
+TEST 25 added a `Farm` table to each profile. The initial value is
 `{ Zone = 1, Progress = 0, Fruit = {} }`. Fruit counts use string crop
 indices "1" through "29" and a shared capacity of 200. Keep crop indices
 stable. `Pets[uid].GrowthXP` defaults to 0 and caps at 8000. Feeding changes
@@ -35,8 +41,11 @@ Tree health, regrowth timers and the farm location last for one session.
 `ReplicatedStorage.Remotes.Orchard` is a RemoteFunction. The server chooses
 the Travel checkpoint, reports personal trees via Status and checks the
 equipped spear, position, reach, sight line, unlocked grove and cooldown on
-Throw. Feed selects a pet UID and one crop index. The server verifies both
-against the loaded profile, spends one fruit and computes XP. The forge
+Throw. Travel also accepts an integer grove index up to the profile's
+highest unlocked grove. Feed selects a pet UID, crop index and portion
+of 1, 5 or 10 fruits. The server checks ownership, limits the portion to
+the available fruit and remaining growth, and calculates XP. A changed
+portion invalidates a client's preview before anything is spent. The forge
 remains in storage with its server actions disabled.
 
 **Rollback warning** — TEST 24 refuses profiles saved with schema 10.

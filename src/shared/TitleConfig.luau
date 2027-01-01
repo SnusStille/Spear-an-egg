@@ -10,6 +10,9 @@ TitleConfig.Styles = {
 }
 
 TitleConfig.Titles = {
+	OrchardScout = { Text = "Orchard Scout", Style = "Rare" },
+	HarvestKing = { Text = "Harvest King", Style = "Mythic" },
+	GentleGiant = { Text = "Gentle Giant", Style = "Legendary" },
 	Thrower = { Text = "Thrower", Style = "Common" },
 	Skilled = { Text = "Skilled", Style = "Rare" },
 	Veteran = { Text = "Veteran", Style = "Epic" },
@@ -163,6 +166,9 @@ TitleConfig.Achievements = {
 		Goal = 100_000,
 		Title = "Limitless",
 	},
+	{ Id = "Farm5", Cat = "Progression", Name = "Reach Bramble Woods in Farm", Kind = "groves", Goal = 5, Title = "OrchardScout" },
+	{ Id = "Farm29", Cat = "Progression", Name = "Unlock all 29 groves", Kind = "groves", Goal = 29, Title = "HarvestKing" },
+	{ Id = "Growth8K", Cat = "Collecting", Name = "Grow one pet to 8,000 XP", Kind = "growth", Goal = 8000, Title = "GentleGiant" },
 	{ Id = "Hatch10", Cat = "Collecting", Name = "Hatch 10 animals", Kind = "hatches", Goal = 10, Title = "Collector" },
 	{
 		Id = "Hatch50",
