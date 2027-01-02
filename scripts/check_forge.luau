@@ -95,7 +95,7 @@ for _, id in { "a", "d", "e", "f", "g", "missing", false, 12 } do
 end
 deny({ "a", "b" })
 deny({ "a", "b", "c", "d" })
-for k, value in { Size = "Huge", Visual = "Rainbow", Starheart = true, Locked = true, Bonus = 1, PetId = "Other" } do
+for k, value in { Size = "Huge", Visual = "Rainbow", Starheart = true, Sunbloom = true, GrowthXP = 1, Locked = true, Bonus = 1, PetId = "Other" } do
 	local prev = data.Pets.b[k]
 	data.Pets.b[k] = value
 	deny()

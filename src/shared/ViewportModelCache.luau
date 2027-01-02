@@ -115,110 +115,349 @@ local silhouettes = {
 	EmberFang = { "reaper", "532550", "ff7645" },
 	JadeRex = { "oracle", "36505b", "49fadb" },
 }
+-- Self-contained display sculptures for unavailable meshes. Keep the original
+-- silhouettes when desaturating. Every facet is a local Part or WedgePart.
 function ViewportModelCache.Figurine(id, grey)
 	local spec = silhouettes[id]
 	if not spec then
 		return
 	end
-	local kind = spec[1]
-	local body, glint = Color3.fromHex(spec[2]), Color3.fromHex(spec[3])
-	local shadow, ice = body:Lerp(Color3.new(), 0.53), Color3.fromRGB(248, 250, 255)
 	local rig = Instance.new("Model")
 	rig.Name = id
-	local function brick(x, y, z, w, h, d, c, roll, wedge)
-		local part = Instance.new(if wedge then "WedgePart" else "Part")
-		part.Size = Vector3.new(w, h, d)
-		part.CFrame = CFrame.new(x, y, z) * CFrame.Angles(0, 0, roll or 0)
-		local l = 0.23 + 0.64 * (0.22 * c.R + 0.68 * c.G + 0.1 * c.B)
-		part.Color = if grey then Color3.new(l, l, l) else c
-		part.Material = if c == glint and not grey then Enum.Material.Neon else Enum.Material.SmoothPlastic
-		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, false, false, false
-		part.Parent = rig
+	local vec, at, angles = Vector3.new, CFrame.new, CFrame.Angles
+	local hue = Color3.fromHex
+	local kind, main, hot = spec[1], hue(spec[2]), hue(spec[3])
+	local dark = main:Lerp(hue("08091d"), 0.75)
+	local cool = main:Lerp(hue("e8faff"), 0.4)
+	local snow, trim = hue("fffbec"), hue("ffd779")
+	local function part(name, size, cf, color, class)
+		local p = Instance.new(if class == "w" then "WedgePart" else "Part")
+		p.Name = name
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanTouch = false
+		p.CanQuery = false
+		p.CastShadow = false
+		p.Massless = true
+		p.Size = size
+		p.CFrame = cf
+		if class == "s" then
+			p.Shape = Enum.PartType.Ball
+		end
+		if grey then
+			local y = 0.12 + 0.78 * (0.3 * color.R + 0.55 * color.G + 0.15 * color.B)
+			color = Color3.new(y, y, y)
+		end
+		p.Color = color
+		p.Material = if color == hot and not grey then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Parent = rig
+		return p
 	end
-	local beast = kind == "wolf" or kind == "wyvern" or kind == "fox" or kind == "stag"
-	local mage = table.find({ "oracle", "regent", "watcher", "seraph", "reaper" }, kind)
-	if kind == "tree" then
-		brick(0, 0, 0, 1.3, 4, 1.3, shadow)
-		for n = 1, 4 do
-			local r = 4.8 - 0.84 * n
-			brick(0, n - 2, 0, r, 1.23, r, body)
-			for s = -1, 1, 2 do
-				brick(s * r * 0.38, n - 2.25, -r * 0.51, 0.42, 0.42, 0.42, glint, 0.78)
-			end
-		end
-		brick(0, 3, 0, 0.91, 0.91, 0.46, glint, 0.78)
-		brick(0, 0.01, -1.7, 1.2, 0.37, 0.31, glint)
-		return rig
+	local function oval(x, y, z, w, h, d, c, rot)
+		return part("Contour", vec(w, h, d), at(x, y, z) * angles(0, 0, rot or 0), c, "s")
 	end
-	local y, z = if beast then 1.15 else 2, if beast then -1.6 else -0.22
-	brick(0, 0, 0, if beast then 1.85 else 2.4, 2, if beast then 3.2 else 1.45, body)
-	brick(0, y, z, 2.1, 1.7, 1.7, body)
-	brick(0, y - 0.26, z - 0.89, 1.91, 0.73, 0.2, shadow)
-	brick(0, 0.09, if beast then -1.77 else -0.88, 0.77, 0.77, 0.28, glint, 0.785)
-	if beast then
-		brick(0, y - 0.45, z - 1.11, 1.1, 0.62, 0.86, ice)
-		brick(0, y - 0.28, z - 1.57, 0.5, 0.36, 0.25, shadow)
-		for n = 1, 5 do
-			brick(0.14 * n, 0.21 * n, 1.32 + n * 0.5, 0.68, 0.74, 0.72, if n > 3 then glint else body, 0.22)
-		end
+	local function gem(x, y, z, w, h, col)
+		return part("Gem", vec(w, w, h), at(x, y, z) * angles(0, 0, math.pi / 4), col)
 	end
-	for s = -1, 1, 2 do
-		brick(s * 0.49, y - 0.16, z - 1.02, 0.36, 0.27, 0.12, glint, s * 0.23)
-		brick(s * 0.74, y + 0.98, z, 0.55, 0.92, 0.6, glint, -s * 0.29, true)
-		if kind == "stag" or kind == "horns" or kind == "golem" then
-			brick(s * 1.24, y + 1.25, z, 0.29, 1.92, 0.28, glint, -s * 0.78)
-			brick(s * 1.72, y + 2.03, z, 0.29, 0.9, 0.28, ice)
-			brick(s * 1.19, y + 1.69, z, 0.27, 0.9, 0.25, ice, s * 0.22)
-		end
-		if beast then
-			for r = -1, 1, 2 do
-				brick(s * 0.63, -1.28, r * 1.18, 0.68, 1.36, 0.74, body)
-				brick(s * 0.63, -1.85, r * 1.18 - 0.13, 0.75, 0.45, 0.96, shadow)
-			end
-		else
-			brick(s * 1.55, 0.14, 0, 0.8, 2.3, 0.96, shadow, s * 0.14)
-			brick(s * 1.47, 0.97, 0, 1.29, 0.82, 1.53, body, -s * 0.34)
-			brick(s * 1.67, -0.74, 0, 0.87, 0.24, 1, glint)
-			brick(s * 0.69, -1.75, 0, 1, 2, 1.16, shadow)
-			brick(s * 0.69, -2.62, -0.13, 1.1, 0.5, 1.54, body)
-		end
-		if kind == "wyvern" or kind == "fox" or kind == "seraph" then
-			for n = 0, 4 do
-				brick(
-					s * (1.55 + n * 0.5),
-					0.3 + n * 0.39,
-					0.51,
-					0.73,
-					1.67,
-					1.7,
-					if n % 2 == 1 then glint else body,
-					-s * 0.56,
-					true
-				)
-				brick(s * (1.54 + n * 0.5), 1 + n * 0.39, 0.51, 0.84, 0.21, 1.7, glint, s * 0.55)
-			end
-		end
+	local function link(a, b, t, c, flat)
+		local axis = b - a
+		local up = if math.abs(axis.Unit.Y) > 0.98 then Vector3.zAxis else Vector3.yAxis
+		part("Spine", vec(t, flat or t, axis.Magnitude + 0.032), CFrame.lookAt((a + b) * 0.5, b, up), c)
 	end
-	if mage then
-		for n = -2, 2 do
-			brick(n * 0.57, 3.33 - 0.13 * math.abs(n), -0.1, 0.28, 1.14, 0.36, glint, -n * 0.24)
-		end
-		for n = 1, 16 do
-			local a = n * math.pi / 8
-			brick(
-				math.cos(a) * 2.5,
-				1.29 + math.sin(a) * 2.5,
-				1.17,
-				0.23,
-				1,
-				0.28,
-				if n % 2 == 0 then glint else shadow,
-				a
+	local function spike(a, b, t, c)
+		local axis = b - a
+		local up = if math.abs(axis.Unit.Y) > 0.98 then Vector3.zAxis else Vector3.yAxis
+		local frame = CFrame.lookAt((a + b) * 0.5, b, up)
+		for _, s in { -1, 1 } do
+			part(
+				"Shard",
+				vec(t, 0.5 * t, axis.Magnitude),
+				frame * angles(0, 0, if s == 1 then 0 else math.pi) * at(0, -t * 0.25, 0),
+				c,
+				"w"
 			)
 		end
+	end
+	local function veil(a, b, c, tint)
+		local ab, ac, bc = b - a, c - a, c - b
+		if ab.Magnitude > ac.Magnitude and ab.Magnitude > bc.Magnitude then
+			a, c = c, a
+		elseif ac.Magnitude > bc.Magnitude then
+			a, b = b, a
+		end
+		ab, ac, bc = b - a, c - a, c - b
+		local right = ac:Cross(ab).Unit
+		local back = bc.Unit
+		local up = back:Cross(right).Unit
+		for _, k in { { a + b, right, back, ab }, { a + c, -right, -back, ac } } do
+			local dz = math.abs(k[4]:Dot(back))
+			if dz > 0.02 then
+				part(
+					"Facet",
+					vec(0.09, math.abs(ab:Dot(up)), dz),
+					CFrame.fromMatrix(k[1] * 0.5, k[2], up, k[3]),
+					tint,
+					"w"
+				)
+			end
+		end
+	end
+	local function ring(y, z, r, lean, col)
+		local last
+		for i = 0, 20 do
+			local a = i * math.pi / 10
+			local p = vec(r * math.sin(a), y + math.cos(a) * r * math.cos(lean), z + math.cos(a) * r * math.sin(lean))
+			if last then
+				link(last, p, 0.094, col)
+			end
+			if i % 5 == 0 and i > 0 then
+				gem(p.X, p.Y, p.Z, 0.245, 0.18, snow)
+			end
+			last = p
+		end
+	end
+	local function face(y, z, w, eye)
+		for _, s in { -1, 1 } do
+			oval(0.265 * w * s, y, z, 0.42 * w, 0.19 * w, 0.16 * w, dark, 0.32 * s)
+			oval(0.26 * w * s, y, z - 0.052 * w, 0.29 * w, 0.092 * w, 0.14 * w, eye, 0.32 * s)
+			oval(0.22 * w * s, y + 0.013 * w, z - 0.117 * w, 0.055 * w, 0.064 * w, 0.045 * w, snow)
+		end
+	end
+	local function wing(s, x, y, z, frost)
+		local start = vec(x * s, y, z)
+		local a, b = vec(2.42 * s, y + 1.93, z + 0.12), vec(4.37 * s, y + 2.6, z + 0.8)
+		link(start, a, 0.31, dark)
+		link(a, b, 0.2, main)
+		spike(a, a + vec(0.16 * s, 0.72, 0), 0.35, hot)
+		for n = 1, 4 do
+			local f = (n - 1) / 4
+			local near = b:Lerp(a, f)
+			local tip = vec((4.8 - 0.84 * (n - 1)) * s, y + 0.24 - (n % 2) * 0.48 - 0.31 * n, z + 1.13)
+			veil(near, tip, if n == 4 then start else a:Lerp(start, n / 4), if n % 2 == 0 then main else cool)
+			spike(near, tip, 0.2, if frost then snow else dark)
+			link(near, near:Lerp(tip, 0.7), 0.067, hot)
+		end
+	end
+	if kind == "wyvern" or kind == "wolf" or kind == "fox" or kind == "stag" then
+		local dragon = kind == "wyvern"
+		local frost = id == "GlacierWing"
+		if frost then
+			main, hot, dark, cool = hue("417ebf"), hue("56fdff"), hue("15254f"), hue("a0e9fb")
+		end
+		oval(0, 1.35, 0.2, 2.1, 2.08, 3.54, main)
+		oval(0, 1.39, -0.74, 1.93, 2.28, 1.68, cool)
+		oval(0, 2.5, -1.26, 2.35, 1.96, 2, main)
+		oval(0, 2.15, -2.16, 1.46, 0.86, 1.22, cool)
+		oval(0, 2.26, -2.72, 0.68, 0.39, 0.32, dark)
+		face(2.75, -2.1, 1.86, hot)
+		gem(0, 3.13, -2.06, 0.36, 0.25, trim)
+		for _, s in { -1, 1 } do
+			for _, z in { -1, 1 } do
+				oval(0.82 * s, 0.99, z, 0.85, 1.55, 1.04, main, -s * 0.2)
+				oval(0.92 * s, 0.39, z - 0.18, 0.86, 0.63, 1.13, dark)
+				for k = -1, 1 do
+					spike(vec(0.9 * s + k * 0.21, 0.48, z - 0.6), vec(0.92 * s + k * 0.22, 0.24, z - 1.04), 0.19, snow)
+				end
+			end
+			spike(vec(0.71 * s, 3, -1.24), vec(1.37 * s, 4.2, -0.54), 0.66, dark)
+			spike(vec(0.76 * s, 3.24, -1.55), vec(1.25 * s, 4, -0.79), 0.39, hot)
+			for n = 1, 3 do
+				spike(
+					vec(0.93 * s, 3 - 0.35 * n, -1.32),
+					vec((1.94 - 0.16 * n) * s, 3.62 - 0.58 * n, -0.99),
+					0.58,
+					if n == 2 then hot else cool
+				)
+			end
+			if dragon then
+				wing(s, 0.7, 1.95, 0.42, frost)
+			elseif kind == "stag" then
+				link(vec(0.6 * s, 3, -1.2), vec(1.7 * s, 4.33, -0.77), 0.2, trim)
+				for k = 1, 3 do
+					spike(
+						vec((0.67 + 0.29 * k) * s, 3 + 0.36 * k, -1),
+						vec((0.58 + 0.33 * k) * s, 4.09 + 0.4 * k, -0.8),
+						0.19,
+						snow
+					)
+				end
+			end
+		end
+		if dragon then
+			for i = 0, 4 do
+				spike(
+					vec(0, 2.15, i * 0.52),
+					vec(0, 3.23 - 0.13 * i, i * 0.52 + 0.38),
+					0.49,
+					if i % 2 == 0 then hot else trim
+				)
+			end
+			link(vec(0, 1.2, 1.5), vec(1.09, 0.92, 3.12), 0.55, main)
+			spike(vec(1.09, 0.92, 3.12), vec(2.51, 1.62, 3.54), 0.64, hot)
+			if frost then
+				ring(2.7, 0.95, 1.76, 0.11, trim)
+			end
+		else
+			for n = 1, if kind == "fox" then 5 else 1 do
+				local x = if kind == "fox" then n - 3 else 1
+				local b = vec(x * 1.1, 3.64 - math.abs(x) * 0.29, 2.33)
+				local a = vec(0, 1.58, 1.39)
+				spike(a, b, 1.03, main)
+				spike(a:Lerp(b, 0.6), b + vec(0, 0.27, 0.15), 0.62, hot)
+			end
+		end
+	elseif kind == "tree" then
+		for k = 0, 3 do
+			for n = 0, 7 do
+				local a = n * math.pi / 4 + k * 0.34
+				local x, z = math.sin(a), math.cos(a)
+				local d = 2.24 - 0.4 * k
+				spike(
+					vec(0.32 * x, 2.2 + k, 0.32 * z),
+					vec(x * d, 0.48 + 1.14 * k, z * d),
+					1.16 - 0.11 * k,
+					if (n + k) % 2 == 0 then main else hue("125055")
+				)
+				if n % 2 == 0 then
+					oval(x * d, 0.58 + 1.14 * k, z * d, 0.38, 0.38, 0.38, if k % 2 == 0 then hot else hue("ff3356"))
+				end
+			end
+		end
+		gem(0, 5.51, 0, 1.03, 0.6, hot)
+		face(2.52, -1.49, 2.25, trim)
+	elseif kind == "horns" or kind == "golem" then
+		local demon = kind == "horns"
+		if demon then
+			main, dark, hot, cool = hue("522135"), hue("190f26"), hue("ff583e"), hue("a64952")
+		end
+		oval(0, 2.25, 0.04, 3.52, 3.75, 2.31, main)
+		oval(0, 3.64, -0.39, 2.39, 2.15, 2, dark)
+		oval(0, 3.19, -1.16, 1.64, 0.77, 0.91, cool)
+		face(3.87, -1.34, 2, hot)
+		for _, s in { -1, 1 } do
+			oval(1.78 * s, 2.82, -0.24, 1.74, 1.97, 1.83, main, -s * 0.5)
+			oval(2.47 * s, 1.81, -0.77, 1.35, 1.87, 1.44, dark, -s * 0.38)
+			oval(0.81 * s, 0.59, 0.19, 1.43, 1.28, 1.84, dark)
+			for k = 0, 2 do
+				spike(vec((2.12 + k * 0.33) * s, 1.6, -1.26), vec((2.01 + k * 0.34) * s, 0.69, -1.83), 0.23, trim)
+				spike(
+					vec((1.48 + k * 0.38) * s, 3.38 - k * 0.28, -0.35),
+					vec((1.81 + k * 0.53) * s, 4.49 - k * 0.43, -0.41),
+					0.52,
+					cool
+				)
+			end
+			if demon then
+				local from = vec(0.78 * s, 4, -0.52)
+				for j = 1, 8 do
+					local a = j * math.pi / 10
+					local to =
+						vec(s * (0.86 + 1.45 * math.sin(a)), 4.01 + 2.25 * (1 - math.cos(a)) * 0.57, -0.44 + j * 0.08)
+					link(from, to, 0.78 - j * 0.077, if j % 3 == 0 then trim else dark)
+					from = to
+				end
+				spike(from, from + vec(-0.63 * s, 0.33, -0.19), 0.26, trim)
+				spike(vec(0.54 * s, 3.14, -1.46), vec(0.71 * s, 3.72, -1.78), 0.22, snow)
+				for j = 0, 3 do
+					spike(
+						vec((0.75 + j * 0.24) * s, 3.19, -1),
+						vec((0.6 + j * 0.4) * s, 2.03 + j * 0.21, -1.33),
+						0.6,
+						if j % 2 == 0 then snow else trim
+					)
+				end
+			end
+		end
+		gem(0, 2.21, -1.2, 0.96, 0.29, trim)
+		gem(0, 2.21, -1.43, 0.68, 0.29, hot)
+		if demon then
+			for k = -2, 2 do
+				spike(vec(k * 0.22, 3.03, -1.38), vec(k * 0.16, if k == 0 then 1.98 else 2.43, -1.67), 0.39, dark)
+			end
+		end
+	else
+		local king = kind == "regent"
+		local oracle = kind == "oracle"
+		if king then
+			main, dark, hot, cool = hue("6836c1"), hue("180e39"), hue("ffcb45"), hue("aa77f9")
+		end
+		if oracle then
+			main, dark, hot, cool = hue("106567"), hue("061c32"), hue("3dfcd5"), hue("99fff3")
+		end
+		local y = 3.35
+		ring(y + 0.62, 1.25, 2.4, 0, hot)
+		if oracle then
+			ring(y + 0.63, 1.07, 2.76, 0.95, trim)
+		end
+		oval(0, 3.05, 0, 1.99, 2.84, 1.27, dark)
+		oval(0, 4.79, 0, 1.92, 1.99, 1.5, main)
+		oval(0, 4.62, -0.52, 1.59, 1.35, 1, dark)
+		if oracle then
+			gem(0, 4.72, -1, 0.52, 0.3, hot)
+			oval(0, 4.75, -1.2, 0.16, 0.53, 0.14, dark)
+		else
+			face(4.74, -0.99, 1.64, hot)
+		end
+		for _, s in { -1, 1 } do
+			-- Folded shoulder plates, hanging silk, claw gauntlets.
+			for i = 0, 3 do
+				local x = 0.69 + i * 0.35
+				veil(
+					vec(0.08 * s, 3.89, -0.58),
+					vec((x + 0.93) * s, 4.91 - i * 0.38, 0.44),
+					vec(x * s, 2.76 - i * 0.29, -0.48),
+					if i % 2 == 1 then main else cool
+				)
+				link(
+					vec(0.14 * s, 3.89, -0.62),
+					vec((x + 0.93) * s, 4.91 - i * 0.38, 0.39),
+					0.064,
+					if i % 2 == 1 then trim else hot
+				)
+				spike(
+					vec(0.22 * s, 2.88, 0.18 + i * 0.06),
+					vec((0.52 + 0.58 * i) * s, -0.28 + 0.5 * i, 0.11 + 0.3 * i),
+					0.73,
+					if i % 2 == 0 then dark else main
+				)
+			end
+			spike(vec(0.83 * s, 3.09, 0), vec(2.13 * s, 1.51, -0.47), 0.65, main)
+			oval(2.06 * s, 2.15, -0.86, 0.68, 0.91, 0.68, dark)
+			for n = 0, 2 do
+				spike(vec((1.87 + n * 0.23) * s, 2.17, -1), vec((1.7 + n * 0.34) * s, 2.74, -1.24), 0.146, trim)
+			end
+			gem(2.14 * s, 3.13, -0.94, 0.39, 0.44, hot)
+			spike(vec(0.73 * s, 4.63, -0.49), vec(1.24 * s, 6.11, 0.22), 0.57, trim)
+			spike(vec(0.61 * s, 4.96, -0.63), vec(0.3 * s, 4.04, -0.99), 0.22, main)
+			if oracle or kind == "seraph" then
+				wing(s, 1.28, 3.63, 0.92, true)
+			end
+		end
+		if king then
+			for k = -3, 3 do
+				local x = k * 0.275
+				local from = vec(x, 5.19 + math.abs(x) * 0.25, -0.87 + x * x * 0.51)
+				local to = vec(x * 1.65, if k == 0 then 6.96 else 6.64 - math.abs(k) * 0.11, -0.72 + x * x * 0.61)
+				spike(from, to, 0.39, hot)
+				gem(to.X, to.Y, to.Z, 0.12, 0.17, snow)
+			end
+		else
+			gem(0, 5.64, -0.33, 0.79, 0.19, trim)
+			gem(0, 5.64, -0.48, 0.53, 0.25, hot)
+		end
+		spike(vec(0, 2.75, -0.13), vec(0, -0.55, 0.14), 0.94, main)
+		gem(0, 3.23, -0.83, 1.1, 0.37, trim)
+		gem(0, 3.23, -1.03, 0.88, 0.25, dark)
+		gem(0, 3.23, -1.23, 0.57, 0.29, hot)
+		gem(0, 3.23, -1.42, 0.235, 0.12, snow)
+		for j = 1, 4 do
+			gem(0, 2.24 - 0.59 * j, -0.58, 0.33 - 0.048 * j, 0.24, hot)
+		end
 		if kind == "reaper" then
-			brick(2.42, 0.4, -0.78, 0.21, 6, 0.24, glint, -0.16)
-			brick(3.41, 3, -0.78, 2.2, 0.59, 0.65, ice, -0.2)
+			link(vec(2.3, 0.5, -1), vec(2.7, 6, -1), 0.18, trim)
+			veil(vec(2.64, 5.36, -1), vec(2.73, 6.41, -1), vec(4.55, 4.51, -1), hot)
 		end
 	end
 	return rig
@@ -243,7 +482,11 @@ function ViewportModelCache.Guard(viewport, clone, id, grey, width)
 		return
 	end
 	local mesh = main.MeshId
+	local loaded, finished = false, false
 	local function ready()
+		if loaded then
+			return true
+		end
 		local ok, status = pcall(ContentProvider.GetAssetFetchStatus, ContentProvider, mesh)
 		return ok and status == Enum.AssetFetchStatus.Success
 	end
@@ -254,10 +497,11 @@ function ViewportModelCache.Guard(viewport, clone, id, grey, width)
 	local fallback
 	local hidden = {}
 	local function check()
-		if not viewport.Parent or not host.Parent or clone.Parent ~= host then
+		if finished or not viewport.Parent or not host.Parent or clone.Parent ~= host then
 			return
 		end
 		if ready() then
+			finished = true
 			if fallback then
 				fallback:Destroy()
 				fallback = nil
@@ -274,7 +518,8 @@ function ViewportModelCache.Guard(viewport, clone, id, grey, width)
 			local _, size = fallback:GetBoundingBox()
 			fallback:ScaleTo(width / math.max(size.Magnitude, 0.01))
 			local cf = fallback:GetBoundingBox()
-			fallback:PivotTo(fallback:GetPivot() - cf.Position)
+			local origin = clone:GetBoundingBox()
+			fallback:PivotTo(fallback:GetPivot() + origin.Position - cf.Position)
 			for _, part in clone:GetDescendants() do
 				if part:IsA("BasePart") then
 					hidden[part] = part.Transparency
@@ -284,12 +529,24 @@ function ViewportModelCache.Guard(viewport, clone, id, grey, width)
 			fallback.Parent = host
 		end
 	end
-	task.delay(0.25, check)
+	task.delay(2, check)
 	task.spawn(function()
 		pcall(function()
-			ContentProvider:PreloadAsync({ mesh })
+			ContentProvider:PreloadAsync({ mesh }, function(_, status)
+				loaded = status == Enum.AssetFetchStatus.Success
+			end)
 		end)
-		check()
+		if ready() then
+			check()
+			return
+		end
+		for _, seconds in { 2, 4, 8 } do
+			if finished or not viewport.Parent or not host.Parent then
+				return
+			end
+			task.wait(seconds)
+			check()
+		end
 	end)
 end
 
@@ -299,18 +556,8 @@ function ViewportModelCache.BindPortrait(viewport, source, override)
 		if m then
 			local _, size = m:GetBoundingBox()
 			ViewportModelCache.Guard(viewport, m, source.Name, false, size.Magnitude)
-		end
-	end
-	-- The catalogue painting is a fallback. Show the real winter rig
-	-- when its body loads so the counter, reveal and backpack match.
-	local winterBody
-	if not override and source:GetAttribute("WinterRelic") == true then
-		local largest = 0
-		for _, part in source:GetDescendants() do
-			if part:IsA("MeshPart") and part.Transparency < .95 and part.MeshId ~= "" then
-				local size = part.Size
-				local volume = size.X * size.Y * size.Z
-				if volume > largest then largest, winterBody = volume, part.MeshId end
+			if not override then
+				return
 			end
 		end
 	end
@@ -339,18 +586,8 @@ function ViewportModelCache.BindPortrait(viewport, source, override)
 	end)
 	local function refresh()
 		local useArt = image.IsLoaded
-		if winterBody and viewport:FindFirstChildWhichIsA("Model") then
-			local ok, status = pcall(ContentProvider.GetAssetFetchStatus, ContentProvider, winterBody)
-			if ok and status == Enum.AssetFetchStatus.Success then useArt = false end
-		end
 		image.ImageTransparency = if useArt then 0 else 1
 		viewport.ImageTransparency = if useArt then 1 else 0
-	end
-	if winterBody then
-		task.spawn(function()
-			pcall(function() ContentProvider:PreloadAsync({ winterBody }) end)
-			if viewport.Parent and image.Parent then refresh() end
-		end)
 	end
 	image:GetPropertyChangedSignal("IsLoaded"):Connect(refresh)
 	refresh()

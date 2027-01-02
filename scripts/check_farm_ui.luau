@@ -113,7 +113,7 @@ local mods = {
 local actions = {}
 local function invoke(_, action, id, index, qty)
 	table.insert(actions, { action, id, index, qty })
-	if action == "Travel" then
+	if action == "Travel" or action == "Circuit" then
 		return { ok = true, zone = 1 }
 	end
 	if action == "Bloom" then
@@ -122,6 +122,7 @@ local function invoke(_, action, id, index, qty)
 	return { ok = true, xp = 12, left = 0, gain = 12 }
 end
 local rs = {
+	FindFirstChild = attr,
 	Shared = {
 		WaitForChild = function(_, name)
 			return name
@@ -228,3 +229,14 @@ buttons.Give.onClick()
 buttons.Give.onClick()
 assert(actions[5][1] == "Bloom" and actions[5][2] == "sameA" and actions[5][3] == "Apply" and not seen.FeedPet.Enabled)
 print("PASS Sunbloom confirmation resets on pet change")
+
+events[1].Event.fire()
+buttons.Shells.onClick()
+assert(seen.Basic and seen.Hyper)
+buttons.Next.onClick()
+assert(seen.BoneDragon)
+buttons.Shells.onClick()
+assert(seen.Grove1)
+buttons.Circuit.onClick()
+assert(actions[6][1] == "Circuit" and not seen.GroveMap.Enabled)
+print("PASS shells pagination, return to map and circuit launch")

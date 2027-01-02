@@ -22,7 +22,24 @@ supported way to reset/wedge-fix production data.
 In Studio, DataService runs fully in-memory (no DataStore access) —
 Studio can never touch production data.
 
-## Profile schema (`_schema = 11`)
+## Profile schema (`_schema = 12`)
+
+TEST 28 converts the previous square-root growth curve once on profiles
+below version 12. Each saved pet with GrowthXP receives
+`ceil(sqrt(clamp(oldXP, 0, 8000) * 8000))`. The new visual multiplier is
+`1 + 0.9 * XP / 8000`. Rounding up preserves display size. A pet can cross
+a named XP threshold. Growth does not change income, size tier or mutation.
+
+* `Farm.Times` maps grove keys "1" to "29" to personal best milliseconds.
+  `Orchard("Circuit")` starts or stops a round. A server clock and distinct
+  validated tree hits determine a finish. Active rounds are session-only.
+* `Farm.Shell` is an empty string or a key in Farm.Shells. The server
+  rechecks mastery on load and on `Orchard("Shell", key)`. Rendering is local.
+* `PetInventory("ForgeList")` offers eligible recipes at Fusion Station.
+  `PetInventory("Fuse", species, ids)` rechecks the exact three different
+  UIDs, distance, current player state, locks, placement and upgrades. A
+  successful synchronous grant of one locked Big Rainbow precedes removal
+  of all three inputs. This trade is permanent and has no Robux price.
 
 TEST 27 derives `Farm.Zone` from the saved training Power. The server checks
 Power for travel and every harvest. `Progress` displays mastery at the highest
@@ -47,15 +64,15 @@ more training. Fruit, growth and earned titles stay on the profile.
   no reliable sale provenance and are left alone. Receipt IDs are retained.
 
 `ReplicatedStorage.Remotes.Orchard` is a RemoteFunction. The server resolves
-Travel, Status, Throw, Feed and Bloom. Throw checks equipped spear, reach,
+Travel, Status, Throw, Feed, Bloom, Circuit and Shell. Throw checks equipped spear, reach,
 line of sight, cooldown and Power. The hit chain and regrowth are per player
 and per session. Feed checks UID, fruit, requested portion (1, 5 or 10),
 remaining growth and previewed cost and gain. Bloom requires the pet UID
-and confirmation. The Primal Altar remains disabled.
+and confirmation. The old altar has been replaced by Fusion Station.
 
-**Rollback warning** — TEST 26 refuses profiles saved with schema 11.
+**Rollback warning** — TEST 27 refuses profiles saved with schema 12.
 Restart outdated servers after publishing. A rollback build must retain
-the schema 11 reader and fields.
+the schema 12 reader and fields.
 
 TEST 22 adds seasonal pet IDs. Sealed rewards keep their original IDs. Retain the schema 9 reader and seasonal catalog on rollback. Restart older servers after publication.
 

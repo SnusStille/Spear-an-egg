@@ -176,3 +176,21 @@ end
 clock += 6
 assert(call("Throw", 5).chain == 1)
 print("PASS server Sunbloom application and combo timeout")
+
+clock += 121
+profile.Farm.Harvests["1"] = 3
+assert(not call("Shell", "BoneDragon").ok and not call("Shell", {}).ok)
+assert(call("Shell", "Basic").ok and player.OrchardShell == "Basic")
+assert(call("Shell", "").ok and player.OrchardShell == "")
+assert(call("Circuit").ok and player.Circuit == 1)
+assert(call("Circuit").stopped and player.Circuit == nil)
+assert(call("Circuit").ok)
+for id = 1, 5 do
+	clock += 1
+	local result = call("Throw", id)
+	assert(result.ok, result.why)
+	if id == 5 then
+		assert(result.lap == 5000 and result.best == 5000 and player.LapBest1 == 5000 and player.Circuit == nil)
+	end
+end
+print("PASS server shell gates, equip, remove, circuit start, stop and finish")

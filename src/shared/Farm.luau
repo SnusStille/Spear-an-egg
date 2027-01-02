@@ -130,7 +130,7 @@ function Farm.FruitPoint(center)
 end
 
 function Farm.Scale(xp)
-	return 1 + 0.9 * math.sqrt(math.clamp(tonumber(xp) or 0, 0, Farm.MaxXP) / Farm.MaxXP)
+	return 1 + 0.9 * math.clamp(tonumber(xp) or 0, 0, Farm.MaxXP) / Farm.MaxXP
 end
 
 function Farm.Need(i)
@@ -139,8 +139,59 @@ end
 
 for i, row in Farm.Crops do
 	row.Power = gates[i]
-	row.Feed = math.round(12 * (row.XP / 7800) ^ 0.025 + (i - 1) * 2)
+	row.Feed = math.round(12 + (i - 1) * 24 / (#Farm.Crops - 1))
 	row.HP = 2 + math.floor(math.log10(row.Health / 225) / 12)
+end
+
+-- Free shell companions. Only the server can equip one or record a circuit.
+Farm.Shells = {
+	{ Name = "Peach Puff", Key = "Basic", Need = 1 },
+	{ Name = "Ice Floe", Key = "Rare", Need = 2 },
+	{ Name = "Berry Mist", Key = "SuperRare", Need = 4 },
+	{ Name = "Sea Glass", Key = "Epic", Need = 7 },
+	{ Name = "Solar Flare", Key = "Prismatic", Need = 10 },
+	{ Name = "Lime Spark", Key = "Hyper", Need = 16 },
+	{ Name = "Rift Crown", Key = "Demon", Need = 23 },
+	{ Name = "Bone Dragon", Key = "BoneDragon", Need = 29 },
+}
+function Farm.Mastered(farm)
+	local n = 0
+	for i in Farm.Crops do
+		if ((farm.Harvests or {})[tostring(i)] or 0) >= Farm.Need(i) then
+			n += 1
+		end
+	end
+	return n
+end
+function Farm.CanWear(farm, key)
+	if key == "" then
+		return true
+	end
+	for _, skin in Farm.Shells do
+		if key == skin.Key then
+			return Farm.Mastered(farm) >= skin.Need
+		end
+	end
+	return false
+end
+
+-- One validated hit on each of five different trees in the grove.
+-- This is a stopwatch, not a deadline. An interrupted round costs nothing.
+function Farm.Lap(race, id, t, farm)
+	if not race or math.ceil(id / Farm.PerZone) ~= race.zone or race.seen[id] then
+		return
+	end
+	race.seen[id] = true
+	race.count += 1
+	if race.count == Farm.PerZone then
+		local ms = math.max(1, math.round((t - race.start) * 1000))
+		local k = tostring(race.zone)
+		local best = farm.Times[k]
+		if not best or ms < best then
+			farm.Times[k] = ms
+		end
+		return ms, farm.Times[k]
+	end
 end
 
 function Farm.Count(bag)

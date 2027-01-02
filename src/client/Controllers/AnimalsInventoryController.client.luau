@@ -522,9 +522,13 @@ local function itemCard(name, tint)
 	return item, nameplate
 end
 local bloomCard,bloomCaption=itemCard("Sunbloom",Color3.fromRGB(255,176,35))
-local flower=text(bloomCard,"Flower","✿",45,UDim2.fromScale(.14,.02),UDim2.fromScale(.72,.49),9)
-flower.TextColor3=Color3.fromRGB(255,240,100)
-flower.TextScaled=true
+task.spawn(function()
+	local flower = ReplicatedStorage:WaitForChild("Sunbloom"):Clone()
+	local view = new("ViewportFrame",{Name="Flower",Position=UDim2.fromScale(.14,.02),Size=UDim2.fromScale(.72,.49),
+		Ambient=Color3.fromRGB(255,235,201),BackgroundTransparency=1,ZIndex=8},bloomCard)
+	flower.Parent = view
+	view.CurrentCamera = new("Camera",{FieldOfView=35,CFrame=CFrame.lookAt(Vector3.new(-.82,.38,-4.06),Vector3.zero)},view)
+end)
 local bonus=text(bloomCard,"Multiplier","1.35×",14,UDim2.fromScale(.08,.50),UDim2.fromScale(.84,.19),9)
 bonus.TextScaled=true
 bonus.TextColor3=Color3.fromRGB(185,255,109)
@@ -557,7 +561,7 @@ local function fruitCard(i, crop)
 		m:PivotTo(m:GetPivot()-cf.Position)
 		m.Parent = vp
 		vp.CurrentCamera = new("Camera",{FieldOfView=36,
-			CFrame=CFrame.lookAt(Vector3.new(-.38,.22,-1).Unit*size.Magnitude*1.52,Vector3.zero)},vp)
+			CFrame=CFrame.lookAt(Vector3.new(-.38,.22,-1).Unit*math.max(size.X,size.Y,size.Z)*1.97,Vector3.zero)},vp)
 	end
 	card.Activated:Connect(function()
 		local ctrl=script.Parent:FindFirstChild("Orchard")
@@ -604,8 +608,10 @@ local function axePreview()
 		Ambient=Color3.fromRGB(220,210,255),BackgroundTransparency=1,ZIndex=8},axeCard)
 	local copy = source:Clone()
 	copy:PivotTo(CFrame.Angles(0,0,-.55))
+	local center, size = copy:GetBoundingBox()
+	copy:PivotTo(copy:GetPivot() - center.Position)
 	copy.Parent = view
-	view.CurrentCamera = new("Camera",{FieldOfView=35,CFrame=CFrame.lookAt(Vector3.new(2,.5,8),Vector3.zero)},view)
+	view.CurrentCamera = new("Camera",{FieldOfView=35,CFrame=CFrame.lookAt(Vector3.new(.23,.1,1).Unit * math.max(size.X,size.Y,size.Z)*1.94,Vector3.zero)},view)
 end
 fn = function()
 	if not debounce then return end
@@ -750,6 +756,17 @@ onBarChanged = function()
 		fn()
 	end)
 end
+-- Inventory can open before the server has replicated all preview models.
+task.spawn(function()
+	local models = ReplicatedStorage:WaitForChild("FruitModels")
+	models.DescendantAdded:Connect(function()
+		if debounce and category == "Fruit" then onBarChanged() end
+	end)
+	if debounce then onBarChanged() end
+end)
+Assets.ChildAdded:Connect(function(model)
+	if model.Name == "RiftPickaxePreview" and debounce then onBarChanged() end
+end)
 textBox:GetPropertyChangedSignal("Text"):Connect(function()
 	scroller.CanvasPosition = Vector2.zero
 	onBarChanged()

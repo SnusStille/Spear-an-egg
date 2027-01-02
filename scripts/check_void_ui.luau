@@ -449,26 +449,33 @@ modules[module]={
 		state.onContact()
 		return true
 	end,
-	Surge=function(_,state)
-		local step=state.plan()[1]
-		assert(modules.Moves.List[step.move] and state.side(0).tip(0,0))
-		count+=1
-		state.onHit()
-		return true
-	end,
+    Surging=function() return false end,
+    Surge=function(_,state)
+        local plan=state.plan()
+        assert(#plan==6 and plan[1].a>0 and plan[2].a<0 and plan[6].a==0 and plan[6].hop==6.5)
+        for i,step in plan do
+            local side=state.side(step.a)
+            assert(modules.Moves.List[step.move] and side.tip(0,0))
+            assert(side.ang==math.rad(step.a))
+            state.onHit(side.tip(0,0),nil,{index=i,final=i==#plan})
+        end
+        count+=1
+        state.onDone("done")
+        return true
+    end,
 	Kill=nop,
 }
 local hits=#actions
 for _,id in {"standard","dual","heavy","wyrm"} do
 	set=id
-	for _,combo in {0,4} do
-		clock+=1
+	for _,combo in {0,2,4} do
+		clock+=3
 		ui.extra.combo=combo
 		input.InputBegan.fire({UserInputType=r.Enum.UserInputType.MouseButton1},false)
 		assert(actions[#actions]=="Clash")
 	end
 end
-assert(count==8 and #actions-hits==8)
+assert(count==12 and #actions-hits==12)
 ui.extra.clearCore()
 char.FindFirstChild=saved
 remote.LandsAt=0

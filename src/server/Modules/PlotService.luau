@@ -413,37 +413,37 @@ function PlotService.RefreshGrowth(player, uid)
 	end
 end
 
--- Archived for a future location. Never install or accept fusion during the Farm season.
-local FORGE_ENABLED = false
+-- Install on open grass beside the spear shop, clear of the board approach.
+local FORGE_ENABLED = true
 local forgeSocket
 local function installForge()
 	local storage = game:GetService("ServerStorage")
-	local kit = storage and storage:FindFirstChild("ForgeRelics")
-	local source = kit and kit:FindFirstChild("PrimalAltar")
-	if not source or forgeSocket then
+	local kit = storage and storage:FindFirstChild("Workshop")
+	local source = kit and kit:FindFirstChild("FusionStation")
+	if not source or not source.PrimaryPart or forgeSocket then
 		return
 	end
 	local model = source:Clone()
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-	model:PivotTo(CFrame.lookAt(Vector3.new(68, 8.04, 25), Vector3.new(56, 8.04, 36)))
+	model:PivotTo(CFrame.new(55,8.03,22)*CFrame.Angles(0,math.pi+.34,0))
 	local socket = Instance.new("Attachment")
 	socket.Name = "ForgeSocket"
-	socket.Position = Vector3.new(0, 3.2, -4.5)
+	socket.Position = Vector3.new(3.9, 3.1, -3)
 	socket.Parent = model.PrimaryPart
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name, prompt.ObjectText, prompt.ActionText = "PrimalForge", "Primal Altar", "Fuse pets"
+	prompt.Name, prompt.ObjectText, prompt.ActionText = "PrimalForge", "Fusion Station", "Fuse pets"
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.MaxActivationDistance, prompt.RequiresLineOfSight = 11, false
 	prompt.Parent = socket
 	local sign = Instance.new("BillboardGui")
 	sign.Name, sign.Size = "Fusion", UDim2.fromOffset(201, 47)
-	sign.StudsOffsetWorldSpace = Vector3.new(0, 10.1, 0)
+	sign.StudsOffsetWorldSpace = Vector3.new(-.7, 8.2, -2.95)
 	sign.MaxDistance, sign.AlwaysOnTop = 90, true
 	sign.Parent = model.PrimaryPart
 	local title = Instance.new("TextLabel")
 	title.BackgroundTransparency = 1
 	title.Size = UDim2.fromScale(1, 1)
-	title.Text, title.Font, title.TextSize = "PRIMAL FUSION", Enum.Font.FredokaOne, 23
+	title.Text, title.Font, title.TextSize = "FUSE PETS", Enum.Font.FredokaOne, 23
 	title.TextColor3 = Color3.fromRGB(255, 209, 94)
 	title.TextStrokeTransparency = 0
 	title.Parent = sign
@@ -458,6 +458,7 @@ local function forgeEligible(player, data, uid)
 		or data.PlacedPets[uid]
 		or player:GetAttribute("CarriedPetUid") == uid
 		or pet.Locked
+		or (pet.GrowthXP or 0)>0
 		or pet.Sunbloom
 		or pet.Starheart
 		or (pet.Bonus or 0) ~= 0
@@ -467,7 +468,7 @@ local function forgeEligible(player, data, uid)
 		return nil
 	end
 	local spec = PetConfig.Get(pet.PetId)
-	if spec and not PetConfig.IsLimited(spec) and PetConfig.GetMoneyPerSecond(spec) > 0 then
+	if spec and spec.WorldId~="Rift" and not PetConfig.IsLimited(spec) and PetConfig.GetMoneyPerSecond(spec) > 0 then
 		return pet.PetId
 	end
 	return nil
@@ -486,7 +487,7 @@ local function forgeRequest(player, data, action, id, ids)
 		or hum.Health <= 0
 		or (root.Position - forgeSocket.WorldPosition).Magnitude > 13
 	then
-		return { ok = false, msg = "Move closer to the altar." }
+		return { ok = false, msg = "Move closer to the machine." }
 	end
 	for _, state in { "RealmPreview", "RealmReturning", "GiantEggFight", "IsThrowing", "IsTraining", "InEncounter" } do
 		if player:GetAttribute(state) then
@@ -542,7 +543,7 @@ local function forgeRequest(player, data, action, id, ids)
 	for i = 1, 3 do
 		local uid = ids[i]
 		if type(uid) ~= "string" or seen[uid] or forgeEligible(player, data, uid) ~= id then
-			return { ok = false, msg = "Your inventory changed. Reopen the altar." }
+			return { ok = false, msg = "Your inventory changed. Reopen the machine." }
 		end
 		inputs[i], seen[uid] = uid, true
 	end
@@ -557,8 +558,8 @@ end
 
 function PlotService.Init()
 	if FORGE_ENABLED then
-		ReplicatedStorage:SetAttribute("PrimalForgeEnabled", true)
 		installForge()
+		ReplicatedStorage:SetAttribute("PrimalForgeEnabled", forgeSocket~=nil)
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		PlotService.Release(player)

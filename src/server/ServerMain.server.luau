@@ -82,6 +82,32 @@ local function mountWinterPets()
 	mount("GlacierWing", 42)
 	mount("EclipseFox", 46)
 end
+-- Data-only imported models. Resolve the fruit before FarmService publishes it.
+local workshop=ServerStorage:FindFirstChild("Workshop")
+if workshop then
+ local orchard=ServerStorage:FindFirstChild("Orchard")
+ local fruit=orchard and orchard:FindFirstChild("FruitModels")
+ local papaya=workshop:FindFirstChild("Gravity Papaya")
+ if fruit and papaya and papaya.PrimaryPart then
+  local previous=fruit:FindFirstChild(papaya.Name)
+  if previous then previous:Destroy() end
+  papaya.Parent=fruit
+ end
+ local bloom=workshop:FindFirstChild("Sunbloom")
+ if bloom then bloom.Parent=ReplicatedStorage end
+ local shells=workshop:FindFirstChild("Shells")
+ if shells then
+  shells.Parent=ReplicatedStorage
+  local relics=ServerStorage:FindFirstChild("VoidRelics")
+  if relics and shells:FindFirstChild("Demon") then
+   local replacement=shells.Demon:Clone()
+   replacement.Name="VoidEgg"
+   local old=relics:FindFirstChild("VoidEgg")
+   if old then old:Destroy() end
+   replacement.Parent=relics
+  end
+ end
+end
 local sky = ServerStorage:FindFirstChild("SkyRelics")
 if sky then
 	ReplicatedStorage:SetAttribute("VoidEggArt", sky:GetAttribute("VoidEggArt"))

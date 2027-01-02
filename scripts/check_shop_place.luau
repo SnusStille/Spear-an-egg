@@ -1,9 +1,9 @@
 local fs, roblox, luau = require("@lune/fs"), require("@lune/roblox"), require("@lune/luau")
-local path = require("@lune/process").args[1] or "releases/TEST-27/Spear-an-Egg-Stilledev-TEST-27.rbxl"
+local path = require("@lune/process").args[1] or "releases/TEST-28/Spear-an-Egg-Stilledev-TEST-28.rbxl"
 local place = roblox.deserializePlace(fs.readFile(path))
 local rs = place:GetService("ReplicatedStorage")
 local expected = require("@lune/serde").decode("json", fs.readFile("releases/TEST-10-SHOP/Stilledev-IDs-10.json"))
-local santa = require("@lune/serde").decode("json", fs.readFile("releases/TEST-27/Santa-IDs.json"))
+local santa = require("@lune/serde").decode("json", fs.readFile("releases/TEST-28/Santa-IDs.json"))
 for key, id in santa do expected[key] = id end
 assert(rs:GetAttribute("StilleCheckout") == true)
 assert((rs:GetAttribute("StilleCommunityId") or 0) == 0)
@@ -244,4 +244,13 @@ for _,name in { "UIFeedback","TitleConfig" } do
 end
 assert(server.Modules.AchievementService.Source == fs.readFile("src/server/Modules/AchievementService.luau"))
 assert(sp.Controllers.Orchard.Source:find("GroveMap",1,true))
-print("PASS TEST 27 grove map, title awards and fruit effects")
+print("PASS TEST 28 grove map, title awards and fruit effects")
+
+local workshop=place:GetService("ServerStorage").Workshop
+assert(workshop.FusionStation.PrimaryPart and #workshop.FusionStation:GetChildren()>=79)
+assert(#workshop.Shells:GetChildren()==8 and workshop.Shells.Demon.PrimaryPart)
+assert(workshop["Gravity Papaya"].PrimaryPart and workshop.Sunbloom.PrimaryPart)
+for _,node in workshop:GetDescendants() do
+ assert(node:IsA("Folder") or node:IsA("Model") or node:IsA("Part") and node.Anchored,node.Name)
+end
+print("PASS workshop, eight egg models, native papaya and Sunbloom in release file")

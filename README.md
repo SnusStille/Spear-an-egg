@@ -9,9 +9,9 @@ is synced into Roblox Studio with [Rojo](https://rojo.space). The original
 binary place file (`Spear and Hatch.rbxl`) is kept in git history as the
 restorable source of truth — see [docs/RECOVERY.md](docs/RECOVERY.md).
 
-> **TEST 27** · [Full Roblox Studio place](releases/TEST-27/Spear-an-Egg-Stilledev-TEST-27.rbxl) · [Swedish test guide and Power requirements](releases/TEST-27/README.md) · [Previous release](releases/TEST-26/README.md)
+> **TEST 28** · [Full Roblox Studio place](releases/TEST-28/Spear-an-Egg-Stilledev-TEST-28.rbxl) · [Swedish test guide and Power requirements](releases/TEST-28/README.md) · [Previous release](releases/TEST-27/README.md)
 >
-> Train your spear at Base to unlock fruit. Use Farm and Map to visit a grove. Hit gold trees for a chance at Sunbloom, or collect five distinct fruits in a day. Choose a pet in Inventory to preview growth before feeding it. TEST 27 also corrects Santa Egg grants and upgrades winter pets. Read the [profile migration notes](docs/DATABASE.md) before publishing.
+> Find the Fusion Station near Spear Shop. Use Farm → Map to race your own five-tree circuit or equip a cosmetic egg. Fruit now gives linear growth, and existing pets keep their size. Read the [profile migration notes](docs/DATABASE.md) before publishing.
 
 ## Quickstart
 

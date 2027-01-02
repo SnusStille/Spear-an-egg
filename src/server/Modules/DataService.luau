@@ -28,7 +28,7 @@ local VipConfig = require(Shared:WaitForChild("VipConfig"))
 -- =====================================================================
 -- Schema: profile tables carry `_schema`. Bump SCHEMA_VERSION when the
 -- shape changes and teach migrateProfile() below to upgrade old saves.
-local SCHEMA_VERSION = 11
+local SCHEMA_VERSION = 12
 local Offline = require(Shared:WaitForChild("OfflineIncomeConfig"))
 local LOAD_MAX_ATTEMPTS = 4
 local SAVE_MAX_ATTEMPTS = 3
@@ -105,7 +105,7 @@ local function createDefaultData()
 		EquippedSpearId = SpearCatalog.Economy.StarterSpearId or "Master_Spear",
 		OwnedSpears = { [SpearCatalog.Economy.StarterSpearId or "Master_Spear"] = true },
 		UnlockedWorlds = { Meadow = true },
-		Farm = { Zone = 1, Progress = 0, Fruit = {}, Giant = {}, Harvests = {}, Blooms = 0, Dry = 0, Basket = { Day=0, Mask=0 } },
+		Farm = { Shell = "", Times = {}, Zone = 1, Progress = 0, Fruit = {}, Giant = {}, Harvests = {}, Blooms = 0, Dry = 0, Basket = { Day=0, Mask=0 } },
 		Pets = {},
 		PlacedPets = {},
 		DiscoveredPets = {},
@@ -751,6 +751,17 @@ local function migrateProfile(data, fromVersion)
 	data.Farm = {Zone=zone, Progress=math.min(harvests[tostring(zone)] or 0,farm.Need(zone)), Fruit=fruit,
 		Basket={Day=today,Mask=if basket.Day==today then bounded(basket.Mask,0,2^29-1) else 0},
 		Giant=giant, Harvests=harvests, Blooms=bounded(old.Blooms,0,1e9), Dry=bounded(old.Dry,0,farm.BloomGuarantee-1)}
+	-- v12 changes the curve to linear. Convert the old size back to XP
+	-- just once, rounding up so no existing animal shrinks.
+	data.Farm.Times = {}
+	if type(old.Times)=="table" then
+		for i in farm.Crops do
+			local key=tostring(i)
+			local time=bounded(old.Times[key],0,86400000)
+			if time>0 then data.Farm.Times[key]=time end
+		end
+	end
+	data.Farm.Shell = if farm.CanWear(data.Farm,old.Shell) then old.Shell else ""
 	if fromVersion<11 then
 		for _, pet in pairs(data.Pets) do
 			local spec = type(pet)=="table" and PetConfig.Get(pet.PetId)
@@ -762,7 +773,8 @@ local function migrateProfile(data, fromVersion)
 	end
 	for _, pet in pairs(data.Pets) do
 		if type(pet) == "table" and pet.GrowthXP ~= nil then
-			pet.GrowthXP = bounded(pet.GrowthXP, 0, 8000)
+			pet.GrowthXP = bounded(pet.GrowthXP, 0, farm.MaxXP)
+			if fromVersion<12 then pet.GrowthXP=math.ceil(math.sqrt(pet.GrowthXP*farm.MaxXP)) end
 		end
 	end
 	-- v3 -> v4. A missing queue starts empty via the default merge.

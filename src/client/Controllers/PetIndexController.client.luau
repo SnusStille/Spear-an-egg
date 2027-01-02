@@ -662,8 +662,8 @@ pcall(
 	{ gui = gui, window = panel, close = close, dismissible = true, cascade = false }
 )
 
--- Archived with the server altar until it has a new home.
-if ReplicatedStorage:GetAttribute("PrimalForgeEnabled") == true then
+-- Bind once even when the station finishes replicating after the UI.
+do
 	local kit = require(Shared:WaitForChild("UIKit"))
 	local viewer = require(Shared:WaitForChild("CreatureViewer"))
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PetInventory")
@@ -691,7 +691,7 @@ if ReplicatedStorage:GetAttribute("PrimalForgeEnabled") == true then
 	dim:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
 	local title = box(body, "Header", pos(10, 10), pos(670, 66), white, 15)
 	gradient(title, rgb(178, 92, 255), rgb(96, 42, 199))
-	local heading = label(title, "PRIMAL FUSION", pos(18, 5), pos(380, 56), white, 34, true)
+	local heading = label(title, "FUSE PETS", pos(18, 5), pos(380, 56), white, 34, true)
 	new("UIStroke", heading, { Color = ink, Thickness = 3 })
 	local counter = label(title, "", pos(420, 8), pos(170, 50), gold, 20)
 	local stage = new(
@@ -744,9 +744,9 @@ if ReplicatedStorage:GetAttribute("PrimalForgeEnabled") == true then
 				petId = pet.Id,
 				rarity = pet.Rarity,
 				name = pet.DisplayName,
-				backLabel = "BACK TO ALTAR",
+				backLabel = "BACK TO FUSION",
 				visual = if prismatic then "Rainbow" else "Normal",
-				nowTitle = "PRIMAL ALTAR",
+				nowTitle = "FUSION STATION",
 				now = if prismatic then "Big Rainbow" else "Normal",
 				withTitle = "INCOME",
 				with = "$" .. NumberFormat.Abbreviate(
@@ -764,14 +764,14 @@ if ReplicatedStorage:GetAttribute("PrimalForgeEnabled") == true then
 		label(stage, "THREE OF A KIND", pos(0, 22), pos(500, 60), gold, 34)
 		local hint = label(
 			stage,
-			"Bring 3 identical, unlocked pets from a regular biome. Only normal size and finish count.",
+			"Bring 3 identical, unlocked pets from a regular biome. Use normal size and finish, with no growth XP.",
 			pos(14, 86),
 			pos(472, 94),
 			white,
 			23
 		)
 		hint.TextWrapped = true
-		subtitle.Text = message or "Keep them in your bag. Held pets and pets with Starheart are protected."
+		subtitle.Text = message or "Keep them in your bag. Held, fed and enhanced pets are protected."
 		proceed.setText("GOT IT")
 		proceed.setColors(kit.C.Purple)
 		for _, b in { prev, nextButton, cancel } do
@@ -790,7 +790,7 @@ if ReplicatedStorage:GetAttribute("PrimalForgeEnabled") == true then
 		end
 		local pet = PetConfig.Get(choice.id)
 		if not pet then
-			notice("Please reopen the altar.")
+			notice("Please reopen the machine.")
 			return
 		end
 		inputs = {}
@@ -798,13 +798,15 @@ if ReplicatedStorage:GetAttribute("PrimalForgeEnabled") == true then
 		label(stage, pet.DisplayName .. "   ×" .. choice.count, pos(0, 0), pos(500, 34), white, 25)
 		for i = 1, 3 do
 			inputs[i] = token(pet, 8 + (i - 1) * 90, 65, 78, false)
+            local code=label(stage,"#"..string.sub(choice.ids[i],1,5),pos(8+(i-1)*90,41),pos(78,21),muted,15)
+            code.TextScaled=true
 		end
 		label(stage, "➜", pos(268, 71), pos(68, 62), gold, 41)
 		token(pet, 346, 39, 136, true)
 		label(stage, "3 NORMAL", pos(4, 146), pos(261, 36), muted, 18)
 		label(stage, "BIG RAINBOW", pos(323, 174), pos(180, 25), gold, 18)
 		prev.holder.Visible, nextButton.holder.Visible = #choices > 1, #choices > 1
-		subtitle.Text = "One locked pet   •   $"
+		subtitle.Text = "3 pets → 1 locked pet   •   $"
 			.. NumberFormat.Abbreviate(choice.income)
 			.. "/s   •   Uses one plot slot"
 		proceed.setColors(kit.C.Green)
@@ -869,7 +871,7 @@ if ReplicatedStorage:GetAttribute("PrimalForgeEnabled") == true then
 		if status == "choose" then
 			status = "confirm"
 			prev.holder.Visible, nextButton.holder.Visible, cancel.holder.Visible = false, false, true
-			subtitle.Text = "Permanently trade 3 normal "
+			subtitle.Text = "Permanently fuse 3 normal "
 				.. pet.DisplayName
 				.. " for 1 Big Rainbow "
 				.. pet.DisplayName

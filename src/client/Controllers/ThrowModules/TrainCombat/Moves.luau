@@ -1148,4 +1148,35 @@ Moves.Sequence = {
 	heavy = { "cleave", "cleaveL", "overhead", "whirl" },
 	dual = { "slashR", "twinCleave", "cyclone", "cross" },
 }
+-- Both encounters use identical arcs, strides and six impact poses.
+local dict = { wyrm = "wyrmFall", standard = "surgeEnd", heavy = "overhead", dual = "twinEnd" }
+local v8 = {
+	standard = { "dashR", "dashL", "sweepR", "pierce", "sweepL" },
+	heavy = { "cleave", "cleaveL" },
+	wyrm = { "wyrmRip", "wyrmCleave" },
+	dual = { "slashR", "slashL", "cross", "twinCleave" },
+}
+
+function Moves.EggRush(state,rushHits)
+	local moves = state.weapon and v8[state.weapon.set] or v8[state.class] or v8.standard
+	local function plan()
+		local result = {}
+		for i = 1, rushHits - 1 do
+			table.insert(result, {
+				a = (i % 2 == 1 and 1 or -1) * (i * 14 + 30),
+				t = (i == 1 and 0.26 or 0.2) * (state.class == "heavy" and 1.4 or 1),
+				move = moves[(i - 1) % #moves + 1],
+				hop = i * 0.3 + 0.5,
+			})
+		end
+		table.insert(result, {
+			a = 0,
+			t = (state.class == "heavy" and 1.25 or 1) * 0.58,
+			move = state.weapon and dict[state.weapon.set] or dict[state.class] or "surgeEnd",
+			hop = 6.5,
+		})
+		return result
+	end
+	return plan()
+end
 return Moves

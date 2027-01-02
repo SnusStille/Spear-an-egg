@@ -16,6 +16,7 @@
 
     "ServerStorage": {
       "$className": "ServerStorage",
+      "Workshop": { "$path": "src/assets/Workshop.rbxm" },
       "Orchard": { "$path": "src/assets/Orchard.rbxm" },
       "ForgeRelics": { "$path": "src/assets/ForgeRelics.rbxm" },
       "SkyRelics": { "$path": "src/assets/SkyRelics.rbxm" },

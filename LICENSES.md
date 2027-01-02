@@ -95,3 +95,7 @@ The orchard uses three short sound effect references from EggGame.Trees in the o
 ## TEST 27
 
 The owner's supplied `Chop a Tree and Grow an Egg (1).rbxl` provided the references for the elastic feeding animation in MealFx, the TreeDrops arcs and pickup motion, and the orchard effects. The leaf particles reference the Gold Mutation and green leaf textures 104213452980531 and 138965102259499. FruitThud uses Trees.Sounds.Thud 9113805612. The controller adapts the effects to spears, pet growth and the player's motion preferences. Check distribution rights and the destination experience's access to these textures and sound in Studio.
+
+## TEST 28
+
+The owner supplied `New Model fuse machine By Mr_Wyzoxx.rbxm` and `Classic Studded Eggs.rbxm`. The filtered geometry in `src/assets/Workshop.rbxm` contains the machine's pad and housing and eight eggs. The winged egg has a new jewel setting. The pack also contains local Gravity Papaya and Sunbloom models. No code, prompts, interfaces or remote references were copied from the supplied models. Run `scripts/pack_workshop.luau` with Lune and the two files in the order listed above to regenerate the pack. Check rights to redistribute and publish both supplied packs before release.

@@ -176,3 +176,38 @@ assert(
 )
 assert(Farm.Stage(8000) == "Legend" and Farm.Stage(0) == "Baby")
 print("PASS 29 spear gates, giants, favorite, mastery, portions, no hidden spending at cap")
+
+assert(math.abs(Farm.Scale(10 * Farm.Crops[29].Feed) - 1.0405) < 1e-6)
+local album = { Times = {}, Harvests = {} }
+assert(not Farm.CanWear(album, "Basic") and not Farm.CanWear(album, "Missing"))
+local workshop = r.deserializeModel(fs.readFile("src/assets/Workshop.rbxm"))[1]
+for i, row in Farm.Crops do
+	local visible = 0
+	local model = workshop:FindFirstChild(row.Fruit) or kit.FruitModels[row.Fruit]
+	for _, p in model:GetDescendants() do
+		if
+			p:IsA("BasePart")
+			and not p:IsA("MeshPart")
+			and not p:FindFirstChildWhichIsA("SpecialMesh")
+			and p.Transparency < 0.85
+		then
+			visible += 1
+		end
+	end
+	assert(visible >= 3, row.Fruit)
+	album.Harvests[tostring(i)] = Farm.Need(i)
+	for _, skin in Farm.Shells do
+		assert(workshop.Shells[skin.Key].PrimaryPart and Farm.CanWear(album, skin.Key) == (i >= skin.Need))
+	end
+end
+assert(Farm.CanWear(album, "") and not Farm.CanWear(album, "Bogus"))
+for _, elapsed in { 12, 20, 6 } do
+	local race = { seen = {}, count = 0, start = 100, zone = 2 }
+	for _, id in { 1, 6, 6, 9, 10, 7, 11 } do
+		assert(Farm.Lap(race, id, 103, album) == nil)
+	end
+	assert(race.count == 4)
+	local ms, best = Farm.Lap(race, 8, 100 + elapsed, album)
+	assert(ms == elapsed * 1000 and best == math.min(elapsed, 12) * 1000)
+end
+print("PASS 29 native fruit previews, 8 shell gates, 10 top fruit +0.0405x, circuit deduplication and best time")

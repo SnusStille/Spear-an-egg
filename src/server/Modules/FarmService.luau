@@ -17,11 +17,13 @@ local function sync(player, farm, index)
 	syncBasket(player, farm)
 	player:SetAttribute("FarmZone", farm.Zone)
 	player:SetAttribute("FarmProgress", farm.Progress)
+	player:SetAttribute("OrchardShell", farm.Shell or "")
 	player:SetAttribute("FarmCount", Farm.Count(farm.Fruit))
 	player:SetAttribute("Sunblooms", farm.Blooms or 0)
 	player:SetAttribute("BloomDry", farm.Dry or 0)
 	local function stamp(i)
 		player:SetAttribute("GiantFruit" .. i, (farm.Giant or {})[tostring(i)] or 0)
+		player:SetAttribute("LapBest" .. i, (farm.Times or {})[tostring(i)] or 0)
 		player:SetAttribute("Harvests" .. i, (farm.Harvests or {})[tostring(i)] or 0)
 	end
 	if index then
@@ -65,6 +67,13 @@ local function inside(pos)
 		and pos.Y < 90
 end
 
+local function endLap(player, state)
+	state.race = nil
+	player:SetAttribute("Circuit", nil)
+	player:SetAttribute("CircuitHits", nil)
+	player:SetAttribute("CircuitStart", nil)
+end
+
 local function request(player, action, a, b, quantity, preview, shownXP)
 	if not Data.Allow(player, "farm", 6, 9) then
 		return reject("Slow down.")
@@ -100,6 +109,7 @@ local function request(player, action, a, b, quantity, preview, shownXP)
 		if not Data.Allow(player, "orchardTravel", 0.5, 1) then
 			return reject("Wait a moment.")
 		end
+		endLap(player, state)
 		local at = Vector3.new(Farm.Left(zone) + 6, Farm.Y + 4, Farm.Axis)
 		if char:FindFirstChild("Rift Pickaxe") then
 			hum:UnequipTools()
@@ -160,6 +170,39 @@ local function request(player, action, a, b, quantity, preview, shownXP)
 		return reject("Visit Farm first.")
 	end
 	local now = workspace:GetServerTimeNow()
+	if action == "Shell" then
+		if type(a) ~= "string" or not Farm.CanWear(farm, a) then
+			return reject("Master more groves to unlock this shell.")
+		end
+		farm.Shell = a
+		player:SetAttribute("OrchardShell", a)
+		return { ok = true }
+	end
+	if action == "Circuit" then
+		if state.race then
+			endLap(player, state)
+			return { ok = true, stopped = true }
+		end
+		local z = Farm.Zone(root.Position.X)
+		if z > farm.Zone then
+			return reject("Train to unlock this grove.")
+		end
+		if Farm.Count(farm.Fruit) > Farm.Capacity - Farm.PerZone - 1 then
+			return reject("Make room for six fruit first.")
+		end
+		for id = (z - 1) * Farm.PerZone + 1, z * Farm.PerZone do
+			local node = state.nodes[id]
+			if node and node.ready > now then
+				return reject("Wait for the trees to regrow.")
+			end
+		end
+		farm.Times = farm.Times or {}
+		state.race = { zone = z, start = now, seen = {}, count = 0 }
+		player:SetAttribute("CircuitStart", now)
+		player:SetAttribute("CircuitHits", 0)
+		player:SetAttribute("Circuit", z)
+		return { ok = true, zone = z }
+	end
 	if action == "Status" then
 		local nodes = {}
 		for key, value in state.nodes do
@@ -207,6 +250,20 @@ local function request(player, action, a, b, quantity, preview, shownXP)
 	end
 	state.chain, state.chainUntil = chain, now + Farm.ChainTime
 	result.chain = chain
+	if state.race then
+		local ms, best = Farm.Lap(state.race, a, now, farm)
+		if ms then
+			result.lap, result.best = ms, best
+			player:SetAttribute("LapBest" .. state.race.zone, best)
+			endLap(player, state)
+		else
+			local mask = 0
+			for id in state.race.seen do
+				mask = bit32.bor(mask, bit32.lshift(1, (id - 1) % Farm.PerZone))
+			end
+			player:SetAttribute("CircuitHits", mask)
+		end
+	end
 	state.nextHit = now + Farm.Cooldown
 	if result.ready then
 		sync(player, farm, result.zone)
@@ -376,6 +433,18 @@ function Service.Init()
 				local data = Data.Get(player)
 				if data and data.Farm.Basket.Day < today then
 					syncBasket(player, data.Farm)
+				end
+				if
+					states[player]
+					and states[player].race
+					and (
+						not player:GetAttribute("InFarm")
+						or not player.Character
+						or not player.Character:FindFirstChild("HumanoidRootPart")
+						or Farm.Zone(player.Character.HumanoidRootPart.Position.X) ~= states[player].race.zone
+					)
+				then
+					endLap(player, states[player])
 				end
 				if player:GetAttribute("InFarm") then
 					local char = player.Character

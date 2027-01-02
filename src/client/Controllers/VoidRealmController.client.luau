@@ -270,7 +270,7 @@ local function art(parent, source, x, y, w, h, look, still)
 		frame:Destroy()
 		return
 	end
-	local distance = math.max(size.X * h / w, size.Y, size.Z * 0.8) * 1.96
+	local distance = math.max(size.X * h / w, size.Y, size.Z * 0.8) * (if still then 1.82 else 1.96)
 	camera.CFrame = CFrame.lookAt(bounds.Position + look.Unit * distance, bounds.Position)
 	if still then extra.thumb.BindPortrait(frame, source) end
 	return frame, model
@@ -1446,10 +1446,12 @@ function extra.melee(fighter, heart, crush, deadline)
 		return
 	end
 	local sent = false
+	local token={}
+	extra.fighters[char]=token
 	local function contact()
 		if
 			sent
-			or fighter ~= me
+			or fighter ~= me or extra.fighters[char]~=token
 			or not gui.Enabled
 			or me.Character ~= char
 			or remote:GetAttribute("Ends") ~= deadline
@@ -1498,28 +1500,44 @@ function extra.melee(fighter, heart, crush, deadline)
 			onContact = contact,
 		}
 		extra.combat = combat
-		extra.fighters[char] = true
-		if crush then
-			-- One finishing jump in place. The Giant Egg orbit would cross the sword.
-			local ends = { wyrm = "wyrmFall", standard = "surgeEnd", dual = "twinEnd", heavy = "overhead" }
-			state.plan = function()
-				return { { a = 0, t = 0.46, hop = 3.7, move = ends[weapon.set] or ends[weapon.class] or "surgeEnd" } }
-			end
-			state.side = function()
-				return { ang = 0, tip = tip }
-			end
-			state.colorOf = function()
-				return gold, white
-			end
-			state.onHit = contact
-			return combat.Surge(char, state)
-		end
-		return combat.Attack(char, state)
+		if crush and not Gui.ReducedMotionEnabled then
+            -- A visual orbit driven through TrainCombat. Never move the server root.
+            local out = -direction()
+            local radius = math.clamp(Vector3.new(root.Position.X-heart.X,0,root.Position.Z-heart.Z).Magnitude-reach, .6, 2.4)
+            state.follow=false
+            state.side=function(degrees)
+                local angle=math.rad(degrees)
+                local away=CFrame.Angles(0,angle,0):VectorToWorldSpace(out)
+                return {ang=angle,tip=function(up,side)
+                    return heart+away*radius+Vector3.yAxis*((up or 0)*1.25)+Vector3.yAxis:Cross(away)*((side or 0)*1.1)
+                end}
+            end
+            state.tip=state.side(0).tip
+            local plan=moves.EggRush(state,6)
+            state.plan=function() return plan end
+            state.colorOf=function(i,n)
+                local tint=violet:Lerp(gold,(i-1)/(n-1))
+                return tint,tint:Lerp(white,.5)
+            end
+            state.onHit=function(point,_,hit)
+                if extra.fighters[char]~=token then return end
+                if hit.final then contact()
+                elseif fx then
+                    spark(point,if hit.index%2==1 then violet else mint,3)
+                    huntSound("9120629501",1.24+hit.index*.08,.13)
+                end
+            end
+            state.onDone=function(reason)
+                if reason=="done" then contact() else sent=true end
+            end
+            return combat.Surge(char,state)
+        end
+        return combat.Attack(char, state)
 	end)
 	if not ok or not played then
 		contact()
 	elseif fighter == me then
-		task.delay(if crush then 0.56 else 0.38, contact)
+		task.delay(if crush and not Gui.ReducedMotionEnabled then 2.55 else 0.38, contact)
 	end
 end
 
@@ -1628,7 +1646,8 @@ function extra.expose(heart, t, near)
 	end
 	extra.hint.Text = if not near
 		then "GET CLOSER"
-		elseif extra.combo % 5 == 4 then "✦ FINISHER ✦"
+		elseif extra.combo==0 then "TAP FOR RUSH"
+        elseif extra.combo % 5 == 4 or extra.hp()<=240 then "✦ FINISHER ✦"
 		else "TAP TO STRIKE"
 end
 
@@ -1659,8 +1678,11 @@ local function strike()
 	if lands > 0 then
 		local heart = remote:GetAttribute("Heart")
 		if now()<lands or not heart or (root.Position-heart).Magnitude>14.5 then return end
-		local crush = (extra.combo or 0)%5==4
-		nextThrow = now() + (if crush then .84 else .5)
+		local count=extra.combo or 0
+        -- Start with the full Giant Egg combo even in short multiplayer finales.
+        local crush = count==0 or count%5==4 or extra.hp()<=240
+        if extra.combat and extra.combat.Surging(me.Character) then return end
+        nextThrow = now() + (if crush and not Gui.ReducedMotionEnabled then 1.8 else .5)
 		extra.melee(me,heart,crush,remote:GetAttribute("Ends"))
 		return
 	end
@@ -2271,11 +2293,11 @@ local function loadArt()
 			task.spawn(function()
 				local source = folder:WaitForChild(name, 20)
 				if not source then return end
-				local view = art(row, source, 8, 3, 150, 114, Vector3.new(0.45, 0.2, -1))
+				local view = art(row, source, 5, 0, 159, 119, Vector3.new(0.24, 0.18, -1))
 				if not view then return end
 				if name == "VoidEgg" then
 					icon = view
-					extra.thumb.BindPortrait(view, source, Storage:GetAttribute("VoidEggArt"))
+					-- This winged shell is rendered directly from the supplied model.
 				else
 					pickIcon = view
 				end

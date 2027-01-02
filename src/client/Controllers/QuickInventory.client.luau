@@ -94,8 +94,10 @@ local function mountThumbnail(parent, childName: string, childName2: string?): b
 	clone.Parent = parent
 	if childName == "@pickaxe" then
 		clone:PivotTo(CFrame.Angles(0, 0, -0.55))
+		local center, bounds = clone:GetBoundingBox()
+		clone:PivotTo(clone:GetPivot() - center.Position)
 		parent.CurrentCamera =
-			new("Camera", { FieldOfView = 35, CFrame = CFrame.lookAt(Vector3.new(2, 0.5, 8), Vector3.zero) }, parent)
+			new("Camera", { FieldOfView = 35, CFrame = CFrame.lookAt(Vector3.new(.23,.1,1).Unit * math.max(bounds.X,bounds.Y,bounds.Z)*1.94, Vector3.zero) }, parent)
 		return true
 	end
 
