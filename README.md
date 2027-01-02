@@ -9,9 +9,9 @@ is synced into Roblox Studio with [Rojo](https://rojo.space). The original
 binary place file (`Spear and Hatch.rbxl`) is kept in git history as the
 restorable source of truth — see [docs/RECOVERY.md](docs/RECOVERY.md).
 
-> **TEST 28** · [Full Roblox Studio place](releases/TEST-28/Spear-an-Egg-Stilledev-TEST-28.rbxl) · [Swedish test guide and Power requirements](releases/TEST-28/README.md) · [Previous release](releases/TEST-27/README.md)
+> **TEST 29** · [Full Roblox Studio place](releases/TEST-29/Spear-an-Egg-Stilledev-TEST-29.rbxl) · [Swedish test guide](releases/TEST-29/README.md) · [TEST 28 and Power requirements](releases/TEST-28/README.md)
 >
-> Find the Fusion Station near Spear Shop. Use Farm → Map to race your own five-tree circuit or equip a cosmetic egg. Fruit now gives linear growth, and existing pets keep their size. Read the [profile migration notes](docs/DATABASE.md) before publishing.
+> Practice the dragon fight by the central sword between hunts. Find a pet's favorite fruit from the feeding menu, earn medals on the Farm map, and compare the combined income of three pets with the fusion result before committing. TEST 29 keeps [profile schema 12](docs/DATABASE.md).
 
 ## Quickstart
 

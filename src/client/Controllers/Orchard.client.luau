@@ -179,7 +179,28 @@ local function bag()
 		api:Invoke("Fruit")
 	end
 end
-button(bar, "Basket", "FRUIT", 333, 10, 84, 36, Kit.C.Green, bag)
+-- Keep the actual inventory entry, not a species name. A duplicate or a
+-- replacement after a sale must never inherit someone else's feeding route.
+local route, basketReady
+local function routeReady()
+	if not route then
+		return false
+	end
+	if not route.item.Parent or route.item.Parent ~= player:FindFirstChild("PetInventory") then
+		route = nil
+		return false
+	end
+	return (player:GetAttribute("Fruit" .. route.index) or 0) > 0
+end
+local basket = button(bar, "Basket", "FRUIT", 333, 10, 84, 36, Kit.C.Green, function()
+	if routeReady() then
+		local target = route
+		route = nil
+		feed:Fire(target.index, target.item.Name)
+	else
+		bag()
+	end
+end)
 local counter = label(bar, "", 250, 48, 167, 22, 16, gold)
 local function layout()
 	local w = hud.AbsoluteSize.X
@@ -407,6 +428,16 @@ local function drawBook()
 				picture.ImageColor3 = rgb(141, 150, 179)
 			end
 		end
+		local best = player:GetAttribute("LapBest" .. i)
+		local medal = Farm.Medal(best)
+		if medal then
+			local tint = if medal == "GOLD"
+				then gold
+				elseif medal == "SILVER" then rgb(199, 226, 255)
+				else rgb(255, 176, 120)
+			local badge = box(panel, "Medal" .. i, 6, 82, 87, 21, ink, rgb(29, 22, 53), 6)
+			label(badge, ("%s  %.2fs"):format(medal, best / 1000), 2, 0, 83, 21, 14, tint, 7)
+		end
 		label(panel, row.Fruit, 94, 34, 145, 26, 19, if open then gold else white, 6)
 		label(
 			panel,
@@ -479,9 +510,8 @@ trialTab = button(cover, "Circuit", "CIRCUIT", 240, 10, 114, 41, Kit.C.Green, fu
 		local best = player:GetAttribute("LapBest" .. result.zone) or 0
 		Notice.Show(
 			"SPEAR CIRCUIT",
-			"Hit each of the 5 trees once!" .. (
-					if best > 0 then string.format("   •   Best %.2fs", best / 1000) else ""
-				),
+			"Hit all five   •   Gold ≤6s   •   Silver ≤10s"
+				.. (if best > 0 then string.format("   •   Best %.2fs", best / 1000) else ""),
 			"info",
 			3
 		)
@@ -744,6 +774,11 @@ local function update()
 	local zone = player:GetAttribute("FarmZone") or 1
 	local i = Farm.Zone(where.X)
 	local n = player:GetAttribute("Harvests" .. i) or 0
+	local ready = routeReady()
+	if ready ~= basketReady then
+		basketReady = ready
+		basket.setText(if ready then "FEED" else "FRUIT")
+	end
 	title.Text = string.upper(Farm.Crops[i].Name)
 	counter.Text = string.format(
 		"%d/%d    ★ 2×  %02ds",
@@ -751,11 +786,15 @@ local function update()
 		Farm.Capacity,
 		60 - math.floor(now()) % 60
 	)
-	message.Text = if player:GetAttribute("SpearHandlingState") == "Holstered"
+	message.Text = if ready
+		then "♥  Favorite ready   →"
+		elseif
+			player:GetAttribute("SpearHandlingState") == "Holstered"
 			or (player:GetAttribute("CarriedPetUid") or "") ~= ""
 		then "Select your spear   •   Slot 1"
 		elseif (player:GetAttribute("FarmCount") or 0) >= Farm.Capacity then "Bag full! Feed a pet →"
 		elseif i > zone then "Train to " .. power(i)
+		elseif route and route.index == i then "♥  Harvest " .. Farm.Crops[i].Fruit
 		elseif os.clock() < chainUntil and chain > 0 then string.format(
 			"Streak %d   •   %s",
 			chain,
@@ -816,6 +855,7 @@ visit = function(via)
 	moving = true
 	local reply = call("Travel", via)
 	if reply.ok then
+		route = nil
 		Feedback.Play("Popup")
 		local cam = workspace.CurrentCamera
 		if cam then
@@ -854,6 +894,7 @@ player:GetAttributeChangedSignal("FarmZone"):Connect(function()
 end)
 local function sync()
 	if not player:GetAttribute("InFarm") then
+		route = nil
 		return
 	end
 	local data = call("Status")
@@ -1039,7 +1080,7 @@ local function impact(v, result)
 	if result.lap then
 		Feedback.Play("LevelUp")
 		Notice.Show(
-			if result.best == result.lap then "PERSONAL BEST" else "CIRCUIT COMPLETE",
+			Farm.Medal(result.lap) .. (if result.record then "   •   PERSONAL BEST" else "   •   CIRCUIT COMPLETE"),
 			("5/5   •   %.2fs   •   Best %.2fs"):format(result.lap / 1000, result.best / 1000),
 			"ok",
 			4
@@ -1313,6 +1354,18 @@ veil.Activated:Connect(close)
 local amount, activeXP, availableFruit = 1, 0, 0
 local portions = {}
 local quoted, quotedXP = 0, 0
+local function routeOption()
+	if foodIndex > (player:GetAttribute("FarmZone") or 1) then
+		return "LOCKED", "Train to " .. power(foodIndex)
+	end
+	if (player:GetAttribute("FarmCount") or 0) >= Farm.Capacity then
+		return "OPEN BAG", "Bag full   •   Use another fruit"
+	end
+	if player:GetAttribute("Circuit") then
+		return "IN CIRCUIT", "Finish or stop your circuit first"
+	end
+	return "VISIT GROVE", Farm.Crops[foodIndex].Name .. "   •   +25% XP"
+end
 local function syncButton(count, xp)
 	if blooming then
 		local n = player:GetAttribute("Sunblooms") or 0
@@ -1356,7 +1409,15 @@ local function syncButton(count, xp)
 	for qty, control in portions do
 		control.setColors(if qty == amount then Kit.C.Blue else Kit.C.Grey)
 	end
-	submit.setColors(if can then Kit.C.Green elseif count == 0 then Kit.C.Blue else Kit.C.Grey)
+	if fav == foodIndex and count == 0 and xp < Farm.MaxXP then
+		local action, hint = routeOption()
+		submit.setText(action)
+		submit.setColors(if action == "VISIT GROVE" or action == "OPEN BAG" then Kit.C.Blue else Kit.C.Grey)
+		projection.Text = hint
+		preview.Size = scale(xp / Farm.MaxXP, 1)
+		return
+	end
+	submit.setColors(if can then Kit.C.Green elseif count == 0 and xp < Farm.MaxXP then Kit.C.Blue else Kit.C.Grey)
 	submit.setText(
 		if not selected
 			then "NO PETS"
@@ -1436,7 +1497,14 @@ end)
 -- Tap the preference line to select that species' favourite portion.
 local shortcut = new(
 	"TextButton",
-	{ Name = "ServeFavorite", Position = flavor.Position, Size = flavor.Size, Text = "", BackgroundTransparency = 1, ZIndex = 9 },
+	{
+		Name = "ServeFavorite",
+		Position = flavor.Position,
+		Size = flavor.Size,
+		Text = "",
+		BackgroundTransparency = 1,
+		ZIndex = 9,
+	},
 	stage
 )
 shortcut.Activated:Connect(function()
@@ -1445,10 +1513,6 @@ shortcut.Activated:Connect(function()
 	end
 	local index = Farm.Favorite(selected.Value)
 	local count = player:GetAttribute("Fruit" .. index) or 0
-	if count == 0 then
-		Notice.Show(Farm.Crops[index].Fruit, Farm.Crops[index].Name .. "   •   " .. power(index), "info", 3)
-		return
-	end
 	foodIndex, amount = index, 1
 	updateFruit()
 	stats(activeXP, count)
@@ -1489,16 +1553,38 @@ submit = button(stage, "Give", "FEED", 17, 285, 281, 45, Kit.C.Green, function()
 		end
 		return
 	end
-	if availableFruit <= 0 then
-		close()
-		bag()
-		return
-	end
 	if not selected.Parent then
 		close()
 		return
 	end
 	if activeXP >= Farm.MaxXP then
+		return
+	end
+	if availableFruit <= 0 then
+		if foodIndex == Farm.Favorite(selected.Value) then
+			local i, target, character = foodIndex, selected, player.Character
+			local action = routeOption()
+			if (player:GetAttribute("Fruit" .. i) or 0) > 0 or action == "LOCKED" or action == "IN CIRCUIT" then
+				stats(activeXP, player:GetAttribute("Fruit" .. i) or 0)
+				return
+			end
+			if action == "VISIT GROVE" then
+				close()
+				pending = true
+				local ok = visit(i)
+				pending = false
+				if target.Parent and character == player.Character then
+					if ok then
+						route = { item = target, index = i }
+					else
+						feed:Fire(i, target.Name)
+					end
+				end
+				return
+			end
+		end
+		close()
+		bag()
 		return
 	end
 	pending = true
@@ -1675,6 +1761,7 @@ input.InputBegan:Connect(function(key)
 	end
 end)
 player.CharacterRemoving:Connect(function()
+	route = nil
 	screen.Enabled = false
 end)
 

@@ -51,6 +51,9 @@ local function new(kind, t, parent)
 end
 local function bind()
 	local v = { Event = event() }
+	v.Fire = function(_, ...)
+		v.Event.fire(...)
+	end
 	table.insert(events, v)
 	return v
 end
@@ -196,7 +199,9 @@ assert(not seen.FeedPet.Enabled)
 print("PASS Farm travel, HUD and feeding window sizing on four screens, selected UID, depleted item and close")
 
 plr.InFarm, plr.FarmZone, plr.Power = true, 7, 630
+plr.LapBest7 = 5600
 events[1].Event.fire()
+assert(seen.Medal7 and not seen.Medal8)
 assert(seen.GroveMap.Enabled and buttons.Travel7 and not buttons.Travel8)
 buttons.Next.onClick()
 assert(seen.Grove13 and seen.Grove18 and not buttons.Travel13)
@@ -240,3 +245,28 @@ assert(seen.Grove1)
 buttons.Circuit.onClick()
 assert(actions[6][1] == "Circuit" and not seen.GroveMap.Enabled)
 print("PASS shells pagination, return to map and circuit launch")
+
+local favorite = mods.Farm.Favorite("VoidDragon")
+plr.FarmZone = 1
+plr["Fruit" .. favorite] = 0
+events[2].Event.fire(1, "sameB")
+seen.ServeFavorite.Activated.fire()
+assert(buttons.Give.text == "LOCKED")
+buttons.Give.onClick()
+assert(#actions == 6 and seen.FeedPet.Enabled)
+plr.FarmZone = favorite
+plr.Circuit = 1
+seen.ServeFavorite.Activated.fire()
+buttons.Give.onClick()
+assert(#actions == 6 and buttons.Give.text == "IN CIRCUIT")
+plr.Circuit = nil
+seen.ServeFavorite.Activated.fire()
+assert(buttons.Give.text == "VISIT GROVE" and #actions == 6)
+buttons.Give.onClick()
+assert(actions[7][1] == "Travel" and actions[7][2] == favorite and not seen.FeedPet.Enabled)
+plr["Fruit" .. favorite] = 1
+buttons.Basket.onClick()
+assert(seen.FeedPet.Enabled and #actions == 7)
+buttons.Give.onClick()
+assert(actions[8][1] == "Feed" and actions[8][2] == "sameB" and actions[8][3] == favorite and actions[8][4] == 1)
+print("PASS favorite route respects power, ongoing circuits and duplicate UIDs, with explicit feeding")

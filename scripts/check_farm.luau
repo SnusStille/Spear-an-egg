@@ -201,13 +201,17 @@ for i, row in Farm.Crops do
 	end
 end
 assert(Farm.CanWear(album, "") and not Farm.CanWear(album, "Bogus"))
-for _, elapsed in { 12, 20, 6 } do
+assert(not Farm.Medal(nil) and not Farm.Medal(0))
+assert(Farm.Medal(6000) == "GOLD" and Farm.Medal(6001) == "SILVER")
+assert(Farm.Medal(10000) == "SILVER" and Farm.Medal(10001) == "BRONZE")
+for attempt, elapsed in { 12, 20, 6, 6 } do
 	local race = { seen = {}, count = 0, start = 100, zone = 2 }
 	for _, id in { 1, 6, 6, 9, 10, 7, 11 } do
 		assert(Farm.Lap(race, id, 103, album) == nil)
 	end
 	assert(race.count == 4)
-	local ms, best = Farm.Lap(race, 8, 100 + elapsed, album)
+	local ms, best, record = Farm.Lap(race, 8, 100 + elapsed, album)
+	assert(record == (attempt == 1 or attempt == 3))
 	assert(ms == elapsed * 1000 and best == math.min(elapsed, 12) * 1000)
 end
 print("PASS 29 native fruit previews, 8 shell gates, 10 top fruit +0.0405x, circuit deduplication and best time")

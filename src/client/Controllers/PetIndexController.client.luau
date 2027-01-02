@@ -702,6 +702,7 @@ do
 	local subtitle = label(body, "", pos(26, 286), pos(638, 59), white, 20)
 	subtitle.TextWrapped = true
 	local choices, selected, status, sequence = {}, 1, "idle", 0
+	local suggestion
 	local function dismiss()
 		sequence += 1
 		layer.Enabled = false
@@ -761,23 +762,37 @@ do
 		stage:ClearAllChildren()
 		status = "empty"
 		counter.Text = ""
-		label(stage, "THREE OF A KIND", pos(0, 22), pos(500, 60), gold, 34)
-		local hint = label(
-			stage,
-			"Bring 3 identical, unlocked pets from a regular biome. Use normal size and finish, with no growth XP.",
-			pos(14, 86),
-			pos(472, 94),
-			white,
-			23
-		)
-		hint.TextWrapped = true
-		subtitle.Text = message or "Keep them in your bag. Held, fed and enhanced pets are protected."
+		local closest = not message and suggestion and PetConfig.Get(suggestion.id)
+		if closest then
+			local have = suggestion.count
+			counter.Text = ("%d / 3 READY"):format(have)
+			token(closest, 12, 31, 130, false)
+			label(stage, closest.DisplayName, pos(158, 23), pos(334, 44), gold, 27)
+			for i = 1, 3 do
+				local tick = box(stage, "Slot" .. i, pos(164 + 110 * (i - 1), 81), pos(100, 14), if i <= have then rgb(105, 240, 158) else rgb(80, 65, 110), 6)
+				new("UIStroke", tick, { Color = ink, Thickness = 2 })
+			end
+			local hint = label(stage, ("Bring %d more with normal size and finish."):format(3 - have), pos(160, 108), pos(330, 66), white, 21)
+			hint.TextWrapped = true
+		else
+			label(stage, "THREE OF A KIND", pos(0, 22), pos(500, 60), gold, 34)
+			local hint = label(stage, "Bring 3 identical, unlocked pets from a regular biome. Use normal size and finish, with no growth XP.", pos(14, 86), pos(472, 94), white, 23)
+			hint.TextWrapped = true
+		end
+		subtitle.Text = message or "Only unlocked pets in your bag count. Held, fed and enhanced pets are protected."
 		proceed.setText("GOT IT")
 		proceed.setColors(kit.C.Purple)
 		for _, b in { prev, nextButton, cancel } do
 			b.holder.Visible = false
 		end
 		proceed.holder.Position = pos(145, 355)
+	end
+	local function comparison(choice)
+		local before = choice.inputIncome
+		local change = if choice.income < before then "Lower total" elseif choice.income > before then "Higher total" else "Same total"
+		return ("3 slots  $%s/s   →   1 slot  $%s/s    •    %s"):format(
+			NumberFormat.Abbreviate(before), NumberFormat.Abbreviate(choice.income), change
+		)
 	end
 	local inputs
 	local function draw()
@@ -806,9 +821,7 @@ do
 		label(stage, "3 NORMAL", pos(4, 146), pos(261, 36), muted, 18)
 		label(stage, "BIG RAINBOW", pos(323, 174), pos(180, 25), gold, 18)
 		prev.holder.Visible, nextButton.holder.Visible = #choices > 1, #choices > 1
-		subtitle.Text = "3 pets → 1 locked pet   •   $"
-			.. NumberFormat.Abbreviate(choice.income)
-			.. "/s   •   Uses one plot slot"
+		subtitle.Text = comparison(choice) .. "\nSave two plot slots with one locked Big Rainbow pet."
 		proceed.setColors(kit.C.Green)
 		proceed.setText("REVIEW FUSION")
 		proceed.holder.Position = pos(145, 355)
@@ -871,11 +884,7 @@ do
 		if status == "choose" then
 			status = "confirm"
 			prev.holder.Visible, nextButton.holder.Visible, cancel.holder.Visible = false, false, true
-			subtitle.Text = "Permanently fuse 3 normal "
-				.. pet.DisplayName
-				.. " for 1 Big Rainbow "
-				.. pet.DisplayName
-				.. "?"
+			subtitle.Text = comparison(choice) .. "\nPermanently replace these 3 pets with 1 locked Big Rainbow?"
 			proceed.holder.Position = pos(261, 355)
 			proceed.setText("CONFIRM  3 → 1")
 			proceed.setColors(kit.C.Yellow)
@@ -933,7 +942,7 @@ do
 			notice(if ok and reply then reply.msg or "Try again shortly." else "Could not reach the server.")
 			return
 		end
-		choices, selected = reply.choices, 1
+		choices, selected, suggestion = reply.choices, 1, reply.suggestion
 		draw()
 	end)
 	player.CharacterAdded:Connect(function()

@@ -251,9 +251,9 @@ local function request(player, action, a, b, quantity, preview, shownXP)
 	state.chain, state.chainUntil = chain, now + Farm.ChainTime
 	result.chain = chain
 	if state.race then
-		local ms, best = Farm.Lap(state.race, a, now, farm)
+		local ms, best, record = Farm.Lap(state.race, a, now, farm)
 		if ms then
-			result.lap, result.best = ms, best
+			result.lap, result.best, result.record = ms, best, record
 			player:SetAttribute("LapBest" .. state.race.zone, best)
 			endLap(player, state)
 		else

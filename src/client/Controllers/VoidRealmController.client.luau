@@ -825,7 +825,7 @@ local function paintShop()
 		if (remote:GetAttribute("HP") or 0) > 0
 			then "Dragon active"
 			else ("Next dragon in %02d:%02d"):format(sec // 60, sec % 60)
-	) .. (if extra.mode == "Rewards" then "    •    Flawless egg   ·   10 hits, 2 meteor dodges, no damage" else "    •    Dodge a meteor to charge a double strike")
+	) .. (if extra.mode == "Rewards" and (remote:GetAttribute("HP") or 0)<=0 then "    •    Try Dragon Practice at the central sword" elseif extra.mode == "Rewards" then "    •    Flawless egg   ·   10 hits, 2 meteor dodges, no damage" else "    •    Dodge a meteor to charge a double strike")
 	if extra.mode then
 		extra.repaint()
 		return
@@ -1046,7 +1046,7 @@ local function huntSound(id, rate, volume)
 	Debris:AddItem(s, 8)
 end
 
--- Only confirmed strikes from the server create a local impact.
+-- Live impacts are server-confirmed. Rehearsal effects are private.
 local lastStrike, streak, lastGrowl, recoil = -10, 0, -20, 0
 local function numberBurst(at, damage, critical, action)
 	local t = now()
@@ -1097,7 +1097,7 @@ local function numberBurst(at, damage, critical, action)
 	end
 	Debris:AddItem(pin,0.85)
 end
-local function fly(shooter, origin, damage, critical, blocked)
+local function fly(shooter, origin, damage, critical, blocked, trial)
 	local center = remote:GetAttribute("Arena")
 	if not center or not shooter or not fx then
 		return
@@ -1145,7 +1145,7 @@ local function fly(shooter, origin, damage, critical, blocked)
 			Transparency = NumberSequence.new(0.08, 1),
 		})
 	end
-	spear.Parent = start
+	spear.Parent = if trial then trial.effects else start
 	Debris:AddItem(spear, 1.4)
 	local seconds = math.clamp((target - from).Magnitude / 305, 0.14, 0.29)
 	local elapsed = 0
@@ -1210,7 +1210,7 @@ local function orbPath(origin, target, u)
 	return origin:Lerp(target, t) + Vector3.yAxis * (4 * arc * t * (1 - t))
 end
 local aimPoint
-local function meteor(at, deadline, radius)
+local function meteor(at, deadline, radius, trial)
 	local center = remote:GetAttribute("Arena")
 	local start = now()
 	if not center or not fx or deadline <= start then
@@ -1222,7 +1222,7 @@ local function meteor(at, deadline, radius)
 	aimPoint = target
 	local tint = rgb(255, 66, 85)
 	local function disc(name, width, alpha, tone)
-		local part = inert(name, target, visit, tone)
+		local part = inert(name, target, if trial then trial.effects else visit, tone)
 		part.Shape = Enum.PartType.Cylinder
 		part.Size = Vector3.new(0.1, width, width)
 		part.CFrame = CFrame.new(target) * CFrame.Angles(0, 0, math.pi / 2)
@@ -1237,7 +1237,7 @@ local function meteor(at, deadline, radius)
 	local fillZone = disc("ImpactClock", 0.25, 0.44, rgb(255, 176, 68))
 	fillZone.Position += Vector3.yAxis * 0.08
 	Tween:Create(fillZone, TweenInfo.new(deadline - start, Enum.EasingStyle.Linear), { Size = mark.Size }):Play()
-	local orb = inert("Starfire", dragonTarget(center), visit, rgb(255, 244, 171))
+	local orb = inert("Starfire", dragonTarget(center), if trial then trial.effects else visit, rgb(255, 244, 171))
 	orb.Shape = Enum.PartType.Ball
 	local flame = inert("Corona", orb.Position, orb, rgb(242, 65, 161))
 	flame.Shape = Enum.PartType.Ball
@@ -1366,7 +1366,13 @@ local function showDragon(center)
 	king:PivotTo(CFrame.new(center + ground))
 	king.Parent = fx
 	local slot = remote:GetAttribute("Ends") or 0
-	if slot ~= lastRoar then
+	if extra.trial then
+		king.Name = "Dragon Echo"
+		new("Highlight",king,{
+			Adornee=king, FillTransparency=.65, OutlineTransparency=.16,
+			FillColor=rgb(55,131,234), OutlineColor=mint, DepthMode=Enum.HighlightDepthMode.Occluded,
+		})
+	elseif slot ~= lastRoar then
 		lastRoar = slot
 		lastGrowl = now()
 		-- Same roar used by the Realm I hunt cinematic, routed through SFX.
@@ -1439,7 +1445,7 @@ local function guideStille(point)
 end
 -- Use the same contact callbacks, weapon stances and finishing moves as Giant Egg.
 -- Only the owner sends an input. Damage, chain count and range live on the server.
-function extra.melee(fighter, heart, crush, deadline)
+function extra.melee(fighter, heart, crush, deadline, trial)
 	local char = fighter.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	if not root then
@@ -1449,6 +1455,18 @@ function extra.melee(fighter, heart, crush, deadline)
 	local token={}
 	extra.fighters[char]=token
 	local function contact()
+		if trial then
+			if sent or extra.trial ~= trial or extra.fighters[char] ~= token or trial.done
+				or me.Character ~= char or not gui.Enabled or (remote:GetAttribute("HP") or 0) > 0 then return end
+			sent = true
+			if (root.Position-heart).Magnitude <= 15 then
+				trial.done = true
+				extra.paintHP(0,1200)
+				numberBurst(heart,trial.hp,true,"ECHO BREAK")
+				task.spawn(extra.impact,heart,true,false)
+			end
+			return
+		end
 		if
 			sent
 			or fighter ~= me or extra.fighters[char]~=token
@@ -1548,7 +1566,7 @@ function extra.clearCore()
 		extra.core, extra.hint, extra.facets = nil, nil, nil
 	end
 	for char in extra.fighters do
-		pcall(extra.combat.Kill, char)
+		if extra.combat then pcall(extra.combat.Kill, char) end
 	end
 	table.clear(extra.fighters)
 	extra.combo, extra.landing, extra.snapshot = 0, nil, nil
@@ -1664,14 +1682,22 @@ local function strike()
 	end
 	local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
 	local center = remote:GetAttribute("Arena")
-	if not root or not center or (root.Position - center).Magnitude > 95 or (remote:GetAttribute("HP") or 0) <= 0 then
+	if not root or not center or (root.Position - center).Magnitude > 95 or (not extra.trial and (remote:GetAttribute("HP") or 0) <= 0) then
 		return
 	end
 	if now() < nextThrow or now() < stunned then
 		return
 	end
-	if (me:GetAttribute("CarriedPetUid") or "") ~= "" or me:GetAttribute("SpearHandlingState") == "Back" then
+	if (me:GetAttribute("CarriedPetUid") or "") ~= ""
+		or me:GetAttribute("SpearHandlingState") == "Back"
+		or me.Character:FindFirstChild("Rift Pickaxe")
+		or not me.Character:FindFirstChild("EquippedSpear")
+	then
 		tell("EQUIP YOUR SPEAR", "Select your spear in slot 1.")
+		return
+	end
+	if extra.trial then
+		if (remote:GetAttribute("HP") or 0) <= 0 then extra.echoHit(extra.trial,root,now()) end
 		return
 	end
 	local lands = remote:GetAttribute("LandsAt") or 0
@@ -1821,9 +1847,200 @@ function extra.wing(center, t, hp)
 	end
 end
 
+-- Echo uses the same rig, meteor, spear and six-step rush as a hunt. It is
+-- private rehearsal. No practice state is sent to the reward or hit remotes.
+do
+	local begin, _, startBtn = button(bar, 121, 67, 224, 40, violet, "DRAGON PRACTICE")
+	local stop, _, stopBtn = button(bar, 339, 11, 86, 38, violet, "EXIT")
+	startBtn.holder.Visible, stopBtn.holder.Visible = false, false
+	local lesson = label(bar, 31, 26, 306, 30, 21, white, "")
+	lesson.Visible, lesson.TextScaled = false, true
+	lesson.TextWrapped = false
+	local function available(root, center, t)
+		local deadline = remote:GetAttribute("NextSpawn") or 0
+		return gui.Enabled
+			and fx
+			and kit
+			and not shade.Visible
+			and not recap.Visible
+			and remote:GetAttribute("Heart")
+			and center
+			and root
+			and (root.Position - center).Magnitude <= 90
+			and not me:GetAttribute("RealmReturning")
+			and (remote:GetAttribute("HP") or 0) <= 0
+			and (remote:GetAttribute("DragonUntil") or 0) <= t
+			and deadline > t + 15
+	end
+	local function paint(training, show)
+		local active = training ~= nil
+		startBtn.holder.Visible = not active and show == true
+		stopBtn.holder.Visible, lesson.Visible = active, active
+		timer.Visible = not active
+		dragonTitle.Size = if active then pos(306, 23) else pos(466, 23)
+		dragonTitle.Position = if active then pos(31, 0) else pos(0, 0)
+		if active then
+			dragonTitle.Text = ("DRAGON ECHO    •    %d / 3"):format(training.step)
+			lesson.Text = training.hint
+			lesson.TextColor3 = if training.mark then gold else white
+		end
+	end
+	function extra.leaveEcho(completed)
+		local trial = extra.trial
+		if not trial then
+			return
+		end
+		extra.trial = nil
+		paint(nil, false)
+		extra.clearCore()
+		if king then
+			if completed then
+				task.spawn(fall, king, tracks, trial.center)
+			else
+				king:Destroy()
+			end
+		end
+		if glow then
+			glow:Destroy()
+		end
+		if ring then
+			ring:Destroy()
+		end
+		if trial.effects then
+			trial.effects:Destroy()
+		end
+		king, tracks, glow, ring, aimPoint = nil, nil, nil, nil, nil
+		nextThrow, markedUntil, pulseAt, lift, lastStrike, streak, trailing = 0, 0, 0, 0, -10, 0, 1
+		if completed then
+			resultName.Text = "ECHO COMPLETE"
+			resultStats.Text = "Spear  ✓     •     Dodge  ✓     •     Heart  ✓"
+			resultReward.Text = "Practice only   •   Win the live hunt for rewards"
+			recap.Size = pos(440, 92)
+			bestPlayer.Visible = false
+			recapUntil = now() + 4
+			feedback.Play("LevelUp")
+		end
+	end
+	begin.Activated:Connect(function()
+		local center = remote:GetAttribute("Arena")
+		local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+		if extra.trial or king or not available(root, center, now()) then
+			return
+		end
+		nextThrow, stunned, streak, lastStrike = 0, 0, 0, -10
+		extra.trial = {
+			center = center,
+			character = me.Character,
+			hp = 1200,
+			step = 1,
+			hint = "Throw your spear   •   0 / 3",
+			effects = new("Folder", fx, { Name = "PracticeEffects" }),
+		}
+		paint(extra.trial, false)
+		tell("DRAGON ECHO", "Solo practice. No damage, drops or Dragon Wins.")
+	end)
+	stop.Activated:Connect(function()
+		extra.leaveEcho(false)
+	end)
+	function extra.tickEcho(root, center, t)
+		local trial = extra.trial
+		if trial then
+			local hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+			if
+				not root
+				or not center
+				or not remote:GetAttribute("Heart")
+				or not hum
+				or hum.Health <= 0
+				or me.Character ~= trial.character
+				or (root.Position - center).Magnitude > 95
+				or me:GetAttribute("RealmReturning")
+				or (remote:GetAttribute("NextSpawn") or 0) <= t + 2.5
+				or (remote:GetAttribute("HP") or 0) > 0
+				or (remote:GetAttribute("DragonUntil") or 0) > t
+			then
+				extra.leaveEcho(false)
+				return
+			end
+			if trial.done then
+				extra.leaveEcho(true)
+				return
+			end
+			if trial.step == 2 then
+				if trial.mark and t >= trial.pulse then
+					local delta = root.Position - trial.mark
+					trial.mark = nil
+					if delta.X ^ 2 + delta.Z ^ 2 > 17 ^ 2 then
+						trial.counter = t + 2.5
+						trial.hint = "Counter!   Throw now"
+						feedback.Play("Upgrade")
+						spark(root.Position, mint, 7)
+					else
+						trial.hint = "Run beyond the red circle"
+						trial.retry = t + 1.6
+					end
+				elseif trial.counter and t >= trial.counter then
+					trial.counter = nil
+					trial.hint = "Dodge, then throw right away"
+					trial.retry = t + 1.4
+				elseif trial.retry and t >= trial.retry and king then
+					trial.retry = nil
+					trial.mark, trial.pulse = root.Position, t + 2
+					trial.hint = "Move out of the circle!"
+					task.spawn(meteor, trial.mark, trial.pulse, 17, trial)
+				end
+			elseif trial.step == 3 then
+				local dist = (root.Position - remote:GetAttribute("Heart")).Magnitude
+				trial.hint = if t < trial.lands
+					then "Watch it land"
+					elseif dist > 14.5 then "Approach the gold heart"
+					else "Tap to break the heart"
+			end
+		end
+		paint(trial, not king and available(root, center, t))
+	end
+	function extra.echoHit(trial, root, t)
+		if not king or trial.done then
+			return
+		end
+		if trial.step == 3 then
+			local heart = remote:GetAttribute("Heart")
+			if t < trial.lands or (root.Position - heart).Magnitude > 14.5 then
+				return
+			end
+			if extra.combat and extra.combat.Surging(me.Character) then
+				return
+			end
+			nextThrow = t + 2.55
+			extra.melee(me, heart, true, nil, trial)
+			return
+		end
+		local counter = trial.step == 2
+		if counter and (not trial.counter or trial.counter <= t) then
+			return
+		end
+		local dmg = if counter then 400 else 200
+		nextThrow = t + 0.9
+		trial.hp -= dmg
+		extra.paintHP(trial.hp, 1200)
+		if counter then
+			trial.step, trial.lands = 3, t + 1.65
+			trial.hint = "Watch it land"
+		elseif trial.hp == 600 then
+			trial.step, trial.retry = 2, t + 1.8
+			trial.hint = "Get ready to dodge"
+		else
+			trial.hint = ("Throw your spear   •   %d / 3"):format((1200 - trial.hp) / 200)
+		end
+		task.spawn(fly, me, root.Position, dmg, counter, false, trial)
+		numberBurst(dragonTarget(trial.center), dmg, counter, if counter then "COUNTER" else "ECHO")
+	end
+end
+
 local function update()
 	local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
 	local center = remote:GetAttribute("Arena")
+	extra.tickEcho(root,center,now())
 	if not root or not center then
 		return
 	end
@@ -1859,19 +2076,23 @@ local function update()
 	if extra.snapshot and extra.snapshot.hp==0 and extra.snapshot.ends==remote:GetAttribute("Ends")
 		and (remote:GetAttribute("HP") or 0)>0 then return end
 	local hp,cap = extra.hp()
-	local lands = remote:GetAttribute("LandsAt") or 0
+	local trial = extra.trial
+	if trial then hp, cap = trial.hp, 1200 end
+	local lands = if trial then trial.lands or 0 else remote:GetAttribute("LandsAt") or 0
 	local heart = remote:GetAttribute("Heart")
 	local finale = lands>0 and hp>0 and heart~=nil
-	extra.wing(center, t, hp)
+	if not trial then extra.wing(center, t, hp) end
 	recap.Visible = t < recapUntil and not shade.Visible and hp <= 0
 	local deadline = remote:GetAttribute(if hp > 0 then "Ends" else "NextSpawn") or 0
-	bar.Visible = not shade.Visible and not recap.Visible and deadline > 0
+	bar.Visible = not shade.Visible and not recap.Visible and (trial ~= nil or deadline > 0)
 	meter.Visible = hp > 0
 	local remaining = math.max(0, math.ceil(deadline - t))
 	timer.Text = ("%02d:%02d"):format(remaining // 60, remaining % 60)
 	timer.TextColor3 = if remaining <= 15 then gold else white
-	dragonTitle.Text = if finale then (if t < lands then "DRAGON LANDING" else "BREAK THE HEART")
-		elseif hp>0 then "VOID DRAGON" else "VOID DRAGON IN"
+	if not trial then
+		dragonTitle.Text = if finale then (if t < lands then "DRAGON LANDING" else "BREAK THE HEART")
+			elseif hp > 0 then "VOID DRAGON" else "VOID DRAGON IN"
+	end
 	if finale and t >= lands then
 		extra.expose(heart,t,(root.Position-heart).Magnitude<=14.5)
 	elseif not finale and (extra.core or extra.landing) then
@@ -1900,8 +2121,8 @@ local function update()
 		end
 		return
 	end
-	local pulse = (remote:GetAttribute("Pulse") or 0) - t
-	local slam = remote:GetAttribute("Attack") == "Meteor"
+	local pulse = if trial then (if trial.mark then trial.pulse - t else 99) else (remote:GetAttribute("Pulse") or 0) - t
+	local slam = if trial then trial.mark ~= nil else remote:GetAttribute("Attack") == "Meteor"
 	local warning = not finale and pulse <= (if slam then 2 else 1.6)
 	if not king then
 		showDragon(center)
@@ -1909,7 +2130,7 @@ local function update()
 	if king then
 		local phase = t * 0.78
 		local ease = if Gui.ReducedMotionEnabled then 0.18 else 1
-		local sky = not finale and hp * 3 <= cap
+		local sky = not finale and (hp * 3 <= cap or (trial and trial.step == 2))
 		-- The authored root sits at the soles. Keep it on the clear side of
 		-- the central sword until take-off, then tuck the limbs and beat wings.
 		if warning and slam and t - lastGrowl > 11 and (root.Position-center).Magnitude < 160 then
@@ -1954,7 +2175,7 @@ local function update()
 		if glow then
 			glow.Position = at + Vector3.yAxis
 		end
-		local radius = remote:GetAttribute("Radius") or 46
+		local radius = if trial then 62 else remote:GetAttribute("Radius") or 46
 		if ring:GetAttribute("Radius") ~= radius then
 			ring:SetAttribute("Radius", radius)
 			for i, beam in ring:GetChildren() do
@@ -2131,6 +2352,7 @@ local lastRise = 0
 remote.OnClientEvent:Connect(function(kind, a, b, c, d, e, snapshot)
 	if kind == "DragonRise" then
 		if a > lastRise and a > now() then
+			extra.leaveEcho(false)
 			lastRise = a
 			if gui.Enabled then feedback.Play("LevelUp") else extra.refreshAlert() end
 		end
@@ -2389,6 +2611,7 @@ local function mirrorMerchant(visit)
 	end
 end
 local function sync()
+	extra.leaveEcho(false)
 	extra.clearCore()
 	stopSwing()
 	aimPoint = nil

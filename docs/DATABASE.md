@@ -24,6 +24,14 @@ Studio can never touch production data.
 
 ## Profile schema (`_schema = 12`)
 
+TEST 29 retains schema 12. Dragon practice and the favorite fruit shortcut
+are local UI state. Travel and feeding use the existing server checks.
+Circuit medals derive from `Farm.Times`. A completed lap returns `record`
+only as a display flag for a first finish or a strictly faster time.
+The `ForgeList` response includes each recipe's combined `inputIncome`
+and an optional `suggestion` (species and eligible count) when there
+is no recipe. Neither value is accepted as input to `Fuse`.
+
 TEST 28 converts the previous square-root growth curve once on profiles
 below version 12. Each saved pet with GrowthXP receives
 `ceil(sqrt(clamp(oldXP, 0, 8000) * 8000))`. The new visual multiplier is

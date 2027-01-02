@@ -13,6 +13,7 @@ local function nop() end
 local function node()
 	return {
 		Activated = signal(),
+        SetAttribute = function(self, key, value) self[key]=value end, GetChildren = function() return {} end,
 		Play=nop, Destroy = nop,
 		FindFirstChildOfClass = function()
 			return { Destroy = nop }
@@ -46,11 +47,13 @@ me.FindFirstChild = function(self, name)
 		}
 	end
 end
+local pickaxe = true
 me.Character = {
 	FindFirstChildOfClass = function()
 		return { Health = 85, MaxHealth = 100 }
 	end,
-	FindFirstChild = function()
+	FindFirstChild = function(_, name)
+		if name == "Rift Pickaxe" then return pickaxe end
 		return { Position = r.Vector3.zero }
 	end,
 }
@@ -89,6 +92,7 @@ services.ReplicatedStorage.Assets = {
 }
 local motionGui
 local viewed
+local controls = {}
 local modules = {
 	ViewportModelCache = { Clone = function(source) return source:Clone() end, BindPortrait = nop },
 	CreatureViewer = { Open = function(data) viewed = data end },
@@ -123,7 +127,9 @@ end,
 		Button = function(_, opts)
 			local l = node()
 			l.Text = opts.text
-			return { hit = node(), label = l, holder = node(), setColors = nop }
+			local b = { hit = node(), label = l, holder = node(), setColors = nop }
+			controls[opts.text]=b
+			return b
 		end,
 	},
 	MenuMotion = {
@@ -136,6 +142,7 @@ end,
 	},
 	UIFeedback = { Open = nop, Close = nop, Focus = nop, Play = nop },
 }
+services.TweenService={Create=function() return {Play=nop} end}
 services.RunService = { RenderStepped = {
 	Wait = function()
 		return 1 / 60
@@ -145,6 +152,7 @@ services.SoundService={FindFirstChild=nop}
 services.Debris = { AddItem = nop }
 local clock = 10
 local env = {
+	TweenInfo={new=nop},
 	script={Parent={ThrowModules={}}},
 	game = {
 		GetService = function(_, k)
@@ -166,7 +174,7 @@ for _, k in { "CFrame", "Color3", "Vector3", "Vector2", "UDim", "UDim2", "ColorS
 	env[k] = r[k]
 end
 local ui = luau.load(source .. [[
-return {path=orbPath,main=main,enter=sync,mirror=mirrorMerchant,rig=function(model,zone,animation) king,ring,tracks=model,zone,animation end,boss=bossTab,extra=extra,heart=heartTab,health=health,gui=gui,shop=shop,primary=primary,opts=petCards,scale=shopScale,bar=bar,timer=timer,collapse=collapse,meter=meter,
+return {sim=function(k) kit=k fx=if k then {} else nil end,path=orbPath,main=main,enter=sync,mirror=mirrorMerchant,rig=function(model,zone,animation) king,ring,tracks=model,zone,animation end,boss=bossTab,extra=extra,heart=heartTab,health=health,gui=gui,shop=shop,primary=primary,opts=petCards,scale=shopScale,bar=bar,timer=timer,collapse=collapse,meter=meter,
   barScale=barScale,fit=fit,update=update,close=dismiss,balances=balances,story=story,
 	logs=logs,prev=prev,nextLog=nextLog,back=close,page=body,recap=recap,reward=resultReward,detail=hatchValue,
 	panel=reveal,revealScale=revealScale,milestone=milestone,eggsTab=eggsTab,throw=function() fx={} fly(me,Vector3.zero,400,true) fx=nil end}
@@ -258,6 +266,9 @@ p.crystals = 0
 
 msg("Progress", p)
 assert(vein.ActionText == "Mine crystal")
+pickaxe = false
+msg("Progress", p)
+assert(vein.ActionText == "Equip pickaxe")
 msg("Hatched", "Golden Duskmaw", "Duskmaw", "Golden", { size = "Normal", price = 0, income = 20, stored = false })
 assert(ui.panel.Visible and not ui.shop.Visible and applied == "DuskmawGolden" and ui.detail.Text:find("20"))
 ui.close()
@@ -434,7 +445,7 @@ end
 assert(math.abs(loc.Position.Y-.21)<.04)
 local char=me.Character
 local saved=char.FindFirstChild
-char.FindFirstChild=function() return {Position=remote.Heart+r.Vector3.zAxis*6,Size=r.Vector3.new(2,2,1)} end
+char.FindFirstChild=function(_,name) if name=="Rift Pickaxe" then return nil end return {Position=remote.Heart+r.Vector3.zAxis*6,Size=r.Vector3.new(2,2,1)} end
 local module={Moves="Moves"}
 env.script.Parent.ThrowModules.TrainCombat=module
 modules.Moves=luau.load(fs.readFile("src/client/Controllers/ThrowModules/TrainCombat/Moves.luau"))()
@@ -484,6 +495,105 @@ print("PASS grounded above 1/3 HP, takeoff and wing motion in Skyfall")
 print(
 	"PASS merchant UI, pickaxe, fireball arc, reveal, log archive, 5 layouts, local mining prompts, boss HUD and results, mouse, touch, F disabled, cooldown and 83 tracks"
 )
+
+-- Simulate both input modes, a failed dodge, a counter, a true six-step
+-- finisher and a live round taking priority over a rehearsal.
+do
+	local before=#actions
+	local point=r.Vector3.new(0,3,28)
+	local original = char.FindFirstChild
+	local mining = false
+	char.FindFirstChild=function(_,name)
+		if name == "Rift Pickaxe" then return mining end
+		return {Position=point,Size=r.Vector3.new(2,2,1)} end
+	boss.ScaleTo=nop
+	boss.GetDescendants=function() return {} end
+	boss.FindFirstChild=nop
+	local empty={GetChildren=function() return {} end}
+	local data={Void_Dragon={Clone=function() return boss end},Shards=empty,Runes=empty}
+	ui.sim(data)
+	local function tap()
+		clock+=1
+		input.TouchTapInWorld.fire(nil,false)
+		ui.update()
+	end
+	local function advance(seconds)
+		clock+=seconds
+		ui.update()
+	end
+	remote.HP,remote.Ends,remote.NextSpawn,remote.DragonUntil=0,0,clock+800,0
+	ui.update()
+	ui.update()
+	assert(controls["DRAGON PRACTICE"].holder.Visible)
+	for _,reduce in {false,true} do
+		services.GuiService.ReducedMotionEnabled=reduce
+		controls["DRAGON PRACTICE"].hit.Activated.fire()
+		ui.update()
+		local trial=assert(ui.extra.trial)
+		assert(trial.hp==1200 and ui.bar.Visible and ui.meter.Visible and not ui.timer.Visible and ui.health.Text=="1200 / 1200 HP")
+		mining=true
+		tap()
+		assert(trial.hp==1200 and #actions==before)
+		mining=false
+		tap() tap() tap()
+		assert(trial.hp==600 and trial.step==2 and ui.health.Text=="600 / 1200 HP")
+		advance(2)
+		assert(trial.mark==point)
+		advance(2.2)
+		assert(trial.retry and not trial.counter)
+		advance(1.7)
+		point=point+r.Vector3.xAxis*22
+		advance(2.01)
+		assert(trial.counter)
+		tap()
+		assert(trial.lands>clock and trial.hp==200)
+		point=remote.Heart+r.Vector3.zAxis*6
+		advance(1.9)
+		local calls=count
+		tap()
+		assert(count==calls+1 and not ui.extra.trial and ui.recap.Visible)
+		assert(ui.reward.Text:find("Practice only") and #actions==before)
+		advance(5)
+		ui.update()
+	end
+	controls["DRAGON PRACTICE"].hit.Activated.fire()
+	ui.update()
+	controls.EXIT.hit.Activated.fire()
+	assert(not ui.extra.trial)
+	remote.NextSpawn=clock+15
+	ui.update()
+	assert(not controls["DRAGON PRACTICE"].holder.Visible)
+	controls["DRAGON PRACTICE"].hit.Activated.fire()
+	assert(not ui.extra.trial)
+	remote.NextSpawn=clock+30
+	ui.update()
+	controls["DRAGON PRACTICE"].hit.Activated.fire()
+	ui.update()
+	assert(ui.extra.trial)
+	advance(28)
+	assert(not ui.extra.trial and not controls["DRAGON PRACTICE"].holder.Visible and ui.timer.Visible)
+	remote.NextSpawn=clock+800
+	ui.update()
+	controls["DRAGON PRACTICE"].hit.Activated.fire()
+	ui.update()
+	local near=point
+	point=remote.Arena+r.Vector3.xAxis*96
+	ui.update()
+	assert(not ui.extra.trial)
+	point=near
+	ui.update()
+	controls["DRAGON PRACTICE"].hit.Activated.fire()
+	ui.update()
+	assert(ui.extra.trial)
+	remote.HP,remote.MaxHP,remote.Ends,remote.DragonUntil=16500,16500,clock+300,clock+300
+	ui.update()
+	assert(not ui.extra.trial and not controls["DRAGON PRACTICE"].holder.Visible and ui.timer.Text=="05:00")
+	assert(ui.bar.Visible and ui.timer.Visible and ui.health.Text=="16500 / 16500 HP")
+	assert(#actions==before)
+	char.FindFirstChild=original
+	ui.sim(nil)
+	print("PASS private Dragon Echo, missed dodge, counter, rush, reduced motion, exit and real hunt priority with no remotes")
+end
 
 -- Entry queues the avatar exactly once, even before a dragon is present.
 local mirrored = 0

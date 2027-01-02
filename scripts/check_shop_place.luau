@@ -1,9 +1,9 @@
 local fs, roblox, luau = require("@lune/fs"), require("@lune/roblox"), require("@lune/luau")
-local path = require("@lune/process").args[1] or "releases/TEST-28/Spear-an-Egg-Stilledev-TEST-28.rbxl"
+local path = require("@lune/process").args[1] or "releases/TEST-29/Spear-an-Egg-Stilledev-TEST-29.rbxl"
 local place = roblox.deserializePlace(fs.readFile(path))
 local rs = place:GetService("ReplicatedStorage")
 local expected = require("@lune/serde").decode("json", fs.readFile("releases/TEST-10-SHOP/Stilledev-IDs-10.json"))
-local santa = require("@lune/serde").decode("json", fs.readFile("releases/TEST-28/Santa-IDs.json"))
+local santa = require("@lune/serde").decode("json", fs.readFile("releases/TEST-29/Santa-IDs.json"))
 for key, id in santa do expected[key] = id end
 assert(rs:GetAttribute("StilleCheckout") == true)
 assert((rs:GetAttribute("StilleCommunityId") or 0) == 0)
@@ -244,7 +244,12 @@ for _,name in { "UIFeedback","TitleConfig" } do
 end
 assert(server.Modules.AchievementService.Source == fs.readFile("src/server/Modules/AchievementService.luau"))
 assert(sp.Controllers.Orchard.Source:find("GroveMap",1,true))
-print("PASS TEST 28 grove map, title awards and fruit effects")
+assert(sp.Controllers.Orchard.Source:find("VISIT GROVE",1,true))
+assert(rs.Shared.Farm.Source:find("Farm.Medal",1,true))
+assert(sp.Controllers.VoidRealmController.Source:find("DRAGON PRACTICE",1,true))
+assert(sp.Controllers.PetIndexController.Source:find("Lower total",1,true))
+assert(server.Modules.PlotService.Source:find("inputIncome",1,true))
+print("PASS TEST 29 favorite route, circuit medals, practice and fusion comparison")
 
 local workshop=place:GetService("ServerStorage").Workshop
 assert(workshop.FusionStation.PrimaryPart and #workshop.FusionStation:GetChildren()>=79)

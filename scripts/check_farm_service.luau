@@ -190,7 +190,13 @@ for id = 1, 5 do
 	local result = call("Throw", id)
 	assert(result.ok, result.why)
 	if id == 5 then
-		assert(result.lap == 5000 and result.best == 5000 and player.LapBest1 == 5000 and player.Circuit == nil)
+		assert(
+			result.record
+				and result.lap == 5000
+				and result.best == 5000
+				and player.LapBest1 == 5000
+				and player.Circuit == nil
+		)
 	end
 end
 print("PASS server shell gates, equip, remove, circuit start, stop and finish")

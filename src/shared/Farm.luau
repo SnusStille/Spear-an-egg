@@ -175,6 +175,14 @@ function Farm.CanWear(farm, key)
 	return false
 end
 
+-- Cosmetic badges derive from the existing personal best, including old saves.
+function Farm.Medal(ms)
+	if type(ms) ~= "number" or ms <= 0 then
+		return nil
+	end
+	return if ms <= 6000 then "GOLD" elseif ms <= 10000 then "SILVER" else "BRONZE"
+end
+
 -- One validated hit on each of five different trees in the grove.
 -- This is a stopwatch, not a deadline. An interrupted round costs nothing.
 function Farm.Lap(race, id, t, farm)
@@ -190,7 +198,7 @@ function Farm.Lap(race, id, t, farm)
 		if not best or ms < best then
 			farm.Times[k] = ms
 		end
-		return ms, farm.Times[k]
+		return ms, farm.Times[k], not best or ms < best
 	end
 end
 

@@ -498,7 +498,7 @@ local function forgeRequest(player, data, action, id, ids)
 		return { ok = false, msg = "Please wait a moment." }
 	end
 	if action == "ForgeList" then
-		local groups, choices = {}, {}
+		local groups, choices, suggestion = {}, {}, nil
 		for uid in pairs(data.Pets) do
 			local key = forgeEligible(player, data, uid)
 			if not key then
@@ -511,16 +511,25 @@ local function forgeRequest(player, data, action, id, ids)
 		end
 		for key, group in groups do
 			if #group < 3 then
+				if not suggestion or #group > suggestion.count or (#group == suggestion.count and key < suggestion.id) then
+					suggestion = { id = key, count = #group }
+				end
 				continue
 			end
 			table.sort(group)
 			local base = PetConfig.GetMoneyPerSecond(PetConfig.Get(key))
+			-- Quote only the three specific inputs the player will confirm.
+			local inputIncome = 0
+			for i = 1, 3 do
+				inputIncome += tonumber(data.Pets[group[i]].Income) or base
+			end
 			table.insert(
 				choices,
 				{
 					id = key,
 					ids = { group[1], group[2], group[3] },
 					count = #group,
+					inputIncome = inputIncome,
 					income = MutationConfig.Apply(base, "Big", "Rainbow"),
 				}
 			)
@@ -531,7 +540,7 @@ local function forgeRequest(player, data, action, id, ids)
 			end
 			return a.income < b.income
 		end)
-		return { ok = true, choices = choices }
+		return { ok = true, choices = choices, suggestion = if #choices == 0 then suggestion else nil }
 	end
 
 	-- SECURITY: an old confirmation may never substitute a different pet.
